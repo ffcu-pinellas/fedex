@@ -5533,7 +5533,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
          * Fire Generic Interaction
          * Fires the GDL Generic Interaction event
          *
-         * Docs: https://gdl-master.devapp.paas.fedex.com/testbed.generic-interaction.html
+         * Docs: /testbed.generic-interaction.html
          *
          * @param {String} payload - The string to be sent with this GDL event
          */
@@ -5549,7 +5549,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
          * Fire Error Interaction
          * Fires the GDL Error Interaction event
          *
-         * Docs: https://gdl-master.devapp.paas.fedex.com/testbed.error.html
+         * Docs: /testbed.error.html
          *
          * @param {String} source - The source name of the error
          * @param {String} type - The type of error, either validation or server
@@ -5568,7 +5568,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
          * Fire Form Interaction
          * Fires GDL form events
          *
-         * Docs: https://gdl-master.devapp.paas.fedex.com/testbed.form.html
+         * Docs: /testbed.form.html
          *
          * @param {string} eventName - Name of the GDL event
          * @param {Object} data - The data to be sent to GDL (optional)
@@ -5588,7 +5588,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
          * Set View Analaytic
          * Fires the GDL View Interaction event for Form
          *
-         * Docs: https://gdl-master.devapp.paas.fedex.com/testbed.form.html
+         * Docs: /testbed.form.html
          *
          * @private
          */
@@ -7121,7 +7121,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
          * Fire Generic Interaction
          * Fires the GDL Generic Interaction event
          *
-         * Docs: https://gdl-master.devapp.paas.fedex.com/testbed.generic-interaction.html
+         * Docs: /testbed.generic-interaction.html
          *
          * @param {String} payload - The string to be sent with this GDL event
          */
@@ -9777,7 +9777,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
 
     /** Symbol id that should be shown inside a success (green) filled circle. */
     var SUCCESS_CIRCLE_ICON = "status_circle_check_filled_small";
-    var GET_UPDATES_GDL_URL = "https://www.fedex.com/fedextrack/wtrk/track";
+    var GET_UPDATES_GDL_URL = "/fedextrack/wtrk/track";
     var HAS_PPOD_IMAGE_CLASS = "fxg-embedded-tracking--has-ppod-image";
 
     /**
@@ -9866,7 +9866,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
         // Build GET UPDATES href from the stored values immediately
         var updatesLink = el.querySelector(selectors.getUpdatesLink);
         if (updatesLink) {
-          updatesLink.href = "https://www.fedex.com/fedextrack/?trknbr=" + trackingID + "&trkqual=" + encodeURIComponent(trackingQualifier || "") + "&trkcarr=" + encodeURIComponent(trackingCarrier || "") + "&gsu=true";
+          updatesLink.href = "/fedextrack/?trknbr=" + trackingID + "&trkqual=" + encodeURIComponent(trackingQualifier || "") + "&trkcarr=" + encodeURIComponent(trackingCarrier || "") + "&gsu=true";
         }
       });
     };
@@ -10219,7 +10219,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
         // directly copyable link when it is an absolute http(s) URL that
         // does not end in a query separator. Otherwise construct the
         // canonical fedextrack URL in the form:
-        //   https://www.fedex.com/fedextrack/?trknbr=<id>&trkqual=<qualifier>
+        //   /fedextrack/?trknbr=<id>&trkqual=<qualifier>
         // The trkqual segment is only added when a qualifier is available.
         var trimmedConfiguredUrl = (configuredUrl || "").trim();
         var isHttpUrl = /^https?:\/\//i.test(trimmedConfiguredUrl);
@@ -10228,7 +10228,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
         if (isCompleteUrl) {
           shareUrl = trimmedConfiguredUrl;
         } else {
-          shareUrl = "https://www.fedex.com/fedextrack/?trknbr=" + encodeURIComponent(trackingId);
+          shareUrl = "/fedextrack/?trknbr=" + encodeURIComponent(trackingId);
           if (trackingQualifier) {
             shareUrl += "&trkqual=" + encodeURIComponent(trackingQualifier);
           }
@@ -10644,7 +10644,7 @@ function _typeof(o) { "@babel/helpers - typeof"; return _typeof = "function" == 
          * Fire Accordion Interaction
          * Fires the GDL Accordion Interaction event
          *
-         * Docs: https://gdl-master.devapp.paas.fedex.com/testbed.accordion.html
+         * Docs: /testbed.accordion.html
          *
          * @param {String} analyticsAttribute - The analytics attribute of the page / XF from the accordion item
          * @param {String} accordionViewType - The view type of the accordion ('faqaf' or ‘faqasp’)
@@ -16240,7 +16240,7 @@ function _arrayLikeToArray(r, a) { (null == a || a > r.length) && (a = r.length)
          * Fire Generic Interaction
          * Fires the GDL Generic Interaction event
          *
-         * Docs: https://gdl-master.devapp.paas.fedex.com/testbed.generic-interaction.html
+         * Docs: /testbed.generic-interaction.html
          *
          * @param {String} payload - The string to be sent with this GDL event
          */
@@ -16256,7 +16256,7 @@ function _arrayLikeToArray(r, a) { (null == a || a > r.length) && (a = r.length)
          * Fire Link Interaction
          * Fires the following GDL link tracking event.
          *
-         * Docs: https://gdl-master.devapp.paas.fedex.com/testbed.link.html
+         * Docs: /testbed.link.html
          *
          * @param {Object} payload - The data to be sent to GDL
          */
@@ -18100,7 +18100,7 @@ function _arrayLikeToArray(r, a) { (null == a || a > r.length) && (a = r.length)
          * Fire Generic Interaction
          * Fires the GDL Generic Interaction event
          *
-         * Docs: https://gdl-master.devapp.paas.fedex.com/testbed.generic-interaction.html
+         * Docs: /testbed.generic-interaction.html
          *
          * @param {String} payload - The string to be sent with this GDL event
          */
@@ -21507,7 +21507,7 @@ function _toPrimitive(t, e) { if ("object" != _typeof(t) || !t) return t; var r;
            * Fire Form Interaction
            * Fires GDL form events
            *
-           * Docs: https://gdl-master.devapp.paas.fedex.com/testbed.form.html
+           * Docs: /testbed.form.html
            *
            * @param {string} eventName - Name of the GDL event
            * @param {string} formName - Name of the form
@@ -24229,7 +24229,7 @@ try {
         }
         function setConfig(_config) {
           var defaultConfig = {
-            apiURL: "https://api.emea.fedex.com/aemform/v1/mcte/",
+            apiURL: "/aemform/v1/mcte/",
             emailSubmit: "forms_submit@fedex.com"
           };
           config = $.extend({}, defaultConfig, _config);
@@ -29143,7 +29143,7 @@ function _arrayLikeToArray(r, a) { (null == a || a > r.length) && (a = r.length)
      * Get list of url paramters
      * URL (urlString) Format. The '?' separates the query string from the URL. The query strings are name value pairs.
      * Each name value pair is separated by an ampersand (&) while the name (key) and value is separated by an equals sign (=).
-     * default format eg. https://www.fedex.com?key1=value1&key2=value2
+     * default format eg. ?key1=value1&key2=value2
      *
      * Below are the unreserved characters that are allowed in a URI but do not have a purpose
      * A-Za-z / 0-9 / "-" / "." / "_" / "~"
@@ -35020,7 +35020,7 @@ FDX.LOCATIONS = {
              console.log('address components ', address_components);
 
 
-			var link = 'http://www.fedex.com/locate/?locale='+locale+'&appId=WCON&originLatitude='+lat+'&originLongitude='+lng+'&originStreetLines='+
+			var link = '/locate/?locale='+locale+'&appId=WCON&originLatitude='+lat+'&originLongitude='+lng+'&originStreetLines='+
                 		address_components.route+'&originCity='+address_components.locality+'&originStateOrProvinceCode='+address_components.administrative_area_level_1 +'&originPostalCode='+address_components+
                         '&originCountryCode='+address_components.country+'&actionType=results';
             var openInNewWindow=document.getElementById("openInNewWindowLoc").value;

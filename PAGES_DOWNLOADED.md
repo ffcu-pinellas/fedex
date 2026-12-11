@@ -307,3 +307,70 @@ Resources: every asset referenced by these pages was downloaded in Phase 2 (2,27
 298. [depth 2] https://www.fedex.com/es-us/billing-online.html
 299. [depth 2] https://www.fedex.com//fedextrack/?trknbr=&trkqual=&trkcarr=&gsu=true
 300. [depth 2] https://www.fedex.com/en-us/customer-support/faqs/business.html
+
+## Additional targeted fetch — auth/account + priority pages (fetch_pages.py)
+
+62 targets, 62 fetched with HTTP<400 finals listed below (1 target returned no final in log = upstream error/redirect loop; see fetch_pages_output2.txt). Assets for these pages downloaded in the same run (804 processed; existing crawl assets skipped). Alias stubs (23) created for requested URLs that redirect (see fetch_meta_images.py) so e.g. /en-us/create-account.html refreshes to /en-us/open-account.html locally.
+
+  1. [HTTP 200] https://www.fedex.com/PickupApp/login?locale=en_US&appTab=FDXE  ->  https://www.fedex.com/secure-login/en-us/
+  2. [HTTP 200] https://www.fedex.com/en-us/create-account.html  ->  https://www.fedex.com/en-us/open-account.html
+  3. [HTTP 200] https://www.fedex.com/en-us/create-account/account-management.html  ->  https://www.fedex.com/en-us/manage-account.html
+  4. [HTTP 200] https://www.fedex.com/en-us/create-account/how-to-reset-forgot-password.html
+  5. [HTTP 200] https://www.fedex.com/en-us/customer-support/faqs/account.html
+  6. [HTTP 200] https://www.fedex.com/en-us/customer-support/faqs/business/billing/cannot-access-login-credentials.html
+  7. [HTTP 200] https://www.fedex.com/en-us/customer-support/faqs/business/freight-shipping/do-i-need-a-special-freight-account.html  ->  https://www.fedex.com/en-us/shipping/freight.html
+  8. [HTTP 200] https://www.fedex.com/en-us/customer-support/faqs/fedex-account.html
+  9. [HTTP 200] https://www.fedex.com/en-us/customer-support/faqs/fedex-account/account/how-to-find-account-number.html
+ 10. [HTTP 200] https://www.fedex.com/en-us/customer-support/faqs/fedex-account/account/locked-out-of-account.html
+ 11. [HTTP 200] https://www.fedex.com/en-us/customer-support/faqs/fedex-account/account/register-delivery-manager.html
+ 12. [HTTP 200] https://www.fedex.com/en-us/customer-support/faqs/fedex-account/billing/how-can-i-pay-duties-and-taxes-if-i-dont-have-a-fedex-account.html
+ 13. [HTTP 404] https://www.fedex.com/en-us/customer-support/revenue/account-verification.html
+ 14. [HTTP 200] https://www.fedex.com/en-us/delivery-manager/registering.html
+ 15. [HTTP 200] https://www.fedex.com/en-us/open-account-old.html  ->  https://www.fedex.com/en-us/open-account.html
+ 16. [HTTP 200] https://www.fedex.com/en-us/shipping/fedex-authorized-ship-center.html
+ 17. [HTTP 200] https://www.fedex.com/en-us/small-business/account-help-sales-consult.html  ->  https://www.fedex.com/en-us/small-business/sales-support.html
+ 18. [HTTP 200] https://www.fedex.com/es-us/customer-support/faqs/business/account.html
+ 19. [HTTP 200] https://www.fedex.com/es-us/customer-support/faqs/business/account/how-to-open-a-small-business-account.html
+ 20. [HTTP 200] https://www.fedex.com/es-us/customer-support/faqs/business/account/locked-and-need-access.html
+ 21. [HTTP 200] https://www.fedex.com/es-us/customer-support/faqs/business/account/types-of-business-shipping-discounts.html
+ 22. [HTTP 200] https://www.fedex.com/es-us/customer-support/faqs/business/rewards/add-my-fedex-rewards-account.html
+ 23. [HTTP 200] https://www.fedex.com/es-us/customer-support/faqs/fedex-account/account.html
+ 24. [HTTP 200] https://www.fedex.com/es-us/customer-support/faqs/fedex-account/account/change-user-id-password.html
+ 25. [HTTP 200] https://www.fedex.com/es-us/customer-support/faqs/fedex-account/account/download-mobile-app.html
+ 26. [HTTP 200] https://www.fedex.com/es-us/customer-support/faqs/fedex-account/account/how-do-i-create-account.html
+ 27. [HTTP 200] https://www.fedex.com/es-us/customer-support/faqs/fedex-account/account/how-to-find-account-number.html
+ 28. [HTTP 200] https://www.fedex.com/es-us/customer-support/faqs/fedex-account/billing.html
+ 29. [HTTP 200] https://www.fedex.com/es-us/customer-support/faqs/fedex-account/billing/how-can-i-get-help.html
+ 30. [HTTP 200] https://www.fedex.com/es-us/customer-support/faqs/fedex-account/billing/how-can-i-pay-my-bill.html
+ 31. [HTTP 200] https://www.fedex.com/es-us/customer-support/help-videos/account.html
+ 32. [HTTP 200] https://www.fedex.com/es-us/open-account.html
+ 33. [HTTP 200] https://www.fedex.com/es-us/open-account/ag13398602.html
+ 34. [HTTP 200] https://www.fedex.com/es-us/shipping/schedule-manage-pickups/login.html
+ 35. [HTTP 200] https://www.fedex.com/fedexbillingonline/pages/accountsummary/accountSummaryFBO.xhtml  ->  https://www.fedex.com/online/billing/
+ 36. [HTTP 200] https://www.fedex.com/profile/es-us/
+ 37. [HTTP 200] https://www.fedex.com/register/
+ 38. [HTTP 200] https://www.fedex.com/secure-login/
+ 39. [HTTP 200] https://www.fedex.com/secure-login/es-us/
+ 40. [HTTP 200] https://www.fedex.com/fedextracking/  ->  https://www.fedex.com/wtrk/fedextracking/
+ 41. [HTTP 200] https://www.fedex.com/swab/AddressMain.do?locale=en_US  ->  https://www.fedex.com/secure-login/en-us/?redirectUrl=https://www.fedex.com/swab/FCLConfirmation.do?fclaction=fclConfirm&locale=en_US
+ 42. [HTTP 200] https://www.fedex.com/en-us/blog.html  ->  https://digital-blog.fedex.com/
+ 43. [HTTP 200] https://www.fedex.com/lite/lite-ship.html  ->  https://www.fedex.com/shippingplus/en-us/guest/
+ 44. [HTTP 200] https://www.fedex.com/en-us/customer-support/faqs/receiving.html
+ 45. [HTTP 200] https://www.fedex.com/en-us/customer-support/faqs/business/freight-shipping.html  ->  https://www.fedex.com/en-us/shipping/freight.html
+ 46. [HTTP 200] https://www.fedex.com/ltl-rates/?locale=en_us  ->  https://www.fedex.com/en-us/shipping/freight/error.html
+ 47. [HTTP 200] https://www.fedex.com/cgi-bin/ship_it/interNetShip?origincountry=us&locallang=us&urlparams=us  ->  https://www.fedex.com/shippingplus/en-us?origincountry=us&locallang=us&urlparams=us
+ 48. [HTTP 200] https://www.fedex.com/en-us/customer-support/faqs/shipping.html
+ 49. [HTTP 200] https://www.fedex.com/en-us/industry-solutions.html
+ 50. [HTTP 200] https://www.fedex.com/preferences/  ->  https://page.message.fedex.com/emailpreferences/login
+ 51. [HTTP 200] https://www.fedex.com/en-us/shipping/express.html
+ 52. [HTTP 200] https://www.fedex.com/en-us/shipping/store/shipping-services.html  ->  https://www.fedex.com/en-us/shipping/services.html
+ 53. [HTTP 200] https://www.fedex.com/ratefinder/home?cc=US&language=en&locId=express  ->  https://www.fedex.com/en-us/online/rating.html
+ 54. [HTTP 200] https://www.fedex.com/apps/printonline/  ->  https://www.office.fedex.com/
+ 55. [HTTP 200] https://www.fedex.com/en-us/shipping/international-economy.html  ->  https://www.fedex.com/en-us/shipping/international-1-5-day.html
+ 56. [HTTP 200] https://www.fedex.com/en-us/shipping/freight-services/freight-1-3-business-day.html  ->  https://www.fedex.com/en-us/shipping/freight/air-freight/freight-1-3-business-day.html
+ 57. [HTTP 200] https://www.fedex.com/en-us/service-guide/dangerous-goods/how-to-ship.html
+ 58. [HTTP 200] https://www.fedex.com/en-us/shipping/packing/how-to-pack.html  ->  https://www.fedex.com/en-us/shipping/packing.html
+ 59. [HTTP 200] https://www.fedex.com/shippingplus/es-us/guest
+ 60. [HTTP 200] https://www.fedex.com/es-us/customer-support.html
+ 61. [HTTP 200] https://www.fedex.com/en-us/printing.html  ->  https://www.office.fedex.com/
+ 62. [HTTP 200] https://www.fedex.com/es-us/printing.html  ->  https://www.office.fedex.com/

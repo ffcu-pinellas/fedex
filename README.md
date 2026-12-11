@@ -51,15 +51,29 @@ fedex-mirror/
 - **Phase 1:** 300 pages saved (302 fetch attempts; homepage depth 0, all depth-1
   subpages linked from it, then depth-2 pages in BFS order until the 300 cap —
   the cap was reached at depth 2, mostly `customer-support/faqs/*`).
-  Full numbered list: `PAGES_DOWNLOADED.md`; final URLs/files: `fedex-mirror/pages.txt` (363 entries incl. redirects).
+  Full numbered list: `PAGES_DOWNLOADED.md`; final URLs/files: `fedex-mirror/pages.txt` (425 entries incl. redirects).
+- **Auth/targeted fetch:** audit (`audit_links.py`) found 39 linked-but-not-downloaded
+  auth/account URLs (incl. `secure-login/`, `register/`, `en-us/create-account.html`
+  → `open-account.html`); +23 priority app pages fetched by `fetch_pages.py`
+  (61 saved) with assets, 23 redirect-alias stubs, and 2 missing `og:image` assets
+  (`fetch_meta_images.py`). Total pages saved: **361**.
 - **Phase 2:** 2,271 unique assets processed (CSS/JS/images/fonts incl. CSS
-  `url(...)` round). Mirror total: 2,252 files / 233 MB / `manifest.jsonl` 2,223 entries.
-- **Verify:** `python verify_mirror.py` — 13,762 page asset refs + 1,616 CSS refs checked.
-  Residual 67 flagged refs are upstream-404 CSS-relative paths (the same FedExSans
-  font files ARE in the mirror under 5 other clientlib paths), junk refs
-  (`src="false"`, JS-built strings), 2 assets FedEx returns HTTP 200 with **0 bytes**,
-  and stale `office.fedex.com` Magento image paths (HTTP 404 upstream). Details:
-  `fetch_missing_output.txt`, `verify_output2.txt`. Nothing obtainable from FedEx is missing.
+  `url(...)` round) + 804 from the targeted fetch + 60 blog `dims4` images via their
+  Brightspot sources. Mirror total: **2,492 files / 287 MB** / `manifest.jsonl` 2,438 entries.
+- **Verify:** `python verify_mirror.py` — 15,069 page asset refs + 1,700 CSS refs checked.
+  Residual 72 flagged refs are all upstream-404/junk/present-elsewhere: FedExSans
+  fonts (present under 5 other clientlib paths), jquery-ui icons (6 files present;
+  refs are quoted-encoding artifacts), glyphicons + `FX_calendar` + SFMC `/lib/…`
+  images (HTTP 404 upstream), Brightspot `I22OPSFM` icons (404/soft-404 upstream),
+  stale `office.fedex.com` Magento images (404 upstream), 2 assets FedEx returns
+  HTTP 200 with **0 bytes**, and JS-string junk refs. Nothing obtainable from FedEx is missing.
+- **Localized routing (2026-12-11):** `localize_mirror.py` stripped every
+  `*.fedex.com` (and mirrored CDN) host reference from HTML/JS/CSS — **0 routing
+  refs to fedex.com remain**; dead page links remap to `/`, dead form actions to `#`.
+  Apache (`apache-vhost.conf`): `/` serves the homepage internally (URL stays `/`),
+  `/portal` = portal landing, `/ping` = keep-alive, host-folder fallbacks serve
+  `/en-us/…`, `/etc.clientlibs/…`, `/content/dam/…` etc. locally. See `KEEPALIVE.md`,
+  `PORTAL_COMPARISON.md`.
 - **Why it took ~2 hours:** Akamai answers each request in ~5–15s (homepage alone:
   11s TTFB via curl). Phase 1 was sequential BFS discovery (300 × ~12s ≈ 62 min);
   Phase 2 was 2,271 assets (8 workers, host-throttled).

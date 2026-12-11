@@ -9,7 +9,7 @@ $dbName  = getenv('DB_DATABASE') ?: '(TiDB database not configured yet)';
 $pagesFile = __DIR__ . '/pages.txt';
 $pageCount = is_file($pagesFile) ? count(array_filter(array_map('trim', file($pagesFile)))) : 0;
 $cards = [
-    ['title' => 'Mirrored FedEx Site', 'desc' => 'Downloaded homepage + subpages with all CSS/JS/images/fonts', 'href' => '/www.fedex.com/en-us/home.html', 'cta' => 'Open homepage'],
+    ['title' => 'Mirrored FedEx Site', 'desc' => 'Downloaded homepage + subpages with all CSS/JS/images/fonts', 'href' => '/', 'cta' => 'Open homepage'],
     ['title' => 'Shipments / Tracking', 'desc' => 'Officer module (scoped to assigned shipments) - next build step', 'href' => '#', 'cta' => 'Coming next'],
     ['title' => 'Admin Settings', 'desc' => 'Super-Admin only: site, rates, templates, roles - full configurability', 'href' => '#', 'cta' => 'Coming next'],
 ];

@@ -43,6 +43,15 @@ def local_candidates(mirror, page_url, ref):
             path = path.rstrip("/") + "/index.html"
     cands = [os.path.join(mirror, host, *path.split("/")),
              os.path.join(mirror, "www.fedex.com", *path.split("/"))]
+    # Localized HTML strips mirrored CDN hosts to root-relative paths like
+    # /js/<optimizely-id>.js or /tags.js - Apache falls back to ANY mirrored
+    # host folder, so verify must too (all host folders under the mirror).
+    try:
+        for h in os.listdir(mirror):
+            if os.path.isdir(lp(os.path.join(mirror, h))):
+                cands.append(os.path.join(mirror, h, *path.split("/")))
+    except OSError:
+        pass
     # Crawler saved %20 as a real space in filenames - try decoded variant too
     dpath = unquote(path)
     if dpath != path:

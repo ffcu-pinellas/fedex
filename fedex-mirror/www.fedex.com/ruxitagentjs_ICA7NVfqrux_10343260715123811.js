@@ -24,13 +24,13 @@
 
     <meta property="og:type" content="website"/>
     <meta property="og:site_name" content="FedEx"/>
-    <meta property="og:url" content="https://www.fedex.com/en-gb/errors/404.html"/>
+    <meta property="og:url" content="/en-gb/errors/404.html"/>
     <meta property="og:title" content="Page Not Found | FedEx"/>
     <meta property="og:description" content="You have reached page currently not available on fedex.com"/>
-    <meta property="og:image" content="https://www.fedex.com/content/dam/fedex-com/logos/FedEx-Logo.png"/>
-    <meta property="og:twitter_image" content="https://www.fedex.com/content/dam/fedex-com/logos/FedEx-Logo.png"/>
+    <meta property="og:image" content="/content/dam/fedex-com/logos/FedEx-Logo.png"/>
+    <meta property="og:twitter_image" content="/content/dam/fedex-com/logos/FedEx-Logo.png"/>
 
-    <script type="text/javascript" src="/ruxitagentjs_ICA7NVfqrux_10343260715123811.js" data-dtconfig="app=ea7c4b59f27d43eb|srtbv=4|owasp=1|featureHash=ICA7NVfqrux|rdnt=1|uxrgce=1|cuc=1o88qxh9|mel=100000|expw=1|dpvc=1|lastModification=1795201919897|postfix=1o88qxh9|tp=500,50,0|srbbv=3|agentUri=/ruxitagentjs_ICA7NVfqrux_10343260715123811.js|reportUrl=/rb_bf99154egr|rid=RID_1894587363|rpid=-226333810|domain=fedex.com"></script><script type="text/javascript"  src=""></script><link rel="canonical" href="https://www.fedex.com/en-gb/errors/404.html"/>
+    <script type="text/javascript" src="/ruxitagentjs_ICA7NVfqrux_10343260715123811.js" data-dtconfig="app=ea7c4b59f27d43eb|srtbv=4|owasp=1|featureHash=ICA7NVfqrux|rdnt=1|uxrgce=1|cuc=1o88qxh9|mel=100000|expw=1|dpvc=1|lastModification=1795201919897|postfix=1o88qxh9|tp=500,50,0|srbbv=3|agentUri=/ruxitagentjs_ICA7NVfqrux_10343260715123811.js|reportUrl=/rb_bf99154egr|rid=RID_1894587363|rpid=-226333810|domain=fedex.com"></script><script type="text/javascript"  src=""></script><link rel="canonical" href="/en-gb/errors/404.html"/>
     
     
     
@@ -175,11 +175,11 @@ FDX.DATALAYER.rateShipApp = {
     
     <script type="application/ld+json">{
         "@context": "https://schema.org",
-        "@id": "https://www.fedex.com/",
+        "@id": "/",
         "@type": "Organization",
         "name": "FedEx",
-        "url": "https://www.fedex.com/",
-        "logo": "https://cdn.bfldr.com/I22OPSFM/at/b4c73zg6s3qnvfqqjc3tvwx/collective_eng_2c_pos_rgb.svg",
+        "url": "/",
+        "logo": "/I22OPSFM/at/b4c73zg6s3qnvfqqjc3tvwx/collective_eng_2c_pos_rgb.svg",
         "sameAs": [
             "https://www.facebook.com/FedEx/",
             "https://twitter.com/fedex",
@@ -213,7 +213,7 @@ FDX.DATALAYER.rateShipApp = {
     
 
 
-        <script type="text/javascript" src="//www.fedex.com/gdl/gdl-fedex.js" async></script>
+        <script type="text/javascript" src="/gdl/gdl-fedex.js" async></script>
 
 
 
@@ -288,8 +288,8 @@ FDX.DATALAYER.rateShipApp = {
 	
 
 		<div class="fxg-wrapper">
-				<a class="fxg-header__logo_wrapper" href="https://www.fedex.com/en-gb/home.html" target="_self" data-analytics="Nav| GB Homepage Icon" onclick="FDX.DTM.pushLinkInfo(this)" aria-label="FedEx Great Britain Homepage">
-					<img src="https://www.fedex.com/content/dam/fedex-com/logos/logo.png" width="100%" height="100%" class="fxg-header__logo" alt="FedEx Great Britain Homepage"/>
+				<a class="fxg-header__logo_wrapper" href="/en-gb/home.html" target="_self" data-analytics="Nav| GB Homepage Icon" onclick="FDX.DTM.pushLinkInfo(this)" aria-label="FedEx Great Britain Homepage">
+					<img src="/content/dam/fedex-com/logos/logo.png" width="100%" height="100%" class="fxg-header__logo" alt="FedEx Great Britain Homepage"/>
 				</a>
 							
 							<div class="fxg-dropdown fxg-global-nav">
@@ -336,7 +336,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/shippingplus/en-gb/" aria-label="Ship with account" title="Ship with account" target="_blank" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|HDR|Ship with account" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/shippingplus/en-gb/" aria-label="Ship with account" title="Ship with account" target="_blank" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|HDR|Ship with account" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -389,7 +389,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://shipnow.gb.fedex.com/?utm_source=fedex&utm_medium=ship_without_account&utm_campaign=fedex_referral" aria-label="Ship without account" title="Ship without account" target="_blank" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|HDR|Ship without account" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/?utm_source=fedex&utm_medium=ship_without_account&utm_campaign=fedex_referral" aria-label="Ship without account" title="Ship without account" target="_blank" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|HDR|Ship without account" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -442,7 +442,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/online/rating.html" aria-label="Get Rates &amp; Transit Times" title="Get Rates &amp; Transit Times" target="_self" class="  fxg-img-default   fxg-link js-fxgc-init  default        " data-analytics="link|Get Rates &amp; Transit Times" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/online/rating.html" aria-label="Get Rates &amp; Transit Times" title="Get Rates &amp; Transit Times" target="_self" class="  fxg-img-default   fxg-link js-fxgc-init  default        " data-analytics="link|Get Rates &amp; Transit Times" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -510,7 +510,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/shipping/schedule-pickup.html" aria-label="Schedule &amp; Manage Pickups" title="Schedule &amp; Manage Pickups" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Schedule &amp; Manage Pickups" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/shipping/schedule-pickup.html" aria-label="Schedule &amp; Manage Pickups" title="Schedule &amp; Manage Pickups" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Schedule &amp; Manage Pickups" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -563,7 +563,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/shipping/packaging.html" aria-label="Packaging &amp; Shipping Supplies" title="Packaging &amp; Shipping Supplies" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Packaging &amp; Shipping Supplies" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/shipping/packaging.html" aria-label="Packaging &amp; Shipping Supplies" title="Packaging &amp; Shipping Supplies" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Packaging &amp; Shipping Supplies" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -616,7 +616,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/shipping/international.html" aria-label="Ship International" title="Ship International" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|HDR|Ship International" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/shipping/international.html" aria-label="Ship International" title="Ship International" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|HDR|Ship International" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -669,7 +669,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/shipping/freight-services.html" aria-label="Freight" title="Freight" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|HDR|Freight" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/shipping/freight-services.html" aria-label="Freight" title="Freight" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|HDR|Freight" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -722,7 +722,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/shipping/global-returns.html" aria-label="Returns" title="Returns" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Returns" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/shipping/global-returns.html" aria-label="Returns" title="Returns" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Returns" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -775,7 +775,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/shipping.html" aria-label="ALL SHIPPING SERVICES" title="ALL SHIPPING SERVICES" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  fxg-link--blue        " data-analytics="link|ALL SHIPPING SERVICES" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/shipping.html" aria-label="ALL SHIPPING SERVICES" title="ALL SHIPPING SERVICES" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  fxg-link--blue        " data-analytics="link|ALL SHIPPING SERVICES" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -897,7 +897,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/tracking/advanced.html" aria-label="Advanced Tracking" title="Advanced Tracking" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|hdr|Advanced Tracking" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/tracking/advanced.html" aria-label="Advanced Tracking" title="Advanced Tracking" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|hdr|Advanced Tracking" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -950,7 +950,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/insight/entrance/entrance_post.jsp?lang=en&country=gb" aria-label="FedEx Insight" title="FedEx Insight" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|FedEx Insight" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/insight/entrance/entrance_post.jsp?lang=en&country=gb" aria-label="FedEx Insight" title="FedEx Insight" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|FedEx Insight" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -1003,7 +1003,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/tracking.html" aria-label="All Tracking Services" title="All Tracking Services" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  fxg-link--blue        " data-analytics="link|All Tracking Services" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/tracking.html" aria-label="All Tracking Services" title="All Tracking Services" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  fxg-link--blue        " data-analytics="link|All Tracking Services" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -1083,7 +1083,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/shipping/industry-solutions/ecommerce.html" aria-label="E-commerce" title="E-commerce" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|HDR|TNT|E-commerce" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/shipping/industry-solutions/ecommerce.html" aria-label="E-commerce" title="E-commerce" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|HDR|TNT|E-commerce" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -1136,7 +1136,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/shipping/industry-solutions/healthcare.html" aria-label="Healthcare" title="Healthcare" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|HDR|TNT|Healthcare" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/shipping/industry-solutions/healthcare.html" aria-label="Healthcare" title="Healthcare" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|HDR|TNT|Healthcare" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -1189,7 +1189,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/shipping/industry-solutions/automotive.html" aria-label="Automotive" title="Automotive" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|HDR|TNT|Automotive" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/shipping/industry-solutions/automotive.html" aria-label="Automotive" title="Automotive" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|HDR|TNT|Automotive" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -1242,7 +1242,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/shipping/industry-solutions/aerospace.html" aria-label="Aerospace" title="Aerospace" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|HDR|TNT|Aerospace" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/shipping/industry-solutions/aerospace.html" aria-label="Aerospace" title="Aerospace" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|HDR|TNT|Aerospace" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -1295,7 +1295,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/shipping/industry-solutions/luxury-goods.html" aria-label="Luxury goods" title="Luxury goods" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|HDR|TNT|Luxury goods" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/shipping/industry-solutions/luxury-goods.html" aria-label="Luxury goods" title="Luxury goods" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|HDR|TNT|Luxury goods" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -1348,7 +1348,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/shipping/industry-solutions.html" aria-label="All Industry Solutions" title="All Industry Solutions" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  fxg-link--blue        " data-analytics="link|HDR|TNT|All Industry Solutions" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/shipping/industry-solutions.html" aria-label="All Industry Solutions" title="All Industry Solutions" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  fxg-link--blue        " data-analytics="link|HDR|TNT|All Industry Solutions" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -1428,7 +1428,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/new-customer.html" aria-label="New Customer Centre" title="New Customer Centre" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|New Customer Centre" style="color:inherit;">
+        <a href="/en-gb/new-customer.html" aria-label="New Customer Centre" title="New Customer Centre" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|New Customer Centre" style="color:inherit;">
 
             
             
@@ -1481,7 +1481,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/support/clearance.html" aria-label="Customs Clearance" title="Customs Clearance" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Customs Clearance" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/support/clearance.html" aria-label="Customs Clearance" title="Customs Clearance" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Customs Clearance" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -1534,7 +1534,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/campaign/small-business-hub.html" aria-label="Small Business Hub" title="Small Business Hub" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Small Business Hub" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/campaign/small-business-hub.html" aria-label="Small Business Hub" title="Small Business Hub" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Small Business Hub" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -1587,7 +1587,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/how-to.html" aria-label="How to ship" title="How to ship" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|How to ship" style="color:inherit;">
+        <a href="/en-gb/how-to.html" aria-label="How to ship" title="How to ship" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|How to ship" style="color:inherit;">
 
             
             
@@ -1640,7 +1640,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://local.fedex.com/en-gb" aria-label="Locations" title=" Locations" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Locations" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb" aria-label="Locations" title=" Locations" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Locations" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -1693,7 +1693,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/customer-support/contact.html?intent=4" aria-label="Claims" title="Claims" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Claims" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/customer-support/contact.html?intent=4" aria-label="Claims" title="Claims" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Claims" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -1746,7 +1746,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/customer-support/faq.html" aria-label="FAQs" title="FAQs" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|FAQs" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/customer-support/faq.html" aria-label="FAQs" title="FAQs" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|FAQs" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -1799,7 +1799,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/customer-support.html" aria-label="Customer Support" title="Customer Support" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  fxg-link--blue        " data-analytics="link|Customer Support" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/customer-support.html" aria-label="Customer Support" title="Customer Support" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  fxg-link--blue        " data-analytics="link|Customer Support" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -1879,7 +1879,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/billing.html" aria-label="Billing Online" title="FedEx Billing Online" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|FedEx Billing Online" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/billing.html" aria-label="Billing Online" title="FedEx Billing Online" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|FedEx Billing Online" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -1932,7 +1932,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/shipping-tools/reporting.html" aria-label="Manage Reporting" title="Manage Reporting" target="_self" class="  fxg-img-default   fxg-link js-fxgc-init  default        " data-analytics="link|HDR|Manage Reporting" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/shipping-tools/reporting.html" aria-label="Manage Reporting" title="Manage Reporting" target="_self" class="  fxg-img-default   fxg-link js-fxgc-init  default        " data-analytics="link|HDR|Manage Reporting" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -2000,7 +2000,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/shipping-tools/account-management.html" aria-label="Account Management" title="Account Management" target="_self" class="  fxg-img-default   fxg-link js-fxgc-init  default        " data-analytics="link|hdr|Account Management" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/shipping-tools/account-management.html" aria-label="Account Management" title="Account Management" target="_self" class="  fxg-img-default   fxg-link js-fxgc-init  default        " data-analytics="link|hdr|Account Management" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -2068,7 +2068,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/profile-overview" aria-label="My Profile" title="My Profile" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|HDR|My Profile" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/profile-overview" aria-label="My Profile" title="My Profile" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|HDR|My Profile" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -2121,7 +2121,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://getrewards.fedex.com/gb/en/login.html" aria-label="FedEx Rewards" title="FedEx Rewards" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|FedEx Rewards" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/gb/en/login.html" aria-label="FedEx Rewards" title="FedEx Rewards" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|FedEx Rewards" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -2174,7 +2174,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/open-account.html" aria-label="Open an Account" title="Open an Account" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  fxg-link--blue        " data-analytics="link|Open an Account" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/open-account.html" aria-label="Open an Account" title="Open an Account" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  fxg-link--blue        " data-analytics="link|Open an Account" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -2245,7 +2245,7 @@ FDX.DATALAYER.rateShipApp = {
     
         <div class="fxg-user-options">
             <div class="fxg-user-options__option fxg-user-options__sign-in    " id="global-login-wrapper">
-                <a href="#" class="fxg-link fxg-dropdown-js" id="fxg-dropdown-signIn" data-default-signintext="Sign Up/Log In"><span aria-hidden="true" class="fxg-user-options__sign-in-text">Sign Up/Log In </span><img class="fxg-user-options__icon" alt="Sign in to Fedex.com" src="https://www.fedex.com/content/dam/fedex-com/common/sprite-placeholder.png" width="100%" height="100%"/></a>
+                <a href="#" class="fxg-link fxg-dropdown-js" id="fxg-dropdown-signIn" data-default-signintext="Sign Up/Log In"><span aria-hidden="true" class="fxg-user-options__sign-in-text">Sign Up/Log In </span><img class="fxg-user-options__icon" alt="Sign in to Fedex.com" src="/content/dam/fedex-com/common/sprite-placeholder.png" width="100%" height="100%"/></a>
                 <div class="fxg-dropdown__sub-menu utility-nav-dropdown__sub-menu" data-util-nav-jcr-path="/content/experience-fragments/fedex-com/global/en_gb/header/master/jcr:content/root/headerv2/global_nav/utility_navigation">
                     
                     
@@ -2273,7 +2273,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/secure-login/en-gb/" aria-label="Log In" title="Log In" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  fxg-link--blue        " data-analytics="link|Log In" style="color:inherit;">
+        <a href="/secure-login/en-gb/" aria-label="Log In" title="Log In" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  fxg-link--blue        " data-analytics="link|Log In" style="color:inherit;">
 
             
             
@@ -2326,7 +2326,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/register/contact?redirectUrl=%2Fregister%2Fconnect-account%2Fean" aria-label="Create User ID" title="Create User ID" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  fxg-link--blue        " data-analytics="link|CREATE USER ID (FOR EXISTING CUSTOMERS)" style="color:inherit;">
+        <a href="/register/contact?redirectUrl=%2Fregister%2Fconnect-account%2Fean" aria-label="Create User ID" title="Create User ID" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  fxg-link--blue        " data-analytics="link|CREATE USER ID (FOR EXISTING CUSTOMERS)" style="color:inherit;">
 
             
             
@@ -2379,7 +2379,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/open-account.html" aria-label="Open an Account" title="Open an Account" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  fxg-link--blue        " data-analytics="link|Open an Account" style="color:inherit;">
+        <a href="/en-gb/open-account.html" aria-label="Open an Account" title="Open an Account" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  fxg-link--blue        " data-analytics="link|Open an Account" style="color:inherit;">
 
             
             
@@ -2425,7 +2425,7 @@ FDX.DATALAYER.rateShipApp = {
                 </div>
             </div>
             <div class="fxg-user-options__option fxg-user-options__search-btn   ">
-                <a href="javascript:void(0)"><img class="fxg-user-options__icon" alt="Search" src="https://www.fedex.com/content/dam/fedex-com/common/sprite-placeholder.png" width="100%" height="100%"/></a>
+                <a href="javascript:void(0)"><img class="fxg-user-options__icon" alt="Search" src="/content/dam/fedex-com/common/sprite-placeholder.png" width="100%" height="100%"/></a>
             </div>
             
             
@@ -2448,10 +2448,10 @@ FDX.DATALAYER.rateShipApp = {
                                 <input type="hidden" id="fxg-search-coveoSearchApiKey" name="coveoSearchApiKey" value="xx6f7bb07e-3d05-4a76-a516-a1948d864b01"/>
                                 <input type="hidden" id="fxg-search-coveoSuggestionsApiUrl" name="coveoSuggestionsApiUrl" value="https://platform.cloud.coveo.com/rest/search/v2/querySuggest"/>
                                 <input type="hidden" id="fxg-search-coveoAnalyticsApiUrl" name="coveoAnalyticsApiUrl" value="https://analytics.cloud.coveo.com/rest/ua/v15/analytics/search"/>
-                                <a href="javascript:void(0)" id="fxg-search-icon" class="fxg-search-icon js-fxg-search-btn" aria-label="Search"><img class="fxg-user-options__icon fxg-search-btn" alt="Search" src="https://www.fedex.com/content/dam/fedex-com/common/sprite-placeholder.png" width="100%" height="100%"/></a>
+                                <a href="javascript:void(0)" id="fxg-search-icon" class="fxg-search-icon js-fxg-search-btn" aria-label="Search"><img class="fxg-user-options__icon fxg-search-btn" alt="Search" src="/content/dam/fedex-com/common/sprite-placeholder.png" width="100%" height="100%"/></a>
                             </form>
                         </div>
-                        <a href="javascript:void(0)" class="fxg-search-close-btn" aria-label="Exit Search "><img class="fxg-user-options__icon fxg-close-btn" alt="Exit Search " src="https://www.fedex.com/content/dam/fedex-com/common/sprite-placeholder.png" width="100%" height="100%"/></a>
+                        <a href="javascript:void(0)" class="fxg-search-close-btn" aria-label="Exit Search "><img class="fxg-user-options__icon fxg-close-btn" alt="Exit Search " src="/content/dam/fedex-com/common/sprite-placeholder.png" width="100%" height="100%"/></a>
                     </div>
                     <div class="fxg-user-options__search-results fxg-search-results">
                         <div class="fxg-search-results__row fxg-search-results__title">
@@ -2578,7 +2578,7 @@ FDX.DATALAYER.rateShipApp = {
 
 
 
-<div class="cc-aem-c-richtext cc-aem-u-align--left@x-small-only cc-aem-u-align--left@small   cc-aem-u-align--left@x-small-only cc-aem-u-align--left@small   " style="color:default;" data-emptytext="Rich Text"><p style="text-align: center;">The page you requested may have been removed or deleted. If you bookmarked the page, please use the search bar at the top right corner or see common tasks below to find what you are looking for. If you typed in the URL, be sure it is typed correctly. If you clicked on a link from another page on <a title="FedEx Homepage" href="https://www.fedex.com/en-gb/home.html" data-analytics="link|fedex.com">fedex.com</a>, use your back button and try again.</p> </div>
+<div class="cc-aem-c-richtext cc-aem-u-align--left@x-small-only cc-aem-u-align--left@small   cc-aem-u-align--left@x-small-only cc-aem-u-align--left@small   " style="color:default;" data-emptytext="Rich Text"><p style="text-align: center;">The page you requested may have been removed or deleted. If you bookmarked the page, please use the search bar at the top right corner or see common tasks below to find what you are looking for. If you typed in the URL, be sure it is typed correctly. If you clicked on a link from another page on <a title="FedEx Homepage" href="/en-gb/home.html" data-analytics="link|fedex.com">fedex.com</a>, use your back button and try again.</p> </div>
      
     
   </div>
@@ -2673,7 +2673,7 @@ FDX.DATALAYER.rateShipApp = {
 <div class="fxg-image-component fxg-desktop-image     fxg-tablet--hide fxg-mobile--hide">
     
     <div class="fxg-image-component__image">
-        <a href="https://www.fedex.com/en-gb/open-account.html" data-analytics="img|FedEx My Profile Icon" target="_self" class="fxg-image-link">
+        <a href="/en-gb/open-account.html" data-analytics="img|FedEx My Profile Icon" target="_self" class="fxg-image-link">
             
             
                 
@@ -2701,7 +2701,7 @@ FDX.DATALAYER.rateShipApp = {
 <div class="fxg-image-component fxg-tablet-image     fxg-desktop--hide fxg-mobile--hide">
     
     <div class="fxg-image-component__image">
-        <a href="https://www.fedex.com/en-gb/open-account.html" data-analytics="img|FedEx My Profile Icon" target="_self" class="fxg-image-link">
+        <a href="/en-gb/open-account.html" data-analytics="img|FedEx My Profile Icon" target="_self" class="fxg-image-link">
             
             
                 
@@ -2728,7 +2728,7 @@ FDX.DATALAYER.rateShipApp = {
 <div class="fxg-image-component fxg-mobile-image     fxg-desktop--hide fxg-tablet--hide">
     
     <div class="fxg-image-component__image">
-        <a href="https://www.fedex.com/en-gb/open-account.html" data-analytics="img|FedEx My Profile Icon" target="_self" class="fxg-image-link">
+        <a href="/en-gb/open-account.html" data-analytics="img|FedEx My Profile Icon" target="_self" class="fxg-image-link">
             
             
                 
@@ -2761,7 +2761,7 @@ FDX.DATALAYER.rateShipApp = {
             
             
             
-              <a href="https://www.fedex.com/en-gb/open-account.html" target="_self" aria-label="Open An Account" data-analytics="pod|Open An Account" onclick="FDX.DTM.pushLinkInfo(this)" class=" fxg-link fxg-link js-fxgc-init fxg-link--blue carouselsetting  fxg-img-" style="; display:inline-flex; align-items: center; justify-content:center;">
+              <a href="/en-gb/open-account.html" target="_self" aria-label="Open An Account" data-analytics="pod|Open An Account" onclick="FDX.DTM.pushLinkInfo(this)" class=" fxg-link fxg-link js-fxgc-init fxg-link--blue carouselsetting  fxg-img-" style="; display:inline-flex; align-items: center; justify-content:center;">
 
                 
                     
@@ -2781,7 +2781,7 @@ FDX.DATALAYER.rateShipApp = {
             
                
                
-                <a href="https://www.fedex.com/en-gb/open-account.html" target="_self" aria-label="Open An Account" onclick="FDX.DTM.pushLinkInfo(this)" class="cc-aem-logged-pods cc-aem-u-display--none fxg-link fxg-link js-fxgc-init fxg-link--blue carouselsetting  fxg-img-" style="; display:inline-flex; align-items: center; justify-content:center;">
+                <a href="/en-gb/open-account.html" target="_self" aria-label="Open An Account" onclick="FDX.DTM.pushLinkInfo(this)" class="cc-aem-logged-pods cc-aem-u-display--none fxg-link fxg-link js-fxgc-init fxg-link--blue carouselsetting  fxg-img-" style="; display:inline-flex; align-items: center; justify-content:center;">
   
   
   
@@ -2839,7 +2839,7 @@ FDX.DATALAYER.rateShipApp = {
 <div class="fxg-image-component fxg-desktop-image     fxg-tablet--hide fxg-mobile--hide">
     
     <div class="fxg-image-component__image">
-        <a href="https://www.fedex.com/en-gb/tracking.html" data-analytics="img|FedEx Track Icon" target="_self" class="fxg-image-link">
+        <a href="/en-gb/tracking.html" data-analytics="img|FedEx Track Icon" target="_self" class="fxg-image-link">
             
             
                 
@@ -2867,7 +2867,7 @@ FDX.DATALAYER.rateShipApp = {
 <div class="fxg-image-component fxg-tablet-image     fxg-desktop--hide fxg-mobile--hide">
     
     <div class="fxg-image-component__image">
-        <a href="https://www.fedex.com/en-gb/tracking.html" data-analytics="img|FedEx Track Icon" target="_self" class="fxg-image-link">
+        <a href="/en-gb/tracking.html" data-analytics="img|FedEx Track Icon" target="_self" class="fxg-image-link">
             
             
                 
@@ -2894,7 +2894,7 @@ FDX.DATALAYER.rateShipApp = {
 <div class="fxg-image-component fxg-mobile-image     fxg-desktop--hide fxg-tablet--hide">
     
     <div class="fxg-image-component__image">
-        <a href="https://www.fedex.com/en-gb/tracking.html" data-analytics="img|FedEx Track Icon" target="_self" class="fxg-image-link">
+        <a href="/en-gb/tracking.html" data-analytics="img|FedEx Track Icon" target="_self" class="fxg-image-link">
             
             
                 
@@ -2927,7 +2927,7 @@ FDX.DATALAYER.rateShipApp = {
             
             
             
-              <a href="https://www.fedex.com/en-gb/tracking.html" target="_self" aria-label="Track My Package" data-analytics="pod|Track My Package" onclick="FDX.DTM.pushLinkInfo(this)" class=" fxg-link fxg-link js-fxgc-init fxg-link--blue carouselsetting  fxg-img-" style="; display:inline-flex; align-items: center; justify-content:center;">
+              <a href="/en-gb/tracking.html" target="_self" aria-label="Track My Package" data-analytics="pod|Track My Package" onclick="FDX.DTM.pushLinkInfo(this)" class=" fxg-link fxg-link js-fxgc-init fxg-link--blue carouselsetting  fxg-img-" style="; display:inline-flex; align-items: center; justify-content:center;">
 
                 
                     
@@ -2947,7 +2947,7 @@ FDX.DATALAYER.rateShipApp = {
             
                
                
-                <a href="https://www.fedex.com/en-gb/tracking.html" target="_self" aria-label="Track My Package" onclick="FDX.DTM.pushLinkInfo(this)" class="cc-aem-logged-pods cc-aem-u-display--none fxg-link fxg-link js-fxgc-init fxg-link--blue carouselsetting  fxg-img-" style="; display:inline-flex; align-items: center; justify-content:center;">
+                <a href="/en-gb/tracking.html" target="_self" aria-label="Track My Package" onclick="FDX.DTM.pushLinkInfo(this)" class="cc-aem-logged-pods cc-aem-u-display--none fxg-link fxg-link js-fxgc-init fxg-link--blue carouselsetting  fxg-img-" style="; display:inline-flex; align-items: center; justify-content:center;">
   
   
   
@@ -3005,7 +3005,7 @@ FDX.DATALAYER.rateShipApp = {
 <div class="fxg-image-component fxg-desktop-image     fxg-tablet--hide fxg-mobile--hide">
     
     <div class="fxg-image-component__image">
-        <a href="http://www.fedex.com/Dropoff/start?cc=gb" data-analytics="img|FedEx Locations Icon" target="_self" class="fxg-image-link">
+        <a href="/Dropoff/start?cc=gb" data-analytics="img|FedEx Locations Icon" target="_self" class="fxg-image-link">
             
             
                 
@@ -3033,7 +3033,7 @@ FDX.DATALAYER.rateShipApp = {
 <div class="fxg-image-component fxg-tablet-image     fxg-desktop--hide fxg-mobile--hide">
     
     <div class="fxg-image-component__image">
-        <a href="http://www.fedex.com/Dropoff/start?cc=gb" data-analytics="img|FedEx Locations Icon" target="_self" class="fxg-image-link">
+        <a href="/Dropoff/start?cc=gb" data-analytics="img|FedEx Locations Icon" target="_self" class="fxg-image-link">
             
             
                 
@@ -3060,7 +3060,7 @@ FDX.DATALAYER.rateShipApp = {
 <div class="fxg-image-component fxg-mobile-image     fxg-desktop--hide fxg-tablet--hide">
     
     <div class="fxg-image-component__image">
-        <a href="http://www.fedex.com/Dropoff/start?cc=gb" data-analytics="img|FedEx Locations Icon" target="_self" class="fxg-image-link">
+        <a href="/Dropoff/start?cc=gb" data-analytics="img|FedEx Locations Icon" target="_self" class="fxg-image-link">
             
             
                 
@@ -3093,7 +3093,7 @@ FDX.DATALAYER.rateShipApp = {
             
             
             
-              <a href="http://www.fedex.com/Dropoff/start?cc=gb" target="_self" aria-label="Find Locations" data-analytics="pod|Find Locations" onclick="FDX.DTM.pushLinkInfo(this)" class=" fxg-link fxg-link js-fxgc-init fxg-link--blue carouselsetting  fxg-img-" style="; display:inline-flex; align-items: center; justify-content:center;">
+              <a href="/Dropoff/start?cc=gb" target="_self" aria-label="Find Locations" data-analytics="pod|Find Locations" onclick="FDX.DTM.pushLinkInfo(this)" class=" fxg-link fxg-link js-fxgc-init fxg-link--blue carouselsetting  fxg-img-" style="; display:inline-flex; align-items: center; justify-content:center;">
 
                 
                     
@@ -3113,7 +3113,7 @@ FDX.DATALAYER.rateShipApp = {
             
                
                
-                <a href="http://www.fedex.com/Dropoff/start?cc=gb" target="_self" aria-label="Find Locations" onclick="FDX.DTM.pushLinkInfo(this)" class="cc-aem-logged-pods cc-aem-u-display--none fxg-link fxg-link js-fxgc-init fxg-link--blue carouselsetting  fxg-img-" style="; display:inline-flex; align-items: center; justify-content:center;">
+                <a href="/Dropoff/start?cc=gb" target="_self" aria-label="Find Locations" onclick="FDX.DTM.pushLinkInfo(this)" class="cc-aem-logged-pods cc-aem-u-display--none fxg-link fxg-link js-fxgc-init fxg-link--blue carouselsetting  fxg-img-" style="; display:inline-flex; align-items: center; justify-content:center;">
   
   
   
@@ -3171,7 +3171,7 @@ FDX.DATALAYER.rateShipApp = {
 <div class="fxg-image-component fxg-desktop-image     fxg-tablet--hide fxg-mobile--hide">
     
     <div class="fxg-image-component__image">
-        <a href="https://www.fedex.com/en-gb/online/rating.html" data-analytics="img|FedEx Rate Icon" target="_self" class="fxg-image-link">
+        <a href="/en-gb/online/rating.html" data-analytics="img|FedEx Rate Icon" target="_self" class="fxg-image-link">
             
             
                 
@@ -3199,7 +3199,7 @@ FDX.DATALAYER.rateShipApp = {
 <div class="fxg-image-component fxg-tablet-image     fxg-desktop--hide fxg-mobile--hide">
     
     <div class="fxg-image-component__image">
-        <a href="https://www.fedex.com/en-gb/online/rating.html" data-analytics="img|FedEx Rate Icon" target="_self" class="fxg-image-link">
+        <a href="/en-gb/online/rating.html" data-analytics="img|FedEx Rate Icon" target="_self" class="fxg-image-link">
             
             
                 
@@ -3226,7 +3226,7 @@ FDX.DATALAYER.rateShipApp = {
 <div class="fxg-image-component fxg-mobile-image     fxg-desktop--hide fxg-tablet--hide">
     
     <div class="fxg-image-component__image">
-        <a href="https://www.fedex.com/en-gb/online/rating.html" data-analytics="img|FedEx Rate Icon" target="_self" class="fxg-image-link">
+        <a href="/en-gb/online/rating.html" data-analytics="img|FedEx Rate Icon" target="_self" class="fxg-image-link">
             
             
                 
@@ -3259,7 +3259,7 @@ FDX.DATALAYER.rateShipApp = {
             
             
             
-              <a href="https://www.fedex.com/en-gb/online/rating.html" target="_self" aria-label="Gets Rates &amp; Delivery Times" data-analytics="pod|Gets Rates &amp; Delivery Times" onclick="FDX.DTM.pushLinkInfo(this)" class=" fxg-link fxg-link js-fxgc-init fxg-link--blue carouselsetting  fxg-img-" style="; display:inline-flex; align-items: center; justify-content:center;">
+              <a href="/en-gb/online/rating.html" target="_self" aria-label="Gets Rates &amp; Delivery Times" data-analytics="pod|Gets Rates &amp; Delivery Times" onclick="FDX.DTM.pushLinkInfo(this)" class=" fxg-link fxg-link js-fxgc-init fxg-link--blue carouselsetting  fxg-img-" style="; display:inline-flex; align-items: center; justify-content:center;">
 
                 
                     
@@ -3279,7 +3279,7 @@ FDX.DATALAYER.rateShipApp = {
             
                
                
-                <a href="https://www.fedex.com/en-gb/online/rating.html" target="_self" aria-label="Gets Rates &amp; Delivery Times" onclick="FDX.DTM.pushLinkInfo(this)" class="cc-aem-logged-pods cc-aem-u-display--none fxg-link fxg-link js-fxgc-init fxg-link--blue carouselsetting  fxg-img-" style="; display:inline-flex; align-items: center; justify-content:center;">
+                <a href="/en-gb/online/rating.html" target="_self" aria-label="Gets Rates &amp; Delivery Times" onclick="FDX.DTM.pushLinkInfo(this)" class="cc-aem-logged-pods cc-aem-u-display--none fxg-link fxg-link js-fxgc-init fxg-link--blue carouselsetting  fxg-img-" style="; display:inline-flex; align-items: center; justify-content:center;">
   
   
   
@@ -3337,7 +3337,7 @@ FDX.DATALAYER.rateShipApp = {
 <div class="fxg-image-component fxg-desktop-image     fxg-tablet--hide fxg-mobile--hide">
     
     <div class="fxg-image-component__image">
-        <a href="https://www.fedex.com/en-gb/customer-support.html" data-analytics="img|FedEx Customer Service Icon" target="_self" class="fxg-image-link">
+        <a href="/en-gb/customer-support.html" data-analytics="img|FedEx Customer Service Icon" target="_self" class="fxg-image-link">
             
             
                 
@@ -3365,7 +3365,7 @@ FDX.DATALAYER.rateShipApp = {
 <div class="fxg-image-component fxg-tablet-image     fxg-desktop--hide fxg-mobile--hide">
     
     <div class="fxg-image-component__image">
-        <a href="https://www.fedex.com/en-gb/customer-support.html" data-analytics="img|FedEx Customer Service Icon" target="_self" class="fxg-image-link">
+        <a href="/en-gb/customer-support.html" data-analytics="img|FedEx Customer Service Icon" target="_self" class="fxg-image-link">
             
             
                 
@@ -3392,7 +3392,7 @@ FDX.DATALAYER.rateShipApp = {
 <div class="fxg-image-component fxg-mobile-image     fxg-desktop--hide fxg-tablet--hide">
     
     <div class="fxg-image-component__image">
-        <a href="https://www.fedex.com/en-gb/customer-support.html" data-analytics="img|FedEx Customer Service Icon" target="_self" class="fxg-image-link">
+        <a href="/en-gb/customer-support.html" data-analytics="img|FedEx Customer Service Icon" target="_self" class="fxg-image-link">
             
             
                 
@@ -3425,7 +3425,7 @@ FDX.DATALAYER.rateShipApp = {
             
             
             
-              <a href="https://www.fedex.com/en-gb/customer-support.html" target="_self" aria-label="Customer Support" data-analytics="pod|Customer Support" onclick="FDX.DTM.pushLinkInfo(this)" class=" fxg-link fxg-link js-fxgc-init fxg-link--blue carouselsetting  fxg-img-" style="; display:inline-flex; align-items: center; justify-content:center;">
+              <a href="/en-gb/customer-support.html" target="_self" aria-label="Customer Support" data-analytics="pod|Customer Support" onclick="FDX.DTM.pushLinkInfo(this)" class=" fxg-link fxg-link js-fxgc-init fxg-link--blue carouselsetting  fxg-img-" style="; display:inline-flex; align-items: center; justify-content:center;">
 
                 
                     
@@ -3445,7 +3445,7 @@ FDX.DATALAYER.rateShipApp = {
             
                
                
-                <a href="https://www.fedex.com/en-gb/customer-support.html" target="_self" aria-label="Customer Support" onclick="FDX.DTM.pushLinkInfo(this)" class="cc-aem-logged-pods cc-aem-u-display--none fxg-link fxg-link js-fxgc-init fxg-link--blue carouselsetting  fxg-img-" style="; display:inline-flex; align-items: center; justify-content:center;">
+                <a href="/en-gb/customer-support.html" target="_self" aria-label="Customer Support" onclick="FDX.DTM.pushLinkInfo(this)" class="cc-aem-logged-pods cc-aem-u-display--none fxg-link fxg-link js-fxgc-init fxg-link--blue carouselsetting  fxg-img-" style="; display:inline-flex; align-items: center; justify-content:center;">
   
   
   
@@ -3584,7 +3584,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/about.html" aria-label="About FedEx" title="About FedEx" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|About FedEx" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/about.html" aria-label="About FedEx" title="About FedEx" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|About FedEx" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -3637,7 +3637,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/about/careers.html" aria-label="Careers" title="Careers" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Careers" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/about/careers.html" aria-label="Careers" title="Careers" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Careers" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -3690,7 +3690,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/accessibility.html" aria-label="Accessibility" title="Accessibility" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Accessibility" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/accessibility.html" aria-label="Accessibility" title="Accessibility" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Accessibility" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -3743,7 +3743,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/conditions-of-carriage.html" aria-label="Conditions of Carriage" title="Conditions of Carriage" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Conditions of Carriage" style="color:inherit;">
+        <a href="/en-gb/conditions-of-carriage.html" aria-label="Conditions of Carriage" title="Conditions of Carriage" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Conditions of Carriage" style="color:inherit;">
 
             
             
@@ -3796,7 +3796,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/modern-slavery-statement.html" aria-label="Modern Slavery Statement" title="Modern Slavery Statement" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Modern Slavery Statement" style="color:inherit;">
+        <a href="/en-gb/modern-slavery-statement.html" aria-label="Modern Slavery Statement" title="Modern Slavery Statement" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Modern Slavery Statement" style="color:inherit;">
 
             
             
@@ -3849,7 +3849,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/gender-pay-gap-report.html" aria-label="Gender Pay Gap Report 2021" title="Gender Pay Gap Report 2021" target="_self" class="  fxg-img-default   fxg-link js-fxgc-init  default        " data-analytics="link|Gender Pay Gap Report" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/gender-pay-gap-report.html" aria-label="Gender Pay Gap Report 2021" title="Gender Pay Gap Report 2021" target="_self" class="  fxg-img-default   fxg-link js-fxgc-init  default        " data-analytics="link|Gender Pay Gap Report" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -3970,7 +3970,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/content/dam/fedex-com/legal/Customer_BCRs_Extract.pdf" aria-label="Binding Corporate Rules" title="Binding Corporate Rules" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Binding Corporate Rules" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/content/dam/fedex-com/legal/Customer_BCRs_Extract.pdf" aria-label="Binding Corporate Rules" title="Binding Corporate Rules" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Binding Corporate Rules" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -4023,7 +4023,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://investors.fedex.com/home/default.aspx" aria-label="Investor Relations" title="Investor Relations" target="_blank" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Investor Relations" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/home/default.aspx" aria-label="Investor Relations" title="Investor Relations" target="_blank" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Investor Relations" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -4114,7 +4114,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/open-account.html" aria-label="Open an Account" title="Open an Account" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Open an Account" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/open-account.html" aria-label="Open an Account" title="Open an Account" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Open an Account" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -4167,7 +4167,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/register/contact?redirectUrl=%2Fregister%2Fconnect-account%2Fean" aria-label="Create a fedex.com login" title="Create a fedex.com login" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Create a fedex.com login" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/register/contact?redirectUrl=%2Fregister%2Fconnect-account%2Fean" aria-label="Create a fedex.com login" title="Create a fedex.com login" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Create a fedex.com login" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -4220,7 +4220,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/how-to.html" aria-label="How to ship" title="How to ship" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|How to ship" style="color:inherit;">
+        <a href="/en-gb/how-to.html" aria-label="How to ship" title="How to ship" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|How to ship" style="color:inherit;">
 
             
             
@@ -4273,7 +4273,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/shipping-tools/online-shipping.html" aria-label="Shipping Tools" title="Shipping Tools" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Shipping Tools" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/shipping-tools/online-shipping.html" aria-label="Shipping Tools" title="Shipping Tools" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Shipping Tools" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -4364,7 +4364,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/hear-from-us.html" aria-label="Email Updates" title="Email Updates" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="ftr|link|Email Updates" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/hear-from-us.html" aria-label="Email Updates" title="Email Updates" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="ftr|link|Email Updates" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -4417,7 +4417,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/campaign/small-business-hub.html" aria-label="Small Business Hub" title="Small Business Hub" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Small Business Hub" style="color:inherit;">
+        <a href="/en-gb/campaign/small-business-hub.html" aria-label="Small Business Hub" title="Small Business Hub" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Small Business Hub" style="color:inherit;">
 
             
             
@@ -4470,7 +4470,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/shipping/surcharges.html" aria-label="Fuel Surcharge" title="Fuel Surcharge" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Fuel Surcharge" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/shipping/surcharges.html" aria-label="Fuel Surcharge" title="Fuel Surcharge" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Fuel Surcharge" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -4523,7 +4523,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/shipping/rates/fedex-rates.html" aria-label="Rates &amp; Surcharges" title="Rates &amp; Surcharges" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|FTR|Rates &amp; Surcharges" style="color:inherit;">
+        <a href="/en-gb/shipping/rates/fedex-rates.html" aria-label="Rates &amp; Surcharges" title="Rates &amp; Surcharges" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|FTR|Rates &amp; Surcharges" style="color:inherit;">
 
             
             
@@ -4576,7 +4576,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/about/holiday-schedule.html#en_gb" aria-label="International Holiday Schedule" title="International Holiday Schedule" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|International Holiday Schedule" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/about/holiday-schedule.html#en_gb" aria-label="International Holiday Schedule" title="International Holiday Schedule" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|International Holiday Schedule" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -4629,7 +4629,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/about/resources.html" aria-label="Download Centre" title="Download Centre" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Download Centre" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/about/resources.html" aria-label="Download Centre" title="Download Centre" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Download Centre" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -4682,7 +4682,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://local.fedex.com/en-gb" aria-label="FedEx Locations" title="FedEx Locations" target="_self" class="  fxg-img-default   fxg-link js-fxgc-init  default        " data-analytics="link|FedEx Locations" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb" aria-label="FedEx Locations" title="FedEx Locations" target="_self" class="  fxg-img-default   fxg-link js-fxgc-init  default        " data-analytics="link|FedEx Locations" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -4750,7 +4750,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/campaign/contracted-service-provider-opportunities.html" aria-label="Contracted Service Providers" title="Contracted Service Providers" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Contracted Service Providers|FTR" style="color:inherit;">
+        <a href="/en-gb/campaign/contracted-service-provider-opportunities.html" aria-label="Contracted Service Providers" title="Contracted Service Providers" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Contracted Service Providers|FTR" style="color:inherit;">
 
             
             
@@ -4803,7 +4803,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://developer.fedex.com/" aria-label="FedEx Developer Portal" title="FedEx Developer Portal" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|FedEx Developer Portal" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/" aria-label="FedEx Developer Portal" title="FedEx Developer Portal" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|FedEx Developer Portal" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -4880,8 +4880,8 @@ FDX.DATALAYER.rateShipApp = {
 <div class="languagenavigation_v1 aem-GridColumn aem-GridColumn--default--12"><!-- LANGUAGE DROPDOWN START -->
 
     <div class="icon_link parbase">
-        <a href="http://www.fedex.com/?location=home" target="_self" class="fxg-link js-replace-text  " onclick="FDX.SESSION.removeRedirectCookie();">
-            <img src="https://www.fedex.com/content/dam/fedex-com/common/sprite-placeholder.png" alt="Great Britain" width="100%" height="100%" class="fxg-icon fxg-icon--flag-default fxg-icon--flag-gb"/>
+        <a href="/?location=home" target="_self" class="fxg-link js-replace-text  " onclick="FDX.SESSION.removeRedirectCookie();">
+            <img src="/content/dam/fedex-com/common/sprite-placeholder.png" alt="Great Britain" width="100%" height="100%" class="fxg-icon fxg-icon--flag-default fxg-icon--flag-gb"/>
             Great Britain
         </a>
     </div>
@@ -4900,7 +4900,7 @@ FDX.DATALAYER.rateShipApp = {
         	<ul class="dropdown-menu" aria-labelledby="dropdownMenu">
             	
                 	<li>
-	                     	<a href="https://www.fedex.com/en-gb/errors/404.html" target="_self" class="dropdown-item   ">English</a>
+	                     	<a href="/en-gb/errors/404.html" target="_self" class="dropdown-item   ">English</a>
                 	</li>
             	
         	</ul> 
@@ -5287,7 +5287,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="http://www.fedex.com/en-gb/sitemap.html" aria-label="Site Map" title="Site Map" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Site Map" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/sitemap.html" aria-label="Site Map" title="Site Map" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Site Map" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -5421,7 +5421,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/terms-of-use.html" aria-label="Terms of Use" title="Terms of Use" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Terms of Use" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/terms-of-use.html" aria-label="Terms of Use" title="Terms of Use" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Terms of Use" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -5477,7 +5477,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="https://www.fedex.com/en-gb/privacy-policy.html" aria-label="Security &amp; Privacy" title="Security &amp; Privacy" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Security &amp; Privacy" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/en-gb/privacy-policy.html" aria-label="Security &amp; Privacy" title="Security &amp; Privacy" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="link|Security &amp; Privacy" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             

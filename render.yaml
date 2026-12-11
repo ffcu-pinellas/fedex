@@ -12,6 +12,7 @@ services:
     region: ohio
     dockerfilePath: ./Dockerfile
     dockerContext: .
+    healthCheckPath: /ping
     envVars:
       - key: APP_NAME
         value: "FedEx Management"
@@ -39,3 +40,11 @@ services:
         value: file
       - key: QUEUE_CONNECTION
         value: sync
+      # Added for the portal cron/Telegram phase (YourCpaExpert pattern):
+      # generate a long random CRON_SECRET yourself; bot vars when bot exists.
+      - key: CRON_SECRET
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false

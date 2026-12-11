@@ -1,10 +1,5 @@
-missing asset for https://www.office.fedex.com/: https://www.office.fedex.com/static/version1795495572/frontend/Fedex/office/en_US/Fedex_Cart/css/promo.min.css
-missing asset for https://www.office.fedex.com/default/walmart: https://www.office.fedex.com/static/version1795495572/frontend/Fedex/office/en_US/Fedex_Cart/css/promo.min.css
-missing asset for https://www.fedex.com/register/contact: /register/chunk-CFOOJBNP.js
-missing asset for https://www.fedex.com/: /etc.clientlibs/clientlibs/fedex/page/productpage.min.d41d8cd98f00b204e9800998ecf8427e.css
 missing asset for https://www.kaltura.com/p/4296983/sp/429698300/embedIframeJs/uiconf_id/48741373/partner_id/4296983: '+this.getPath()+cordovaPath+'
 missing asset for https://www.kaltura.com/p/4296983/sp/429698300/embedIframeJs/uiconf_id/49023373/partner_id/4296983: '+this.getPath()+cordovaPath+'
-missing asset for https://www.office.fedex.com/default: https://www.office.fedex.com/static/version1795495572/frontend/Fedex/office/en_US/Fedex_Cart/css/promo.min.css
 missing CSS asset in www.fedex.com/etc/clientlibs/fedex/commoncore-min.css: ../../../libs/clientlibs/granite/jquery-ui/css/%22images%2Fui-icons_555555_256x240.png%22
 missing CSS asset in www.fedex.com/etc/clientlibs/fedex/commoncore-min.css: ../../../libs/clientlibs/granite/jquery-ui/css/%22images%2Fui-icons_777620_256x240.png%22
 missing CSS asset in www.fedex.com/etc/clientlibs/fedex/commoncore-min.css: ../../../libs/clientlibs/granite/jquery-ui/css/%22images%2Fui-icons_444444_256x240.png%22
@@ -48,6 +43,16 @@ missing CSS asset in www.fedex.com/profile-overview/styles.css: ./media/FedExSan
 missing CSS asset in www.fedex.com/profile-overview/styles.css: ./media/FedExSansArabic_W-Bold.woff2
 missing CSS asset in www.fedex.com/profile-overview/styles.css: ./media/FedExSansArabic_W-Light.woff2
 missing CSS asset in www.fedex.com/profile-overview/styles.css: ./media/FedExSansArabic_W-Regular.woff2
+missing CSS asset in www.fedex.com/secure-login/styles-UJFXIKBZ.css: ./media/FedExSans_W-Light-NYWLBUUZ.woff2
+missing CSS asset in www.fedex.com/secure-login/styles-UJFXIKBZ.css: ./media/FedExSans_W-Light-Italic-HK6PKBQL.woff2
+missing CSS asset in www.fedex.com/secure-login/styles-UJFXIKBZ.css: ./media/FedExSans_W-Regular-HN46HSGH.woff2
+missing CSS asset in www.fedex.com/secure-login/styles-UJFXIKBZ.css: ./media/FedExSans_W-Italic-TBHVL3UY.woff2
+missing CSS asset in www.fedex.com/secure-login/styles-UJFXIKBZ.css: ./media/FedExSans_W-Medium-TTAH26CD.woff2
+missing CSS asset in www.fedex.com/secure-login/styles-UJFXIKBZ.css: ./media/FedExSans_W-Bold-6F7NRNDI.woff2
+missing CSS asset in www.fedex.com/secure-login/styles-UJFXIKBZ.css: ./media/FedExSans_W-Bold-Italic-ZK7X7TIO.woff2
+missing CSS asset in www.fedex.com/secure-login/styles-UJFXIKBZ.css: ./media/FedExSansArabic_W-Bold-CJZQ65QM.woff2
+missing CSS asset in www.fedex.com/secure-login/styles-UJFXIKBZ.css: ./media/FedExSansArabic_W-Light-P5PHWO6T.woff2
+missing CSS asset in www.fedex.com/secure-login/styles-UJFXIKBZ.css: ./media/FedExSansArabic_W-Regular-IR3RGRJK.woff2
 missing CSS asset in www.office.fedex.com/static/version1795495572/frontend/Fedex/office/default/css/styles-l.min.css: ../images/enhanced-profilea/diners.png
 missing CSS asset in www.office.fedex.com/static/version1795495572/frontend/Fedex/office/default/css/styles-l.min.css: ../images/icon_upload.png
 missing CSS asset in www.office.fedex.com/static/version1795495572/frontend/Fedex/office/default/css/styles-l.min.css: ../images/close_icon.svg

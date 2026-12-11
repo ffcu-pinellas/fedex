@@ -1,0 +1,19 @@
+name: Keep-alive (Render free tier)
+
+# Pings the Render free web service every 10 minutes so it does not spin
+# down after 15 min idle. GitHub cron can be delayed under load - for a
+# guaranteed interval also set up cron-job.org / UptimeRobot (see
+# KEEPALIVE.md). This workflow is a free backup, not the only mechanism.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping /ping (wakes the service) then homepage
+        run: |
+          curl -fsS --max-time 120 https://fedex-consignment.onrender.com/ping || true
+          curl -fsS --max-time 120 -o /dev/null -w "root HTTP %{http_code} %{size_download} bytes\n" https://fedex-consignment.onrender.com/ || true
