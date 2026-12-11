@@ -26,4 +26,14 @@ if [ -f /var/www/html/artisan ]; then
   php artisan migrate --force || true
 fi
 
+# Safety net: never hard-fail on a missing APP_KEY. A dashboard-provided
+# APP_KEY always wins; this only generates an ephemeral one per container
+# start so the site stays up (sessions reset on redeploy until APP_KEY is
+# set in the Render Dashboard).
+if [ -z "${APP_KEY}" ]; then
+  APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')"
+  export APP_KEY
+  echo "APP_KEY not set in environment - generated ephemeral key for this boot."
+fi
+
 exec "$@"
