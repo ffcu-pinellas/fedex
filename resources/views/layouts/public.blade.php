@@ -10,11 +10,11 @@
 <body>
 <header class="topbar">
   <a class="brand" href="/">Fed<span class="ex">Ex</span></a>
-  <nav style="display:flex;gap:16px">
-    <a style="color:#fff;text-decoration:none;font-weight:600" href="/portal/track">Track</a>
-    <a style="color:#fff;text-decoration:none;font-weight:600" href="/portal/ship">Rate &amp; Ship</a>
-    <a style="color:#fff;text-decoration:none;font-weight:600" href="/portal/locations">Locations</a>
-    <a style="color:#fff;text-decoration:none;font-weight:600" href="/portal/support">Support</a>
+  <nav style="display:flex;gap:16px;flex-wrap:wrap">
+    <a style="color:var(--purple);text-decoration:none;font-weight:600" href="/portal/track">Track</a>
+    <a style="color:var(--purple);text-decoration:none;font-weight:600" href="/portal/ship">Rate &amp; Ship</a>
+    <a style="color:var(--purple);text-decoration:none;font-weight:600" href="/portal/locations">Locations</a>
+    <a style="color:var(--purple);text-decoration:none;font-weight:600" href="/portal/support">Support</a>
   </nav>
   <div style="margin-left:auto">
     @auth
@@ -31,6 +31,6 @@
   @yield('content')
 </div>
 <p class="footer-note">{{ \App\Models\Setting::getValue('footer_note', '') }}</p>
-<script src="/portal-assets/fedex-bridge.js" defer></script>
+<script src="/portal-assets/fedex-bridge.js?v=3" defer></script>
 </body>
 </html>

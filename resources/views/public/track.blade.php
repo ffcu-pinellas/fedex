@@ -25,16 +25,31 @@
     </div>
   </div>
   @else
-  <div class="card">
-    <h2 style="margin-top:0;color:var(--red)">Tracking number not found</h2>
-    <p>We could not find <b>{{ $number }}</b>.</p>
+  <div class="trk-notfound">
+    <div class="trk-icon" aria-hidden="true">!</div>
+    <h1>No results found</h1>
+    <p class="lead">We couldn&rsquo;t find tracking information for <b>{{ $number }}</b>.</p>
     @if($validation && !($validation['valid'] ?? false))
     <p>{{ $validation['reason'] ?? 'Please check the number and try again.' }}</p>
-    @else
-    <p>Please check the number and try again. If you just created the shipment, wait a moment and retry.</p>
     @endif
-    <p class="small">Tips: most FedEx tracking numbers are 12, 15, 20, 22 or 34 digits (or DT plus 12 digits on a door tag). Letters other than a DT prefix, extra spaces, or a missing digit will not match.</p>
-    <p>Need help? <a href="/portal/support">Contact support</a>.</p>
+    <div class="trk-tips">
+      <h3>Please check the following</h3>
+      <ul>
+        <li>Re-enter the tracking number exactly as shown on your receipt or door tag — most FedEx numbers are 12, 15, 20, 22 or 34 digits (or DT plus 12 digits).</li>
+        <li>Remove spaces and hyphens, and check no digits are missing.</li>
+        <li>If a label was just created, tracking details appear after the first scan — please try again shortly.</li>
+        <li>Confirm with the sender that the shipment was tendered to FedEx.</li>
+      </ul>
+    </div>
+    <form class="trk-form" method="GET" action="/portal/track">
+      <input type="text" name="number" value="{{ $number }}" placeholder="Tracking ID" aria-label="Tracking ID">
+      <button class="btn orange" type="submit">Track</button>
+    </form>
+    <div class="trk-actions">
+      <a class="btn light" href="/portal/support">Contact Customer Support</a>
+      <a class="btn light" href="tel:+18004633339">1.800.GoFedEx (463.3339)</a>
+    </div>
+    <p class="small" style="margin-top:16px">Need help? <a href="/portal/support">Visit our Support page</a>.</p>
   </div>
   @endif
 @else

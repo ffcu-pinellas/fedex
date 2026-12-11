@@ -30,7 +30,7 @@ class PublicController extends Controller
 
     public function trackPage(Request $request)
     {
-        $number = (string) ($request->query('number') ?: $request->query('tracknumbers') ?: '');
+        $number = (string) ($request->query('number') ?: $request->query('trknbr') ?: $request->query('tracknumbers') ?: $request->query('trackingNumber') ?: '');
         $shipment = $number !== '' ? self::lookup($number) : null;
         return view('public.track', [
             'number' => $number,

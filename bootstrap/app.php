@@ -13,7 +13,15 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->trustProxies(at: '*');
-        $middleware->redirectGuestsTo(fn (Request $request) => route('portal.login'));
+        $middleware->redirectGuestsTo(function (Request $request) {
+            if ($request->is('admin*') || $request->is('portal/admin*')) {
+                return url('/admin/login');
+            }
+            if ($request->is('staff*') || $request->is('portal/officer*') || $request->is('portal/staff*')) {
+                return url('/staff/login');
+            }
+            return route('portal.login');
+        });
         $middleware->redirectUsersTo(fn (Request $request) => $request->user()->dashboardPath());
         $middleware->alias([
             'role' => \App\Http\Middleware\EnsureRole::class,

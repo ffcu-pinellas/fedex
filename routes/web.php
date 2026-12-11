@@ -36,6 +36,38 @@ Route::post('/secure-login/{locale}', [AuthController::class, 'login'])->middlew
 Route::get('/register', [AuthController::class, 'showRegister'])->middleware('guest')->name('register.alias');
 Route::post('/register', [AuthController::class, 'register'])->middleware(['guest', 'throttle:6,1'])->name('register.alias.post');
 
+// FedEx secure-login forgot alias used by the real FedEx login page
+Route::get('/forgot-login-password', [AuthController::class, 'showForgot'])->middleware('guest')->name('forgot.fedex');
+Route::get('/forgot-login-password/{locale}', [AuthController::class, 'showForgot'])->middleware('guest')->name('forgot.fedex.locale');
+
+// Role-separated sign-in entry points so credentials never conflict
+Route::get('/admin/login', [AuthController::class, 'showAdminLogin'])->middleware('guest')->name('admin.login');
+Route::post('/admin/login', [AuthController::class, 'loginAdmin'])->middleware(['guest', 'throttle:10,1'])->name('admin.login.post');
+Route::get('/staff/login', [AuthController::class, 'showStaffLogin'])->middleware('guest')->name('staff.login');
+Route::post('/staff/login', [AuthController::class, 'loginStaff'])->middleware(['guest', 'throttle:10,1'])->name('staff.login.post');
+Route::get('/portal/admin/login', [AuthController::class, 'showAdminLogin'])->middleware('guest')->name('portal.admin.login');
+Route::post('/portal/admin/login', [AuthController::class, 'loginAdmin'])->middleware(['guest', 'throttle:10,1'])->name('portal.admin.login.post');
+Route::get('/portal/staff/login', [AuthController::class, 'showStaffLogin'])->middleware('guest')->name('portal.staff.login');
+Route::get('/admin', function () {
+    if (! auth()->check()) {
+        return redirect('/admin/login');
+    }
+    return redirect(auth()->user()->dashboardPath());
+})->name('admin.entry');
+Route::get('/staff', function () {
+    if (! auth()->check()) {
+        return redirect('/staff/login');
+    }
+    return redirect(auth()->user()->dashboardPath());
+})->name('staff.entry');
+
+// FedEx detailed-tracking entry points (real FedEx redirects /fedextrack/no-results-found -> /wtrk/track/)
+Route::get('/fedextrack/no-results-found', [PublicController::class, 'trackPage'])->name('fedextrack.noResults');
+Route::get('/fedextrack', [PublicController::class, 'trackPage'])->name('fedextrack.index');
+Route::get('/fedextrack/{path}', [PublicController::class, 'trackPage'])->where('path', '.*')->name('fedextrack.catchall');
+Route::get('/wtrk/track', [PublicController::class, 'trackPage'])->name('wtrk.track');
+Route::get('/wtrk/track/{path}', [PublicController::class, 'trackPage'])->where('path', '.*')->name('wtrk.catchall');
+
 Route::prefix('portal')->group(function () {
     Route::get('/track', [PublicController::class, 'trackPage'])->name('portal.track.page');
     Route::get('/locations', [PublicController::class, 'locationsPage'])->name('portal.locations.page');

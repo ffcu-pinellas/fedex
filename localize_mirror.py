@@ -54,6 +54,10 @@ def page_url_for(rel):
 def local_exists(page_url, ref):
     if ref in ("", "#") or ref.startswith(("mailto:", "tel:", "javascript:", "data:")):
         return True
+    # Laravel portal routes are served by the app, not mirror files — never remap them
+    ref_path = ref.split("?", 1)[0].split("#", 1)[0]
+    if ref_path.startswith(("/portal/", "/secure-login", "/register", "/admin", "/staff", "/fedextrack", "/wtrk", "/forgot-login-password", "/portal-assets/")) or ref_path in ("/portal", "/admin", "/staff"):
+        return True
     joined = urljoin(page_url, ref)
     p = urlparse(joined)
     if p.path in ("", "/"):

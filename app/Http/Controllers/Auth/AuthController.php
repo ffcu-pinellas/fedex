@@ -18,23 +18,55 @@ class AuthController extends Controller
 {
     public function showLogin()
     {
-        return view('auth.login');
+        return view('auth.login', ['mode' => 'customer']);
+    }
+
+    public function showStaffLogin()
+    {
+        return view('auth.login', ['mode' => 'staff']);
+    }
+
+    public function showAdminLogin()
+    {
+        return view('auth.login', ['mode' => 'admin']);
     }
 
     public function login(Request $request)
     {
+        return $this->attemptLogin($request, null, 'customer');
+    }
+
+    public function loginStaff(Request $request)
+    {
+        return $this->attemptLogin($request, ['officer', 'admin', 'super_admin'], 'staff');
+    }
+
+    public function loginAdmin(Request $request)
+    {
+        return $this->attemptLogin($request, ['admin', 'super_admin'], 'admin');
+    }
+
+    private function attemptLogin(Request $request, ?array $allowedRoles, string $mode)
+    {
+        if (! $request->filled('email')) {
+            $alias = $request->input('user_id') ?: $request->input('username') ?: $request->input('inputUserId');
+            if ($alias) {
+                $request->merge(['email' => $alias]);
+            }
+        }
         $data = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
         ]);
-        $key = 'login:' . Str::lower($data['email']) . '|' . $request->ip();
+        $email = Str::lower(trim($data['email']));
+        $key = 'login:' . $mode . ':' . $email . '|' . $request->ip();
         if (RateLimiter::tooManyAttempts($key, 5)) {
             $seconds = RateLimiter::availableIn($key);
             return back()->withInput()->withErrors(['email' => "Too many login attempts. Please try again in {$seconds} seconds."]);
         }
-        if (! Auth::attempt(['email' => $data['email'], 'password' => $data['password']], $request->boolean('remember'))) {
+        if (! Auth::attempt(['email' => $email, 'password' => $data['password']], $request->boolean('remember'))) {
             RateLimiter::hit($key, 60);
-            AuditLog::record('login_failed', null, ['email' => $data['email']]);
+            AuditLog::record('login_failed', null, ['email' => $email, 'mode' => $mode]);
             return back()->withInput()->withErrors(['email' => 'These credentials do not match our records.']);
         }
         $user = Auth::user();
@@ -42,9 +74,20 @@ class AuthController extends Controller
             Auth::logout();
             return back()->withInput()->withErrors(['email' => 'This account has been suspended. Please contact support.']);
         }
+        if ($allowedRoles !== null && ! in_array($user->role, $allowedRoles, true)) {
+            Auth::logout();
+            AuditLog::record('login_denied_role', $user, ['mode' => $mode, 'role' => $user->role]);
+            $message = $mode === 'admin'
+                ? 'This account does not have administrator access. Administrators must sign in at /admin/login; staff officers use /staff/login.'
+                : 'This account does not have staff access. Officers and staff must sign in at /staff/login.';
+            return back()->withInput()->withErrors(['email' => $message]);
+        }
         RateLimiter::clear($key);
         $request->session()->regenerate();
-        AuditLog::record('login', $user);
+        AuditLog::record('login', $user, ['mode' => $mode]);
+        if ($allowedRoles !== null) {
+            return redirect($user->dashboardPath());
+        }
         return redirect()->intended($user->dashboardPath());
     }
 

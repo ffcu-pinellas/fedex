@@ -423,3 +423,5 @@ https://www.fedex.com/es-us/customer-support.html
 https://www.office.fedex.com/
 https://www.office.fedex.com/
 https://page.message.fedex.com/static/03ab2aa8fc0487e1f712275f981ba0cc5db9001192124f
+https://www.fedex.com/en-us/shipping/dropbox.html
+https://www.fedex.com/en-us/delivery-manager.html

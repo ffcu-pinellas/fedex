@@ -1,7 +1,7 @@
 @extends('layouts.auth')
 @section('title', 'FedEx user ID and account registration')
 @section('content')
-<h1>Create your user ID</h1>
+<h1 class="login-title">Create your user ID</h1>
 <p class="sub">Register in three short steps so you can ship, track and manage deliveries.</p>
 
 <div class="steps" aria-label="Registration steps">
@@ -33,7 +33,11 @@
     <label class="f" for="phone">Phone (optional)</label>
     <input id="phone" type="text" name="phone" value="{{ old('phone') }}" autocomplete="tel">
     <label class="f" for="password">Password</label>
-    <input id="password" type="password" name="password" autocomplete="new-password">
+    <div class="pw-wrap">
+      <input id="password" type="password" name="password" autocomplete="new-password">
+      <button type="button" class="pw-toggle" id="pw-toggle">Show Password</button>
+    </div>
+    <div class="field-note">Use at least 8 characters.</div>
     <label class="f" for="password_confirmation">Confirm password</label>
     <input id="password_confirmation" type="password" name="password_confirmation" autocomplete="new-password">
     <div class="field-err" id="err-step2">Please enter your name and a password of at least 8 characters that matches the confirmation.</div>
@@ -97,6 +101,16 @@
   });
   document.querySelectorAll('[data-back]').forEach(function (b) {
     b.addEventListener('click', function () { showStep(parseInt(b.getAttribute('data-back'), 10)); });
+  });
+  var pwToggle = document.getElementById('pw-toggle');
+  if (pwToggle) pwToggle.addEventListener('click', function () {
+    var p = document.getElementById('password');
+    var c = document.getElementById('password_confirmation');
+    var show = p.type === 'password';
+    p.type = show ? 'text' : 'password';
+    c.type = p.type;
+    pwToggle.textContent = show ? 'Hide Password' : 'Show Password';
+    p.focus();
   });
   @if($errors->any()) showStep(2); @endif
 })();
