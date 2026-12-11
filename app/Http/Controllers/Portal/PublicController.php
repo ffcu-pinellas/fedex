@@ -36,6 +36,7 @@ class PublicController extends Controller
             'number' => $number,
             'shipment' => $shipment,
             'searched' => $number !== '',
+            'validation' => $number !== '' ? TrackingNumberService::validate($number) : null,
         ]);
     }
 

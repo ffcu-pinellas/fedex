@@ -62,7 +62,7 @@
     <p class="footer-note">{{ \App\Models\Setting::getValue('footer_note', '') }}</p>
   </main>
 </div>
-<script src="/portal-assets/fedex-bridge.js" defer></script>
+<script src="/portal-assets/fedex-bridge.js?v=3" defer></script>
 @stack('scripts')
 </body>
 </html>

@@ -27,7 +27,14 @@
   @else
   <div class="card">
     <h2 style="margin-top:0;color:var(--red)">Tracking number not found</h2>
-    <p>We could not find <b>{{ $number }}</b>. Please check the number and try again. If you just created the shipment, wait a moment and retry. Need help? <a href="/portal/support">Contact support</a>.</p>
+    <p>We could not find <b>{{ $number }}</b>.</p>
+    @if($validation && !($validation['valid'] ?? false))
+    <p>{{ $validation['reason'] ?? 'Please check the number and try again.' }}</p>
+    @else
+    <p>Please check the number and try again. If you just created the shipment, wait a moment and retry.</p>
+    @endif
+    <p class="small">Tips: most FedEx tracking numbers are 12, 15, 20, 22 or 34 digits (or DT plus 12 digits on a door tag). Letters other than a DT prefix, extra spaces, or a missing digit will not match.</p>
+    <p>Need help? <a href="/portal/support">Contact support</a>.</p>
   </div>
   @endif
 @else

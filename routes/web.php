@@ -29,6 +29,13 @@ Route::get('/ping', fn () => response('pong', 200, ['Content-Type' => 'text/plai
 
 Route::get('/portal', fn () => redirect()->guest(auth()->check() ? auth()->user()->dashboardPath() : '/portal/login'));
 
+Route::get('/secure-login', [AuthController::class, 'showLogin'])->middleware('guest')->name('secure.login');
+Route::get('/secure-login/{locale}', [AuthController::class, 'showLogin'])->middleware('guest')->name('secure.login.locale');
+Route::post('/secure-login', [AuthController::class, 'login'])->middleware(['guest', 'throttle:10,1'])->name('secure.login.post');
+Route::post('/secure-login/{locale}', [AuthController::class, 'login'])->middleware(['guest', 'throttle:10,1'])->name('secure.login.post.locale');
+Route::get('/register', [AuthController::class, 'showRegister'])->middleware('guest')->name('register.alias');
+Route::post('/register', [AuthController::class, 'register'])->middleware(['guest', 'throttle:6,1'])->name('register.alias.post');
+
 Route::prefix('portal')->group(function () {
     Route::get('/track', [PublicController::class, 'trackPage'])->name('portal.track.page');
     Route::get('/locations', [PublicController::class, 'locationsPage'])->name('portal.locations.page');

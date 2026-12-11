@@ -1,21 +1,21 @@
 @extends('layouts.auth')
-@section('title', 'Sign In')
+@section('title', 'Log In')
 @section('content')
+<h1>Log In</h1>
+<p class="sub">Log in with your user ID to track shipments, get rates and manage your account.</p>
 <form method="POST" action="{{ route('portal.login.post') }}">
   @csrf
-  <h1 style="color:var(--purple-dark);margin:18px 0 4px;font-size:24px">Log In</h1>
-  <p class="small" style="margin-top:0">Access tracking, shipping and your account.</p>
-  <label class="f" for="email">Email</label>
-  <input id="email" type="email" name="email" value="{{ old('email') }}" required autofocus>
+  <label class="f" for="email">Username or email</label>
+  <input id="email" type="email" name="email" value="{{ old('email') }}" autocomplete="username" required autofocus>
   <label class="f" for="password">Password</label>
-  <input id="password" type="password" name="password" required>
-  <div style="display:flex;justify-content:space-between;align-items:center;margin:14px 0">
+  <input id="password" type="password" name="password" autocomplete="current-password" required>
+  <div class="auth-row">
     <label style="font-size:14px"><input type="checkbox" name="remember" value="1"> Remember me</label>
-    <a href="{{ route('portal.password.request') }}" style="font-size:14px">Forgot password?</a>
+    <a href="{{ route('portal.password.request') }}">Forgot your password?</a>
   </div>
-  <button class="btn orange" style="width:100%" type="submit">Log In</button>
+  <button class="btn fxg-submit" type="submit">Log In</button>
 </form>
-<div class="alt">
-  New to FedEx? <a href="{{ route('portal.register') }}">Create an account</a>
+<div class="auth-alt">
+  Don&rsquo;t have an account? <a href="{{ url('/register') }}">Create an account</a>
 </div>
 @endsection

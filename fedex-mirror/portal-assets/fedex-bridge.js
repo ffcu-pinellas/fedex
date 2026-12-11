@@ -8,8 +8,7 @@
 
   (function pathRedirects() {
     var p = window.location.pathname;
-    if (/\/secure-login(\/|$)/.test(p)) { window.location.replace('/portal/login'); return; }
-    if (/open-account\.html$/.test(p) || /\/register(\/|$)/.test(p)) { window.location.replace('/portal/register'); return; }
+    if (/open-account\.html$/.test(p)) { window.location.replace('/register'); return; }
     if (/ship-manager\/login/.test(p)) { window.location.replace('/portal/ship'); return; }
     if (/\/apps\/shipadmin(\/|$)/.test(p)) { window.location.replace('/portal/admin/dashboard'); }
   })();
@@ -17,10 +16,10 @@
   document.addEventListener('submit', function (e) {
     var form = e.target;
     if (!form || !form.querySelector) return;
-    var input = form.querySelector('input[name="trackingNumber"]');
-    if (input) {
+    var input = form.querySelector('input[name="number"], input[name="trackingNumber"]');
+    if (input && form.id !== 'fxg-support-form') {
       var v = (input.value || '').trim();
-      if (v) { e.preventDefault(); go(trackUrl(v)); }
+      if (v) { e.preventDefault(); e.stopPropagation(); go(trackUrl(v)); }
       return;
     }
     if (form.id === 'HomepageLocationsApp') {
@@ -33,6 +32,23 @@
   document.addEventListener('click', function (e) {
     var t = e.target;
     function closest(sel) { return t.closest ? t.closest(sel) : null; }
+
+    var locBtn = closest('#HomepageLocationsApp button');
+    if (locBtn) {
+      var lf = document.getElementById('HomepageLocationsApp');
+      var li = lf ? lf.querySelector('input[name="q"], input') : null;
+      e.preventDefault(); e.stopPropagation();
+      go('/portal/locations?q=' + encodeURIComponent(li ? li.value.trim() : ''));
+      return;
+    }
+    var trackBtn = closest('#HeaderTrackingModule button, #PageTrackingModule-large button');
+    if (trackBtn) {
+      var tf = trackBtn.closest('form');
+      var ti = tf ? tf.querySelector('input[name="number"], input[name="trackingNumber"]') : document.querySelector('input[name="number"], input[name="trackingNumber"]');
+      if (ti && ti.value.trim()) { e.preventDefault(); e.stopPropagation(); go(trackUrl(ti.value.trim())); return; }
+      if (ti) { ti.focus(); }
+      return;
+    }
 
     var cube = closest('[data-analytics]');
     if (cube) {
@@ -50,8 +66,8 @@
     if (a2) {
       var href = a2.getAttribute('href') || '';
       var txt = textOf(a2);
-      if (/^\/secure-login/.test(href)) { e.preventDefault(); go('/portal/login'); return; }
-      if (/open-account/.test(href)) { e.preventDefault(); go('/portal/register'); return; }
+      if (/^\/secure-login/.test(href)) { e.preventDefault(); go('/secure-login/en-us'); return; }
+      if (/open-account/.test(href)) { e.preventDefault(); go('/register'); return; }
       if (/ship-manager\/login/.test(href)) { e.preventDefault(); go('/portal/ship'); return; }
       if (/\/online\/rating\.html/.test(href)) { e.preventDefault(); go('/portal/ship'); return; }
       if (/drop-off-package/.test(href) || txt === 'find a location' || txt === 'locations') { e.preventDefault(); go('/portal/locations'); return; }
@@ -67,8 +83,8 @@
   function styles() {
     var s = document.createElement('style');
     s.textContent =
-      '#fxg-support-btn{position:fixed;right:18px;bottom:18px;z-index:99999;background:#4d148c;color:#fff;border:0;border-radius:999px;padding:12px 20px;font-family:FedExSans,Arial,sans-serif;font-size:15px;font-weight:600;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.3)}' +
-      '#fxg-support-btn:hover{background:#3a0f6d}' +
+      '#fxg-support-btn{position:fixed;right:18px;bottom:18px;z-index:99999;background:#ff6200;color:#fff;border:0;border-radius:999px;padding:13px 22px;font-family:FedExSans,Arial,sans-serif;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.3)}' +
+      '#fxg-support-btn:hover{background:#d14600}' +
       '#fxg-support-panel{position:fixed;right:18px;bottom:74px;z-index:99999;width:340px;max-width:calc(100vw - 36px);background:#fff;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.35);font-family:FedExSans,Arial,sans-serif;color:#232323;overflow:hidden;display:none}' +
       '#fxg-support-panel.open{display:block}' +
       '#fxg-support-head{background:#4d148c;color:#fff;padding:14px 16px;font-weight:700;font-size:16px;display:flex;justify-content:space-between;align-items:center}' +
@@ -181,14 +197,14 @@
     var btn = document.createElement('button');
     btn.id = 'fxg-support-btn';
     btn.type = 'button';
-    btn.textContent = 'Support';
+    btn.textContent = 'Support Chat';
     btn.addEventListener('click', function () { panel.classList.toggle('open'); });
     document.body.appendChild(btn);
 
     panel = document.createElement('div');
     panel.id = 'fxg-support-panel';
     panel.innerHTML =
-      '<div id="fxg-support-head"><span>FedEx Support Assistant</span><button type="button" id="fxg-support-close" aria-label="Close">&times;</button></div>' +
+      '<div id="fxg-support-head"><span>Support Assistant</span><button type="button" id="fxg-support-close" aria-label="Close">&times;</button></div>' +
       '<div id="fxg-support-msgs"></div>' +
       '<form id="fxg-support-form"><input id="fxg-support-input" type="text" autocomplete="off" placeholder="Ask about tracking, rates, locations…"><button id="fxg-support-send" type="submit">Send</button></form>';
     document.body.appendChild(panel);
@@ -211,7 +227,7 @@
       if (looksTracking) { doTrackLookup(v); return; }
       handleIntent('chat', v);
     });
-    addMsg('Hello, I\'m the FedEx support assistant. I can track a package, show rates, or find a location.', 'bot');
+    addMsg('Hello, I\'m your support assistant. I can track a package, show rates, or find a location.', 'bot');
     quickReplies();
   }
 
