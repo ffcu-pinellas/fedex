@@ -99,6 +99,8 @@ Route::prefix('portal')->group(function () {
         ->middleware(['auth', 'role:user,officer,admin,super_admin'])->name('portal.ship.create');
     Route::post('/ship', [PortalShipmentController::class, 'store'])
         ->middleware(['auth', 'role:user,officer,admin,super_admin'])->name('portal.ship.store');
+    Route::get('/api/quote', [PortalShipmentController::class, 'quote'])
+        ->middleware(['auth', 'role:user,officer,admin,super_admin', 'throttle:60,1'])->name('portal.ship.quote');
 
     Route::middleware(['auth', 'role:super_admin,admin'])->prefix('admin')->group(function () {
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('admin.dashboard');

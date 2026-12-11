@@ -30,6 +30,26 @@ class ShipmentController extends Controller
         ]);
     }
 
+    public function quote(Request $request)
+    {
+        $data = $request->validate([
+            'service_id' => ['required', 'exists:services,id'],
+            'weight_kg' => ['required', 'numeric', 'min:0.01'],
+            'length_cm' => ['nullable', 'numeric', 'min:0'],
+            'width_cm' => ['nullable', 'numeric', 'min:0'],
+            'height_cm' => ['nullable', 'numeric', 'min:0'],
+            'packages' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+        $service = Service::findOrFail($data['service_id']);
+        $rate = ShipmentService::estimateRate($service, (float) $data['weight_kg'], $data['length_cm'] ?? null, $data['width_cm'] ?? null, $data['height_cm'] ?? null) * max(1, (int) ($data['packages'] ?? 1));
+        return response()->json([
+            'rate' => round($rate, 2),
+            'formatted' => '$' . number_format($rate, 2),
+            'service' => $service->name,
+            'estimated_days' => $service->estimated_days,
+        ]);
+    }
+
     public function store(Request $request)
     {
         $data = $request->validate([

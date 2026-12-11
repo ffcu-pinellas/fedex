@@ -11,6 +11,12 @@
 <body>
 <header class="topbar">
   <a class="brand" href="/">Fed<span class="ex">Ex</span></a>
+  <nav class="topnav" aria-label="Primary">
+    <a href="/en-us/shipping/ship-manager/login.html">Shipping</a>
+    <a href="/portal/track">Tracking</a>
+    <a href="/portal/locations">Locations</a>
+    <a href="/portal/support">Support</a>
+  </nav>
   <form class="trackmini" method="GET" action="/portal/track">
     <input type="text" name="number" placeholder="Tracking ID" aria-label="Tracking ID">
     <button class="btn orange sm" type="submit">Track</button>
@@ -62,7 +68,7 @@
     <p class="footer-note">{{ \App\Models\Setting::getValue('footer_note', '') }}</p>
   </main>
 </div>
-<script src="/portal-assets/fedex-bridge.js?v=3" defer></script>
+<script src="/portal-assets/fedex-bridge.js?v=4" defer></script>
 @stack('scripts')
 </body>
 </html>

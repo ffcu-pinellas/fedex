@@ -9,8 +9,10 @@
   (function pathRedirects() {
     var p = window.location.pathname;
     if (/open-account\.html$/.test(p)) { window.location.replace('/register'); return; }
-    if (/ship-manager\/login/.test(p)) { window.location.replace('/portal/ship'); return; }
     if (/\/apps\/shipadmin(\/|$)/.test(p)) { window.location.replace('/portal/admin/dashboard'); }
+    // NOTE: /en-us/shipping/ship-manager/login.html is the FedEx Ship Manager
+    // tools page itself — it must display as-is. Guests are only asked to
+    // sign in when they choose an authenticated action (Create a Shipment).
   })();
 
   document.addEventListener('submit', function (e) {
@@ -68,7 +70,8 @@
       var txt = textOf(a2);
       if (/^\/secure-login/.test(href)) { e.preventDefault(); go('/secure-login/en-us'); return; }
       if (/open-account/.test(href)) { e.preventDefault(); go('/register'); return; }
-      if (/ship-manager\/login/.test(href)) { e.preventDefault(); go('/portal/ship'); return; }
+      if (/ship-manager\/login/.test(href)) { e.preventDefault(); go('/en-us/shipping/ship-manager/login.html'); return; }
+      if (txt === 'create a shipment' || txt === 'start shipping now') { e.preventDefault(); go('/portal/ship'); return; }
       if (/\/online\/rating\.html/.test(href)) { e.preventDefault(); go('/portal/ship'); return; }
       if (/drop-off-package/.test(href) || txt === 'find a location' || txt === 'locations') { e.preventDefault(); go('/portal/locations'); return; }
       if (/virtual assistant|ask fedex/.test(txt) || /live.?chat/i.test(txt)) { e.preventDefault(); e.stopPropagation(); openSupport(); return; }

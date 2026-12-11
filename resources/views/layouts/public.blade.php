@@ -31,6 +31,6 @@
   @yield('content')
 </div>
 <p class="footer-note">{{ \App\Models\Setting::getValue('footer_note', '') }}</p>
-<script src="/portal-assets/fedex-bridge.js?v=3" defer></script>
+<script src="/portal-assets/fedex-bridge.js?v=4" defer></script>
 </body>
 </html>

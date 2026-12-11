@@ -67,7 +67,7 @@ class AuthController extends Controller
         if (! Auth::attempt(['email' => $email, 'password' => $data['password']], $request->boolean('remember'))) {
             RateLimiter::hit($key, 60);
             AuditLog::record('login_failed', null, ['email' => $email, 'mode' => $mode]);
-            return back()->withInput()->withErrors(['email' => 'These credentials do not match our records.']);
+            return back()->withInput()->withErrors(['email' => 'Login incorrect. Either the user ID or password combination is incorrect or the account has been locked. Please try again or reset your password.']);
         }
         $user = Auth::user();
         if (! $user->is_active) {
@@ -104,11 +104,15 @@ class AuthController extends Controller
         if (! Setting::getValue('registration_enabled', '1')) {
             return redirect()->route('portal.login')->with('error', 'Registration is currently closed.');
         }
+        if (! $request->filled('name') && $request->filled('first_name')) {
+            $request->merge(['name' => trim($request->input('first_name') . ' ' . $request->input('last_name'))]);
+        }
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:30'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => ['required', 'string', 'min:8'],
+            'password_confirmation' => ['nullable', 'string', 'same:password'],
         ]);
         $user = User::create([
             'name' => $data['name'],
