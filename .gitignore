@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+cookies.txt
+.env
+.env.*
+!.env.example
+.DS_Store
+# NOTE: fedex-mirror/ is intentionally NOT ignored yet (reference source).
+# If it grows >~200MB, uncomment the next line and untrack it before pushing:
+# fedex-mirror/

@@ -1,0 +1,1 @@
+html{height:100%}body{min-height:100%}.print-only{display:none;visibility:hidden}@media print{body{visibility:hidden;overflow:hidden;min-height:auto}.fdx-simplified-header-footer{display:none}#confirmation_details{visibility:visible;position:absolute;left:0;top:0;height:90%;page-break-after:always!important}.print-only{display:block;visibility:visible}}

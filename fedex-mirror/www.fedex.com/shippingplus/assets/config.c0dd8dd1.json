@@ -1,0 +1,8 @@
+{
+  "magicApiGatewayUrl": "https://magicplus-magicplus.apps.az.fxei.fedex.com",
+  "navigationDataBaseUrl": "./navigation-data",
+  "cxrsApiUrl": "https://cxrs.apps.az.fxei.fedex.com",
+  "gdlNext": {
+    "scriptUrl": "https://www.fedex.com/gdl/next/gdl-next-fedex.js"
+  }
+}

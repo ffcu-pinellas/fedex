@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr" data-beasties-container>
+<head><base href="/fdmenrollment/"><title>Sign up for FedEx Delivery ManagerÂ® - FedEx</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="shortcut icon" type="image/x-icon" href="/images/c/s1/fx-favicon.ico">
+  <!-- Dynatrace RUM -->
+  <script type="text/javascript">
+    (function () {
+      var host = window.location.hostname;
+      if (host === 'www.fedex.com') {
+        document.write('<script type="text/javascript" src="https://dok.js-cdn.dynatrace.com/jstag/190ca06e580/bf99154egr/ba17126aa26835a4_complete.js" crossorigin="anonymous"><\/script>');
+      }
+    })();
+  </script><script type="text/javascript"  src="https://www.fedex.com/assets/2f0c4f3a72ae5cd0a0e5f981ba0cc5db9001192124f"></script>
+  <style id="antiClickjack">
+    body {
+      display: none !important;
+    }
+  </style>
+  <script type="text/javascript">
+    if (self === top) {
+      var antiClickjack = document.getElementById("antiClickjack");
+      antiClickjack.parentNode.removeChild(antiClickjack);
+    } else {
+      top.location = self.location;
+    }
+  </script>
+  <script>
+    // add empty FDX.DATALAYER to support VA for GDL enabled
+    var FDX = {};
+    FDX.DATALAYER = {};
+    FDX.DATALAYER.page = {};
+
+    //SHF Analytics Configuration - run after GDL script
+    window.SHF_Config = window.SHF_Config || {};
+    // SHF doesn't launch adobe analytics script and GDL will load launch script
+    window.SHF_Config = { analytics: "AnalyticsNone" }
+
+    if (window.location.host.indexOf('localhost') === -1) {
+        document.write('<script src="https://' + window.location.host + '/simplifiedhf/js/script.js"><\/script>');
+        document.write('<link rel="stylesheet" href="https://' + window.location.host + '/simplifiedhf/css/common-core_SHF.css"><\/link>');
+        // document.write('<link rel="stylesheet" href="https://' + window.location.host + '/fdmenrollment/other-styles.css"><\/link>');
+    }else{
+        document.write('<script src="https:/wwwdrt.idev.fedex.com/simplifiedhf/js/script.js"><\/script>');
+        document.write('<link rel="stylesheet" href="https://wwwdrt.idev.fedex.com/simplifiedhf/css/common-core_SHF.css"><\/link>');
+       // document.write('<link rel="stylesheet" href="https://' + window.location.host + '/fdmenrollment/other-styles.css"><\/link>');
+    }
+  </script>
+  <!-- SHF Integration End -->
+  <!-- optimizely Configuration -->
+   <script>
+    (function () {
+      // const optOutCookieName = 'optimizelyOptOut';
+      const maxAge = 31536000; // 1 year
+      // Dynamically pick domain based on hostname
+      const hostname = window.location.hostname;
+      const domain = hostname.includes('idev.fedex.com')
+        ? '.idev.fedex.com'
+        : '.fedex.com';
+      let svsValue = undefined;
+
+      const svsCookie = document.cookie
+        .split('; ')
+        .find(c => c.startsWith('_svs='));
+      if (svsCookie) {
+        svsValue = JSON.parse(decodeURIComponent(document.cookie.split('; ').find(c => c.startsWith('_svs='))?.split('=')[1]))?.c?.["2","3"];
+      }
+      function setOptimizelyCookie(svsValue) {
+        if (svsValue === undefined || svsValue === false) {
+          // No consent -> do nothing
+          document.cookie = `optimizelyOptOut=true; path=/; domain=${domain}; max-age=${maxAge}`;
+          console.log('Optimizely consent given, no changes made to opt-out cookie.');
+        }
+        else {
+          // Explicit consent -> remove opt-out
+          document.cookie = `optimizelyOptOut=; path=/; domain=${domain}; max-age=0`;
+          console.log('Optimizely consent true, opt-out cookie removed if it existed.');
+        }
+      }
+      setOptimizelyCookie(svsValue);
+
+    })();
+  </script>
+  <script src="https://cdn.optimizely.com/js/21023511730.js"></script>
+  
+
+  
+<style>.werl-container{color:#333}</style><link rel="stylesheet" href="/fdmenrollment/styles.b735fb0b4e590051.css" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="/fdmenrollment/styles.b735fb0b4e590051.css"></noscript></head>
+<body class="werl-body">
+<!-- SHF class fxg-main-content used for to fix header overlap with WERL Header-->
+<div id="angularWerl" class="werl-container fxg-main-content" role="main">
+  <app-root></app-root>
+</div>
+<script src="/fdmenrollment/runtime.dba99907cc6cedf4.js" type="module"></script><script src="/fdmenrollment/polyfills.e1a5b3916d5a173c.js" type="module"></script><script src="/fdmenrollment/scripts.c1a2aad3d913ca23.js" defer></script><script src="/fdmenrollment/main.2c1f38dc530524c2.js" type="module"></script><script type="text/javascript"  src="/thtunliArzanP0gufvbb-cub/f3D34DuJ5k9fVtOk/AxAqCSofPw/FFEeIhp/yXA0"></script></body>
+</html>

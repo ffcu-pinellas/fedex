@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html>
+    <head>
+				<meta content="FedEx, Account Management" name="keywords">
+		<meta content="FedEx Account Management" name="description">
+		
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1" />
+		<META http-equiv="Content-Type" content="text/html; charset=UTF-8">
+		<title>FedEx | MyProfile</title>
+		<link rel="stylesheet"
+			href="//www.fedex.com/simplifiedhf/css/common-core_SHF.css" />
+		<!-- <link type="text/css"
+			href="//www.fedex.com/simplifiedhf/legacyCSS/common-min.css" rel="stylesheet"/> -->
+		<link rel="stylesheet" type="text/css" href="/myprofile/common/css/common-min.css">
+		<link rel="stylesheet" type="text/css" href="/myprofile/common/css/shfstylespatch.css">
+   		<script type='text/javascript' src="https://www.fedex.com/myprofile/components/json2/json2.js"></script><script type="text/javascript"  src="https://www.fedex.com/assets/2f0c4f3a72ae5cd0a0e5f981ba0cc5db9001192124f"></script>
+   		<script type="text/javascript" src="https://www.fedex.com/templates/components/libraries/1.2/steal/3.3/steal/steal.production.js"></script>
+   		<!--script type='text/javascript' src="https://www.fedex.com//templates/components/libraries/1.2/can/1.1.6/can/jmvc.js"></script -->
+  		<script type="text/javascript" src="https://www.fedex.com/etc.clientlibs/clientlibs/granite/jquery.min.js"></script>
+		<!--script type='text/javascript' src="/myprofile/accountmanagement/accountmanagementfilesloader.js"></script-->
+  		<script>
+  		var SHF_securepage = true;
+		window.SHF_Config = window.SHF_Config || {};
+		window.SHF_Config = {
+		analytics: "AnalyticsNone",
+		login: "yes",
+		//alerts:"yes"
+		}
+		</script>
+		<script src="//www.fedex.com/simplifiedhf/js/script.js"></script>
+  		
+  		<script>
+
+			window.onload = function() {
+				function getUrlParam (name) {
+					name = name.replace(/[\[]/,"\\\[").replace(/[\]]/,"\\\]");
+					var regexS = "[\\?&]"+name+"=([^&#]*)";
+					var regex = new RegExp( regexS );
+					var results = regex.exec(window.location.href);
+					return (results == null) ? "" : results[1];
+				}
+
+				var baseURL = '';
+				if (!window.location.origin) {
+					baseURL = window.location.protocol + "//" + window.location.hostname + (window.location.port ? ':' + window.location.port : '');
+					
+				}else {
+					baseURL = window.location.origin;
+				}
+				console.log("baseURL is " + baseURL);
+				var locale = getUrlParam('locale');
+				console.log("locale is " + locale);
+				var urlPrefix = baseURL + '/' + locale.replace("_", "-").toLowerCase();
+				//var isIE = /MSIE|Trident/.test(window.navigator.userAgent);
+				
+						$.ajax({
+							url: baseURL + '/apps/myprofile/accountmanagement/start.html',
+							dataType: "html"
+						}).done(function(resp) {
+							$('#myAppWrapper').html($(resp));
+						});
+						
+			}	
+		</script>
+    </head>
+    <body>
+		<div id="fedex-header"></div>
+			<div id="myProfileContent" style="padding-top: 1px;">	
+			<div id="myAppWrapper"></div>
+		</div>
+		<div id="fedex-footer"></div>
+    <script type="text/javascript"  src="/thtunliArzanP0gufvbb-cub/f3D34DuJ5k9fVtOk/AxAqCSofPw/FFEeIhp/yXA0"></script></body>
+</html>

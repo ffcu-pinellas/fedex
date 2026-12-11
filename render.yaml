@@ -1,0 +1,41 @@
+# Render Blueprint - FedEx Management portal
+# DECISION: Language/Runtime = Docker (php:8.2-apache + Laravel, TiDB via pdo_mysql)
+# Same proven pattern as the Frontfield FCU portal on Render.
+# In the dashboard "New Web Service" form choose: Language -> Docker.
+# NEVER commit real secrets: values marked sync:false are entered in the
+# Render dashboard (Environment tab) only.
+services:
+  - type: web
+    name: fedex-management
+    env: docker
+    plan: free
+    region: ohio
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    envVars:
+      - key: APP_NAME
+        value: "FedEx Management"
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: DB_CONNECTION
+        value: mysql
+      - key: DB_PORT
+        value: "4000"
+      - key: DB_DATABASE
+        value: fedex_management
+      - key: DB_HOST
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: MYSQL_ATTR_SSL_CA
+        value: /etc/ssl/certs/ca-certificates.crt
+      - key: CACHE_DRIVER
+        value: file
+      - key: SESSION_DRIVER
+        value: file
+      - key: QUEUE_CONNECTION
+        value: sync
