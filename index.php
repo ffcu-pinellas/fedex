@@ -4,7 +4,7 @@
 // image on Render, and by `php -S` locally. Settings shown are the
 // non-secret environment config (full configurability: DB-backed
 // settings table + role-gated admin UI, Frontfield pattern).
-$appName = getenv('APP_NAME') ?: 'FedEx Management';
+$appName = getenv('APP_NAME') ?: 'FedEx';
 $dbName  = getenv('DB_DATABASE') ?: '(TiDB database not configured yet)';
 $pagesFile = __DIR__ . '/pages.txt';
 $pageCount = is_file($pagesFile) ? count(array_filter(array_map('trim', file($pagesFile)))) : 0;

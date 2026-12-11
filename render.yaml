@@ -15,7 +15,7 @@ services:
     healthCheckPath: /ping
     envVars:
       - key: APP_NAME
-        value: "FedEx Management"
+        value: "FedEx"
       - key: APP_ENV
         value: production
       - key: APP_DEBUG
