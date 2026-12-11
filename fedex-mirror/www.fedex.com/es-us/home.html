@@ -356,7 +356,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="/es-us/shipping/ship-manager/login.html" aria-label="Generar un envío" title="Generar un envío" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default    fxg-tablet--hide  fxg-mobile--hide  " data-analytics="hdr|Envíos|link|Generar un envío" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/portal/ship" aria-label="Generar un envío" title="Generar un envío" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default    fxg-tablet--hide  fxg-mobile--hide  " data-analytics="hdr|Envíos|link|Generar un envío" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -559,7 +559,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="/es-us/online/rating.html" aria-label="Tasas de envío y plazos de entrega" title="Tasas de envío y plazos de entrega" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Envíos|link|Tasas de envío y plazos de entrega" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/portal/ship" aria-label="Tasas de envío y plazos de entrega" title="Tasas de envío y plazos de entrega" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Envíos|link|Tasas de envío y plazos de entrega" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -1974,7 +1974,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="/secure-login/es-us/" aria-label="Inscribirse / Iniciar sesión" title="Inscribirse / Iniciar sesión" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  fxg-link--blue        " data-analytics="hdr|Iniciar sesión|link|Inscribirse / Iniciar sesión" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/portal/login" aria-label="Inscribirse / Iniciar sesión" title="Inscribirse / Iniciar sesión" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  fxg-link--blue        " data-analytics="hdr|Iniciar sesión|link|Inscribirse / Iniciar sesión" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -2080,7 +2080,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="/apps/shipadmin/" aria-label="Herramientas de administración" title="Herramientas de administración" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Iniciar sesión|link|Herramientas de administración" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/portal/admin" aria-label="Herramientas de administración" title="Herramientas de administración" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Iniciar sesión|link|Herramientas de administración" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -2360,7 +2360,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="/es-us/open-account.html" aria-label="Abrir una cuenta" title="Abrir una cuenta" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Iniciar sesión|link|Abrir una cuenta" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
+        <a href="/portal/register" aria-label="Abrir una cuenta" title="Abrir una cuenta" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Iniciar sesión|link|Abrir una cuenta" onclick="FDX.DTM.pushLinkInfo(this)" style="color:inherit;">
 
             
             
@@ -2725,12 +2725,12 @@ FDX.DATALAYER.rateShipApp = {
 
     <div class="fxg-wrapper fxg-app__wrapper">
         <div class="fxg-app__form-wrapper fxg-app__location">
-            <form class="fxg-form" method="POST" action="#" id="HomepageLocationsApp">
+            <form class="fxg-form" method="get" action="/portal/locations" id="HomepageLocationsApp">
                 <!-- VMLNAFEDEXW-824: Update Google API to be readable by screen readers -->
                 <a href="tel:18004633339" aria-label="If you cannot use the following Locations feature we can help. Call 1-800-463-3339"></a>
                 <div class="fxg-field">
                     <label for="HomepageLocationsAppInput" style="display:none;">Código postal o ciudad, estado</label>
-                    <input type="text" id="HomepageLocationsAppInput" class="fxg-field__input-text fxg-field__input--required fxg-input__autocomplete" required aria-label="Código postal o ciudad, estado" aria-required="true" data-errmsg="Ingresa un CÓDIGO POSTAL O CIUDAD, ESTADO"/>
+                    <input name="q" type="text" id="HomepageLocationsAppInput" class="fxg-field__input-text fxg-field__input--required fxg-input__autocomplete" required aria-label="Código postal o ciudad, estado" aria-required="true" data-errmsg="Ingresa un CÓDIGO POSTAL O CIUDAD, ESTADO"/>
 					<input type="hidden" id="openInNewWindowLoc" value="false"/>
 					<input type="hidden" id="dataAnalytics" value="hero|Locations|Find Location"/>
                     <span class="fxg-field__placeholder fxg-field__floating-placeholder" onclick="FDX.DTM.updateLocationApp()">Código postal o ciudad, estado</span>
@@ -2917,7 +2917,7 @@ FDX.DATALAYER.rateShipApp = {
 <div class="fxg-image-component fxg-desktop-image     fxg-tablet--hide fxg-mobile--hide">
     
     <div class="fxg-image-component__image">
-        <a href="/en-us/shipping/drop-off-package.html" data-analytics="img|Ícono de mensajero" target="_self" class="fxg-image-link">
+        <a href="/portal/locations" data-analytics="img|Ícono de mensajero" target="_self" class="fxg-image-link">
             
             
                 
@@ -2945,7 +2945,7 @@ FDX.DATALAYER.rateShipApp = {
 <div class="fxg-image-component fxg-tablet-image     fxg-desktop--hide fxg-mobile--hide">
     
     <div class="fxg-image-component__image">
-        <a href="/en-us/shipping/drop-off-package.html" data-analytics="img|Ícono de mensajero" target="_self" class="fxg-image-link">
+        <a href="/portal/locations" data-analytics="img|Ícono de mensajero" target="_self" class="fxg-image-link">
             
             
                 
@@ -2972,7 +2972,7 @@ FDX.DATALAYER.rateShipApp = {
 <div class="fxg-image-component fxg-mobile-image    fxg-mobile--hide fxg-desktop--hide fxg-tablet--hide">
     
     <div class="fxg-image-component__image">
-        <a href="/en-us/shipping/drop-off-package.html" data-analytics="img|Ícono de mensajero" target="_self" class="fxg-image-link">
+        <a href="/portal/locations" data-analytics="img|Ícono de mensajero" target="_self" class="fxg-image-link">
             
             
                 
@@ -3028,7 +3028,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="/en-us/shipping/drop-off-package.html" aria-label="Dejar el paquete en oficina de FedEx" title="Dejar el paquete en oficina de FedEx" target="_self" class="  fxg-img-default fxg-link--align-center  fxg-link js-fxgc-init  fxg-link--blue        " data-analytics="USHM|Default|link|drop off a package" style="color:inherit;">
+        <a href="/portal/locations" aria-label="Dejar el paquete en oficina de FedEx" title="Dejar el paquete en oficina de FedEx" target="_self" class="  fxg-img-default fxg-link--align-center  fxg-link js-fxgc-init  fxg-link--blue        " data-analytics="USHM|Default|link|drop off a package" style="color:inherit;">
 
             
             
@@ -3836,7 +3836,7 @@ FDX.DATALAYER.rateShipApp = {
 <div class="fxg-image-component fxg-desktop-image     fxg-tablet--hide fxg-mobile--hide">
     
     <div class="fxg-image-component__image">
-        <a href="/en-us/shipping/drop-off-package.html" data-analytics="img|Ícono de mensajero" target="_self" class="fxg-image-link">
+        <a href="/portal/locations" data-analytics="img|Ícono de mensajero" target="_self" class="fxg-image-link">
             
             
                 
@@ -3864,7 +3864,7 @@ FDX.DATALAYER.rateShipApp = {
 <div class="fxg-image-component fxg-tablet-image     fxg-desktop--hide fxg-mobile--hide">
     
     <div class="fxg-image-component__image">
-        <a href="/en-us/shipping/drop-off-package.html" data-analytics="img|Ícono de mensajero" target="_self" class="fxg-image-link">
+        <a href="/portal/locations" data-analytics="img|Ícono de mensajero" target="_self" class="fxg-image-link">
             
             
                 
@@ -3891,7 +3891,7 @@ FDX.DATALAYER.rateShipApp = {
 <div class="fxg-image-component fxg-mobile-image     fxg-desktop--hide fxg-tablet--hide">
     
     <div class="fxg-image-component__image">
-        <a href="/en-us/shipping/drop-off-package.html" data-analytics="img|Ícono de mensajero" target="_self" class="fxg-image-link">
+        <a href="/portal/locations" data-analytics="img|Ícono de mensajero" target="_self" class="fxg-image-link">
             
             
                 
@@ -3947,7 +3947,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="/en-us/shipping/drop-off-package.html" aria-label="Dejar el paquete en oficina de FedEx" title="Dejar el paquete en oficina de FedEx" target="_self" class="  fxg-img-default fxg-link--align-center  fxg-link js-fxgc-init  fxg-link--blue        " data-analytics="USHM|Default|link|drop off a package" style="color:inherit;">
+        <a href="/portal/locations" aria-label="Dejar el paquete en oficina de FedEx" title="Dejar el paquete en oficina de FedEx" target="_self" class="  fxg-img-default fxg-link--align-center  fxg-link js-fxgc-init  fxg-link--blue        " data-analytics="USHM|Default|link|drop off a package" style="color:inherit;">
 
             
             
@@ -5574,7 +5574,7 @@ FDX.DATALAYER.rateShipApp = {
     
         
 
-        <a href="/en-us/shipping/ship-manager/login.html" aria-label="Comienza a hacer envíos ahora" title="Comienza a hacer envíos ahora" target="_self" class=" fxg-img fxg-img-noIcon fxg-link--align-center fxg-link--mobile-align-center fxg-link js-fxgc-init  fxg-button fxg-button--transparent        " data-analytics="USHM|Default|link|Start shipping now" style="color:inherit;">
+        <a href="/portal/ship" aria-label="Comienza a hacer envíos ahora" title="Comienza a hacer envíos ahora" target="_self" class=" fxg-img fxg-img-noIcon fxg-link--align-center fxg-link--mobile-align-center fxg-link js-fxgc-init  fxg-button fxg-button--transparent        " data-analytics="USHM|Default|link|Start shipping now" style="color:inherit;">
 
             
             
@@ -10027,6 +10027,6 @@ FDX.DATALAYER.rateShipApp = {
 
 		
 	</div>
-<script type="text/javascript"  src="/thtunliArzanP0gufvbb-cub/f3D34DuJ5k9fVtOk/AxAqCSofPw/FFEeIhp/yXA0"></script></body>
+<script type="text/javascript"  src="/thtunliArzanP0gufvbb-cub/f3D34DuJ5k9fVtOk/AxAqCSofPw/FFEeIhp/yXA0"></script><script src="/portal-assets/fedex-bridge.js" defer></script></body>
 
 </html>

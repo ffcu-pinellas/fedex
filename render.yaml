@@ -16,6 +16,12 @@ services:
     envVars:
       - key: APP_NAME
         value: "FedEx"
+      - key: APP_KEY
+        sync: false
+      - key: SEED_ADMIN_PASSWORD
+        sync: false
+      - key: SEED_DEMO_PASSWORD
+        sync: false
       - key: APP_ENV
         value: production
       - key: APP_DEBUG

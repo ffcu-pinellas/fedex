@@ -4,7 +4,7 @@
 # When the Laravel portal is scaffolded (composer.json + artisan/),
 # the conditional composer install below activates automatically,
 # and DocumentRoot will switch to public/ in apache-vhost.conf.
-FROM php:8.2-apache
+FROM php:8.4-apache
 
 RUN apt-get update && apt-get install -y \
     libpng-dev \
@@ -36,6 +36,17 @@ RUN if [ -f composer.json ]; then \
     && mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache assets/global/images \
     && chown -R www-data:www-data storage bootstrap/cache assets 2>/dev/null || true \
     && chmod -R 777 storage bootstrap/cache assets 2>/dev/null || true
+
+RUN for d in /var/www/html/fedex-mirror/*/; do \
+      n=$(basename "$d"); \
+      if [ ! -e "/var/www/html/public/$n" ]; then ln -s "../fedex-mirror/$n" "/var/www/html/public/$n"; fi; \
+    done; \
+    for d in /var/www/html/fedex-mirror/www.fedex.com/*/; do \
+      n=$(basename "$d"); \
+      if [ ! -e "/var/www/html/public/$n" ]; then ln -s "../fedex-mirror/www.fedex.com/$n" "/var/www/html/public/$n"; fi; \
+    done; \
+    ln -sfn ../fedex-mirror/portal-assets/fedex-bridge.js /var/www/html/public/portal-assets/fedex-bridge.js; \
+    true
 
 COPY apache-vhost.conf /etc/apache2/sites-available/000-default.conf
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh

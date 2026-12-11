@@ -10,3 +10,9 @@ cookies.txt
 # NOTE: fedex-mirror/ is intentionally NOT ignored yet (reference source).
 # If it grows >~200MB, uncomment the next line and untrack it before pushing:
 # fedex-mirror/
+/vendor
+/node_modules
+/bootstrap/cache/*.php
+/storage/*.key
+/storage/logs/*.log
+.phpunit.result.cache

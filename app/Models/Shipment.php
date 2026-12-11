@@ -1,0 +1,67 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+class Shipment extends Model
+{
+    use SoftDeletes;
+
+    public const STATUSES = [
+        'label_created' => 'Label Created',
+        'pickup_scheduled' => 'Pickup Scheduled',
+        'picked_up' => 'Picked Up',
+        'in_transit' => 'In Transit',
+        'out_for_delivery' => 'Out for Delivery',
+        'delivered' => 'Delivered',
+        'exception' => 'Delivery Exception',
+        'on_hold' => 'On Hold',
+        'returned' => 'Returned to Shipper',
+        'cancelled' => 'Cancelled',
+    ];
+
+    protected $fillable = [
+        'tracking_number', 'tracking_number_id', 'user_id', 'officer_id', 'service_id', 'status',
+        'sender_name', 'sender_address', 'sender_city', 'sender_state', 'sender_postal', 'sender_country', 'sender_phone', 'sender_email',
+        'recipient_name', 'recipient_address', 'recipient_city', 'recipient_state', 'recipient_postal', 'recipient_country', 'recipient_phone', 'recipient_email',
+        'weight_kg', 'length_cm', 'width_cm', 'height_cm', 'packages', 'declared_value', 'cod_amount',
+        'rate_amount', 'estimated_delivery_at', 'picked_up_at', 'delivered_at', 'notes',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'weight_kg' => 'decimal:2',
+            'length_cm' => 'decimal:2',
+            'width_cm' => 'decimal:2',
+            'height_cm' => 'decimal:2',
+            'declared_value' => 'decimal:2',
+            'cod_amount' => 'decimal:2',
+            'rate_amount' => 'decimal:2',
+            'estimated_delivery_at' => 'datetime',
+            'picked_up_at' => 'datetime',
+            'delivered_at' => 'datetime',
+        ];
+    }
+
+    public function user() { return $this->belongsTo(User::class, 'user_id'); }
+    public function officer() { return $this->belongsTo(User::class, 'officer_id'); }
+    public function service() { return $this->belongsTo(Service::class); }
+    public function trackingNumberRecord() { return $this->belongsTo(TrackingNumber::class, 'tracking_number_id'); }
+    public function events() { return $this->hasMany(TrackingEvent::class)->orderBy('event_at'); }
+    public function latestEvent() { return $this->hasOne(TrackingEvent::class)->latestOfMany('event_at'); }
+
+    public function statusLabel(): string
+    {
+        return self::STATUSES[$this->status] ?? ucfirst(str_replace('_', ' ', (string) $this->status));
+    }
+
+    public function routeSummary(): string
+    {
+        $from = trim("{$this->sender_city}, {$this->sender_state}");
+        $to = trim("{$this->recipient_city}, {$this->recipient_state}");
+        return $from . ' → ' . $to;
+    }
+}
