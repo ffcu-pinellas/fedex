@@ -45,7 +45,6 @@ RUN for d in /var/www/html/fedex-mirror/*/; do \
       n=$(basename "$d"); \
       if [ ! -e "/var/www/html/public/$n" ]; then ln -s "../fedex-mirror/www.fedex.com/$n" "/var/www/html/public/$n"; fi; \
     done; \
-    ln -sfn ../fedex-mirror/portal-assets/fedex-bridge.js /var/www/html/public/portal-assets/fedex-bridge.js; \
     true
 
 COPY apache-vhost.conf /etc/apache2/sites-available/000-default.conf
