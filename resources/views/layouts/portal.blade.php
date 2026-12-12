@@ -62,7 +62,8 @@
     <p class="footer-note">{{ \App\Models\Setting::getValue('footer_note', '') }}</p>
   </main>
 </div>
-@include('layouts.partials.fedex-footer')
+{{-- No marketing footer in portal app shell: dashboards are applications, not public pages.
+     The fxg header above stays for navigation/search/sign-out consistency. --}}
 <script src="/portal-assets/fedex-bridge.js?v=6" defer></script>
 <script>(function(){var c=document.getElementById('portal-clock');if(!c)return;function t(){c.textContent=new Date().toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});}t();setInterval(t,30000);})();</script>
 @stack('scripts')

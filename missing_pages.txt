@@ -1,6 +1,0 @@
-https://www.fedex.com/portal/admin
-https://www.fedex.com/portal/locations
-https://www.fedex.com/portal/login
-https://www.fedex.com/portal/register
-https://www.fedex.com/portal/ship
-https://www.fedex.com/portal/user/dashboard
