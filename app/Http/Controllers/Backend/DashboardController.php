@@ -4,12 +4,14 @@ namespace App\Http\Controllers\Backend;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Models\SearchLog;
 use App\Models\Shipment;
 use App\Models\SupportTicket;
 use App\Models\TrackingNumber;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
@@ -17,11 +19,19 @@ class DashboardController extends Controller
     {
         $labels = [];
         $counts = [];
+        $revenueByDay = [];
         for ($i = 6; $i >= 0; $i--) {
             $day = Carbon::today()->subDays($i);
             $labels[] = $day->format('D d M');
             $counts[] = Shipment::whereDate('created_at', $day)->count();
+            $revenueByDay[] = round((float) Shipment::whereDate('created_at', $day)->sum('rate_amount'), 2);
         }
+        $statusBreakdown = Shipment::query()
+            ->select('status', DB::raw('COUNT(*) as c'))
+            ->groupBy('status')->pluck('c', 'status')->all();
+        $topSearches = SearchLog::query()
+            ->select('query', DB::raw('COUNT(*) as c'))
+            ->groupBy('query')->orderByDesc('c')->take(8)->get();
 
         return view('admin.dashboard', [
             'totalShipments' => Shipment::count(),
@@ -36,6 +46,9 @@ class DashboardController extends Controller
             'revenue' => (float) Shipment::whereNotNull('rate_amount')->sum('rate_amount'),
             'labels' => $labels,
             'counts' => $counts,
+            'revenueByDay' => $revenueByDay,
+            'statusBreakdown' => $statusBreakdown,
+            'topSearches' => $topSearches,
             'recentShipments' => Shipment::with(['user', 'service'])->latest()->take(10)->get(),
             'recentAudit' => AuditLog::with('user')->latest()->take(10)->get(),
             'stuckShipments' => Shipment::whereIn('status', ['picked_up', 'in_transit'])

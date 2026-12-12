@@ -23,6 +23,17 @@
       @if($e->remark_visible)<div>{{ $e->remark_visible }}</div>@endif</div>
       @empty<p class="small">Label created — waiting for first scan.</p>@endforelse
     </div>
+    @if(\App\Models\Setting::getValue('tracking_subscriptions_enabled', '1') === '1')
+    <form method="POST" action="{{ route('portal.track.subscribe') }}" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-top:18px;border-top:1px solid #dfe0e8;padding-top:16px">
+      @csrf
+      <input type="hidden" name="number" value="{{ $shipment->tracking_number }}">
+      <div style="flex:1;min-width:220px">
+        <label class="f">Email updates for this shipment</label>
+        <input type="email" name="email" required placeholder="you@example.com" value="{{ auth()->user()->email ?? '' }}">
+      </div>
+      <button class="btn" type="submit">Subscribe</button>
+    </form>
+    @endif
   </div>
   @else
   <div class="trk-notfound">

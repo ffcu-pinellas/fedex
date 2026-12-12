@@ -2,10 +2,14 @@
 
 namespace App\Http\Controllers\Backend;
 
+use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Models\LoginActivity;
 use App\Models\User;
+use App\Services\UserDeletionService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
@@ -34,7 +38,7 @@ class UserController extends Controller
             'role' => ['required', 'in:' . implode(',', User::ROLES)],
             'branch' => ['nullable', 'string', 'max:100'],
             'supervisor_id' => ['nullable', 'exists:users,id'],
-            'password' => ['nullable', 'string', 'min:8'],
+            'password' => ['nullable', 'string', AuthController::passwordRule()],
         ]);
         if ($data['role'] === 'super_admin' && ! $request->user()->isSuperAdmin()) {
             return back()->withErrors(['role' => 'Only a Super-Admin can create another Super-Admin.']);
@@ -82,8 +86,97 @@ class UserController extends Controller
     public function resetPassword(User $user)
     {
         $temp = Str::random(12);
-        $user->update(['password' => Hash::make($temp)]);
+        $user->forceFill([
+            'password' => Hash::make($temp),
+            'otp_code' => null,
+            'otp_expires_at' => null,
+        ])->save();
+        AuthController::revokeUserSessions($user);
         AuditLog::record('user.password_reset_by_admin', $user);
         return back()->with('success', 'Temporary password for ' . $user->email . ': ' . $temp . ' — share it securely; user should change it after login.');
+    }
+
+    public function show(User $user)
+    {
+        $user->loadCount(['shipments', 'assignedShipments', 'documents']);
+        return view('admin.users.show', [
+            'account' => $user,
+            'recentShipments' => $user->shipments()->with('service')->latest()->take(10)->get(),
+            'activities' => LoginActivity::where('user_id', $user->id)->latest()->take(15)->get(),
+            'audit' => AuditLog::where('user_id', $user->id)->latest()->take(15)->get(),
+            'passkeys' => $user->webAuthnCredentials()->get(),
+        ]);
+    }
+
+    /** Permanent hard deletion with tombstone (typed-email confirmation). */
+    public function destroy(Request $request, User $user, UserDeletionService $deleter)
+    {
+        $data = $request->validate([
+            'confirm_email' => ['required', 'string'],
+            'reason' => ['nullable', 'string', 'max:255'],
+        ]);
+        if (mb_strtolower(trim($data['confirm_email'])) !== mb_strtolower(trim($user->email))) {
+            return back()->withErrors(['confirm_email' => 'The confirmation email does not match this account.']);
+        }
+        $result = $deleter->delete($user, $request->user(), $data['reason'] ?? null);
+        if (!$result['ok']) {
+            return back()->withErrors(['user' => $result['message']]);
+        }
+        return redirect()->route('admin.users.index')->with('success', $result['message'] . ' The email now receives a deleted-account error at sign-in/registration until restored or purged.');
+    }
+
+    public function forceLogout(User $user)
+    {
+        if ($user->id === auth()->id()) {
+            return back()->withErrors(['user' => 'You cannot force-logout your own session here.']);
+        }
+        AuthController::revokeUserSessions($user);
+        AuditLog::record('user.force_logout', $user);
+        return back()->with('success', 'All sessions for ' . $user->email . ' were revoked.');
+    }
+
+    public function impersonate(Request $request, User $user)
+    {
+        $actor = $request->user();
+        if ($user->id === $actor->id) {
+            return back()->withErrors(['user' => 'You cannot impersonate yourself.']);
+        }
+        if (!$user->is_active) {
+            return back()->withErrors(['user' => 'Suspended accounts cannot be impersonated.']);
+        }
+        if ($user->isSuperAdmin() && !$actor->isSuperAdmin()) {
+            return back()->withErrors(['user' => 'Only a Super-Admin can impersonate a Super-Admin.']);
+        }
+        if ($request->session()->has('impersonator_id')) {
+            return back()->withErrors(['user' => 'Stop the current impersonation first.']);
+        }
+        $request->session()->put('impersonator_id', $actor->id);
+        $request->session()->put('impersonator_name', $actor->name);
+        Auth::login($user);
+        $request->session()->regenerate();
+        $request->session()->put('mfa_verified_for', $user->id);
+        AuditLog::record('user.impersonation_started', $user, ['impersonator_id' => $actor->id]);
+        return redirect($user->dashboardPath())->with('success', 'Now viewing as ' . $user->name . ' (' . $user->email . '). Stop impersonation any time from the banner.');
+    }
+
+    public function stopImpersonation(Request $request)
+    {
+        $impersonatorId = $request->session()->get('impersonator_id');
+        if (!$impersonatorId) {
+            return redirect()->route('portal.login');
+        }
+        $admin = User::find($impersonatorId);
+        AuditLog::record('user.impersonation_stopped', $admin);
+        $request->session()->forget(['impersonator_id', 'impersonator_name', 'mfa_verified_for']);
+        if (!$admin) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+            return redirect()->route('portal.login');
+        }
+        Auth::login($admin);
+        $request->session()->regenerate();
+        $request->session()->put('mfa_verified_for', $admin->id);
+        return redirect($admin->dashboardPath())->with('success', 'Impersonation stopped. You are back as ' . $admin->name . '.');
     }
 }

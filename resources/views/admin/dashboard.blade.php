@@ -27,6 +27,35 @@
   </div>
 </div>
 
+<div class="card">
+  <h2 style="margin-top:0">Rated revenue — last 7 days (total ${{ number_format($revenue, 2) }})</h2>
+  @php $rmax = max(1, max($revenueByDay ?: [0])); @endphp
+  <div class="bar-row">
+    @foreach($revenueByDay as $i => $amt)
+      <div class="bar-col"><div>${{ number_format($amt, 0) }}</div><div class="bar" style="height:{{ max(3, round($amt / $rmax * 110)) }}px;background:var(--orange)"></div><div class="d">{{ $labels[$i] }}</div></div>
+    @endforeach
+  </div>
+</div>
+
+<div class="frow">
+  <div class="card" style="margin:0">
+    <h2 style="margin-top:0">Shipments by status</h2>
+    <table class="tbl">
+      @forelse($statusBreakdown as $status => $c)
+      <tr><td>{{ \App\Models\Shipment::STATUSES[$status] ?? $status }}</td><td><b>{{ $c }}</b></td></tr>
+      @empty<tr><td>No shipments yet.</td></tr>@endforelse
+    </table>
+  </div>
+  <div class="card" style="margin:0">
+    <h2 style="margin-top:0">Top site searches</h2>
+    <table class="tbl">
+      @forelse($topSearches as $s)
+      <tr><td>{{ $s->query }}</td><td><b>{{ $s->c }}</b></td></tr>
+      @empty<tr><td>No searches logged yet.</td></tr>@endforelse
+    </table>
+  </div>
+</div>
+
 @if($stuckShipments->count())
 <div class="card" style="border-color:var(--red)">
   <h2 style="margin-top:0;color:var(--red)">Stuck in transit &gt; 48 hours</h2>

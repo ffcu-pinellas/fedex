@@ -6,53 +6,19 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Location;
 use App\Models\Service;
+use App\Models\Setting;
 use App\Models\Shipment;
+use App\Models\ShipmentTemplate;
 use App\Models\TrackingEvent;
 use App\Services\ShipmentService;
 use Illuminate\Http\Request;
 
 class ShipmentController extends Controller
 {
-    public function create(Request $request)
+    /** Shared shipment form rules (used by account + guest flows). */
+    public static function rules(): array
     {
-        $services = Service::where('is_active', true)->orderBy('sort_order')->get();
-        $quote = null;
-        if ($request->filled(['service_id', 'weight_kg'])) {
-            $service = $services->firstWhere('id', (int) $request->integer('service_id'));
-            if ($service) {
-                $quote = ShipmentService::estimateRate($service, (float) $request->input('weight_kg'), $request->input('length_cm'), $request->input('width_cm'), $request->input('height_cm'));
-            }
-        }
-        return view('user.ship', [
-            'services' => $services,
-            'quote' => $quote,
-            'user' => $request->user(),
-        ]);
-    }
-
-    public function quote(Request $request)
-    {
-        $data = $request->validate([
-            'service_id' => ['required', 'exists:services,id'],
-            'weight_kg' => ['required', 'numeric', 'min:0.01'],
-            'length_cm' => ['nullable', 'numeric', 'min:0'],
-            'width_cm' => ['nullable', 'numeric', 'min:0'],
-            'height_cm' => ['nullable', 'numeric', 'min:0'],
-            'packages' => ['nullable', 'integer', 'min:1', 'max:100'],
-        ]);
-        $service = Service::findOrFail($data['service_id']);
-        $rate = ShipmentService::estimateRate($service, (float) $data['weight_kg'], $data['length_cm'] ?? null, $data['width_cm'] ?? null, $data['height_cm'] ?? null) * max(1, (int) ($data['packages'] ?? 1));
-        return response()->json([
-            'rate' => round($rate, 2),
-            'formatted' => '$' . number_format($rate, 2),
-            'service' => $service->name,
-            'estimated_days' => $service->estimated_days,
-        ]);
-    }
-
-    public function store(Request $request)
-    {
-        $data = $request->validate([
+        return [
             'service_id' => ['required', 'exists:services,id'],
             'sender_name' => ['required', 'string', 'max:255'],
             'sender_address' => ['nullable', 'string', 'max:255'],
@@ -76,12 +42,104 @@ class ShipmentController extends Controller
             'height_cm' => ['nullable', 'numeric', 'min:0'],
             'packages' => ['nullable', 'integer', 'min:1', 'max:100'],
             'declared_value' => ['nullable', 'numeric', 'min:0'],
+            'cod_amount' => ['nullable', 'numeric', 'min:0'],
+            'insurance_amount' => ['nullable', 'numeric', 'min:0'],
+            'contents_type' => ['nullable', 'string', 'in:merchandise,documents,gift,perishable,other'],
+            'billing_ref_po' => ['nullable', 'string', 'max:60'],
+            'billing_ref_dept' => ['nullable', 'string', 'max:60'],
+            'billing_ref_invoice' => ['nullable', 'string', 'max:60'],
             'notes' => ['nullable', 'string', 'max:2000'],
+        ];
+    }
+
+    private static function prefillFromShipment(Shipment $s): array
+    {
+        $fields = ['service_id', 'sender_name', 'sender_address', 'sender_city', 'sender_state', 'sender_postal', 'sender_country', 'sender_phone', 'sender_email', 'recipient_name', 'recipient_address', 'recipient_city', 'recipient_state', 'recipient_postal', 'recipient_country', 'recipient_phone', 'recipient_email', 'weight_kg', 'length_cm', 'width_cm', 'height_cm', 'packages', 'declared_value', 'cod_amount', 'insurance_amount', 'contents_type', 'billing_ref_po', 'billing_ref_dept', 'billing_ref_invoice', 'notes'];
+        $out = [];
+        foreach ($fields as $f) {
+            if ($s->{$f} !== null && $s->{$f} !== '') $out[$f] = $s->{$f};
+        }
+        return $out;
+    }
+
+    public function create(Request $request)
+    {
+        $services = Service::where('is_active', true)->orderBy('sort_order')->get();
+        $quote = null;
+        if ($request->filled(['service_id', 'weight_kg'])) {
+            $service = $services->firstWhere('id', (int) $request->integer('service_id'));
+            if ($service) {
+                $quote = ShipmentService::estimateRate($service, (float) $request->input('weight_kg'), $request->input('length_cm'), $request->input('width_cm'), $request->input('height_cm'));
+            }
+        }
+        $prefill = [];
+        $from = $request->query('from') ?: $request->query('template');
+        if ($from) {
+            $src = Shipment::where(function ($w) use ($from) {
+                $w->where('tracking_number', $from);
+                if (is_numeric($from)) $w->orWhere('id', (int) $from);
+            })->first();
+            if ($src && ($src->user_id === $request->user()->id || $request->user()->isStaff())) {
+                $prefill = self::prefillFromShipment($src);
+            }
+            if (!$src) {
+                $tpl = ShipmentTemplate::where('user_id', $request->user()->id)->find($from);
+                if ($tpl && is_array($tpl->payload)) $prefill = $tpl->payload;
+            }
+        }
+        return view('user.ship', [
+            'services' => $services,
+            'quote' => $quote,
+            'user' => $request->user(),
+            'prefill' => $prefill,
+            'addresses' => $request->user()->addresses()->get(),
+            'insuranceRatePercent' => (float) (Setting::getValue('insurance_rate_percent', '2') ?: 2),
+        ]);
+    }
+
+    public function quote(Request $request)
+    {
+        $data = $request->validate([
+            'service_id' => ['required', 'exists:services,id'],
+            'weight_kg' => ['required', 'numeric', 'min:0.01'],
+            'length_cm' => ['nullable', 'numeric', 'min:0'],
+            'width_cm' => ['nullable', 'numeric', 'min:0'],
+            'height_cm' => ['nullable', 'numeric', 'min:0'],
+            'packages' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'insurance_amount' => ['nullable', 'numeric', 'min:0'],
         ]);
         $service = Service::findOrFail($data['service_id']);
-        unset($data['service_id']);
+        $rate = ShipmentService::estimateRate($service, (float) $data['weight_kg'], $data['length_cm'] ?? null, $data['width_cm'] ?? null, $data['height_cm'] ?? null) * max(1, (int) ($data['packages'] ?? 1));
+        $coverage = (float) ($data['insurance_amount'] ?? 0);
+        if ($coverage > 0) $rate += ShipmentService::insurancePremium($coverage);
+        return response()->json([
+            'rate' => round($rate, 2),
+            'formatted' => '$' . number_format($rate, 2),
+            'service' => $service->name,
+            'estimated_days' => $service->estimated_days,
+        ]);
+    }
+
+    public function store(Request $request)
+    {
+        $data = $request->validate(self::rules() + [
+            'save_template_name' => ['nullable', 'string', 'max:120'],
+        ]);
+        $service = Service::findOrFail($data['service_id']);
+        unset($data['service_id'], $data['save_template_name']);
         $shipment = ShipmentService::createShipment($data, $request->user(), null, $service, $request->user());
+        ShipmentService::notifyCreated($shipment);
         AuditLog::record('shipment.created_by_user', $shipment, ['tracking_number' => $shipment->tracking_number]);
+
+        $tplName = $request->input('save_template_name');
+        if ($tplName) {
+            ShipmentTemplate::create([
+                'user_id' => $request->user()->id,
+                'name' => $tplName,
+                'payload' => array_merge($data, ['service_id' => $service->id]),
+            ]);
+        }
+
         return redirect()->route('portal.track.page', ['number' => $shipment->tracking_number])
             ->with('success', 'Shipment created. Tracking number: ' . $shipment->tracking_number);
     }
@@ -91,6 +149,61 @@ class ShipmentController extends Controller
         return view('user.shipments', [
             'shipments' => Shipment::where('user_id', $request->user()->id)->with('service')->latest()->paginate(15),
         ]);
+    }
+
+    /** Packages addressed to this customer (recipient inbox). */
+    public function incoming(Request $request)
+    {
+        $user = $request->user();
+        $shipments = Shipment::with('service')
+            ->where(function ($w) use ($user) {
+                $w->where('recipient_email', $user->email)
+                  ->orWhere(fn ($w2) => $w2->where('recipient_name', $user->name)->where('user_id', '!=', $user->id));
+            })
+            ->where('user_id', '!=', $user->id)
+            ->latest()->paginate(15);
+        return view('user.incoming', ['shipments' => $shipments]);
+    }
+
+    /** Delivery Manager-lite: instructions + remote signature for own shipment. */
+    public function updateDelivery(Request $request, Shipment $shipment)
+    {
+        abort_unless($shipment->user_id === $request->user()->id || $request->user()->isStaff(), 403);
+        $data = $request->validate([
+            'delivery_instructions' => ['nullable', 'string', 'max:1000'],
+            'remote_sign' => ['nullable', 'boolean'],
+        ]);
+        $shipment->forceFill([
+            'delivery_instructions' => $data['delivery_instructions'] ?? null,
+            'remote_sign' => $request->boolean('remote_sign'),
+        ])->save();
+        AuditLog::record('shipment.delivery_prefs', $shipment);
+        return back()->with('success', 'Delivery preferences saved for this shipment.');
+    }
+
+    /** Customer-requested hold at a FedEx location. */
+    public function requestHold(Request $request, Shipment $shipment)
+    {
+        abort_unless($shipment->user_id === $request->user()->id || $request->user()->isStaff(), 403);
+        $data = $request->validate([
+            'location_id' => ['required', 'exists:locations,id'],
+        ]);
+        if (in_array($shipment->status, ['delivered', 'cancelled', 'returned'], true)) {
+            return back()->withErrors(['hold' => 'This shipment can no longer be held.']);
+        }
+        $shipment->forceFill([
+            'status' => 'on_hold',
+            'hold_location_id' => $data['location_id'],
+            'hold_reason' => 'customer_request',
+        ])->save();
+        ShipmentService::addEvent($shipment, [
+            'type' => 'on_hold',
+            'location_id' => $data['location_id'],
+            'remark_visible' => 'Held at FedEx location at customer request.',
+            'event_at' => now(),
+        ], $request->user());
+        AuditLog::record('shipment.hold_requested', $shipment, ['location_id' => $data['location_id']]);
+        return back()->with('success', 'Hold placed. We will notify you when it is ready for pickup.');
     }
 
     public function showMine(Request $request, Shipment $shipment)

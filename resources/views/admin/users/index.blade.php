@@ -51,9 +51,14 @@
           <button class="btn sm" style="margin-top:10px" type="submit">Save</button>
         </form>
       </details>
-      <div style="display:flex;gap:6px;margin-top:6px">
+      <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">
+        <a class="btn sm light" href="{{ route('admin.users.show', $u) }}">View</a>
         <form method="POST" action="{{ route('admin.users.toggle', $u) }}">@csrf<button class="btn sm light" type="submit">{{ $u->is_active ? 'Suspend' : 'Activate' }}</button></form>
         <form method="POST" action="{{ route('admin.users.reset-password', $u) }}" onsubmit="return confirm('Reset password for {{ $u->email }}?')">@csrf<button class="btn sm light" type="submit">Reset password</button></form>
+        <form method="POST" action="{{ route('admin.users.force-logout', $u) }}" onsubmit="return confirm('Revoke all sessions for {{ $u->email }}?')">@csrf<button class="btn sm light" type="submit">Force logout</button></form>
+        @if($u->id !== auth()->id() && $u->is_active)
+        <form method="POST" action="{{ route('admin.users.impersonate', $u) }}" onsubmit="return confirm('View the portal as {{ $u->email }}?')">@csrf<button class="btn sm light" type="submit">Impersonate</button></form>
+        @endif
       </div>
     </td>
   </tr>

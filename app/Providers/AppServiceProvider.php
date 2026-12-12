@@ -19,6 +19,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        $request = request();
+        if ($request->hasSession()) {
+            $locale = (string) $request->session()->get('locale', '');
+            if (in_array($locale, ['en', 'es'], true)) {
+                app()->setLocale($locale);
+            }
+        }
     }
 }

@@ -8,7 +8,16 @@
   <p><b>From:</b> {{ $ticket->name }} &lt;{{ $ticket->email }}&gt; @if($ticket->user)· account: {{ $ticket->user->email }}@endif</p>
   <p><b>Subject:</b> {{ $ticket->subject }}</p>
   <p style="white-space:pre-wrap">{{ $ticket->message }}</p>
-  @if($ticket->admin_reply)
+  @if($ticket->messages->isNotEmpty())
+  <hr><p><b>Conversation:</b></p>
+  @foreach($ticket->messages as $m)
+    <div style="margin:0 0 10px;padding:10px 12px;border:1px solid #dfe0e8;border-radius:6px;background:{{ $m->isStaff() ? '#f4eefb' : '#fff' }}">
+      <div class="small"><b>{{ $m->sender?->name ?? 'Customer' }}</b> · {{ $m->created_at->format('M j, g:i A') }}</div>
+      <p style="white-space:pre-wrap;margin:4px 0 0">{{ $m->body }}</p>
+    </div>
+  @endforeach
+  @endif
+  @if($ticket->admin_reply && $ticket->messages->isEmpty())
   <hr><p><b>Our reply:</b></p><p style="white-space:pre-wrap">{{ $ticket->admin_reply }}</p>
   @endif
 </div>

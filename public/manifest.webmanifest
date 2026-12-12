@@ -1,0 +1,13 @@
+{
+  "name": "FedEx Portal",
+  "short_name": "FedEx",
+  "description": "Track shipments, rate & ship, manage deliveries.",
+  "start_url": "/portal/track",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#4D148C",
+  "icons": [
+    { "src": "/portal-assets/fedex-logo.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

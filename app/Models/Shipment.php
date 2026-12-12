@@ -28,6 +28,9 @@ class Shipment extends Model
         'recipient_name', 'recipient_address', 'recipient_city', 'recipient_state', 'recipient_postal', 'recipient_country', 'recipient_phone', 'recipient_email',
         'weight_kg', 'length_cm', 'width_cm', 'height_cm', 'packages', 'declared_value', 'cod_amount',
         'rate_amount', 'estimated_delivery_at', 'picked_up_at', 'delivered_at', 'notes',
+        'guest_name', 'guest_email', 'guest_phone', 'pod_photo_path', 'pod_signature_path', 'pod_by', 'pod_at',
+        'hold_location_id', 'delivery_instructions', 'remote_sign', 'contents_type',
+        'billing_ref_po', 'billing_ref_dept', 'billing_ref_invoice', 'insurance_amount', 'hold_reason',
     ];
 
     protected function casts(): array
@@ -43,6 +46,9 @@ class Shipment extends Model
             'estimated_delivery_at' => 'datetime',
             'picked_up_at' => 'datetime',
             'delivered_at' => 'datetime',
+            'pod_at' => 'datetime',
+            'remote_sign' => 'boolean',
+            'insurance_amount' => 'decimal:2',
         ];
     }
 
@@ -52,6 +58,13 @@ class Shipment extends Model
     public function trackingNumberRecord() { return $this->belongsTo(TrackingNumber::class, 'tracking_number_id'); }
     public function events() { return $this->hasMany(TrackingEvent::class)->orderBy('event_at'); }
     public function latestEvent() { return $this->hasOne(TrackingEvent::class)->latestOfMany('event_at'); }
+    public function holdLocation() { return $this->belongsTo(Location::class, 'hold_location_id'); }
+    public function podBy() { return $this->belongsTo(User::class, 'pod_by'); }
+    public function documents() { return $this->hasMany(Document::class); }
+
+    public function isGuest(): bool { return $this->user_id === null; }
+    public function contactEmail(): ?string { return $this->recipient_email ?: $this->guest_email ?: $this->sender_email; }
+    public function isCodReleasable(): bool { return (float) $this->cod_amount > 0 && $this->status === 'delivered'; }
 
     public function statusLabel(): string
     {

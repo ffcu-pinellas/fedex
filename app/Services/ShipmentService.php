@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Service;
+use App\Models\Setting;
 use App\Models\Shipment;
 use App\Models\TrackingEvent;
 use App\Models\TrackingNumber;
@@ -11,6 +12,12 @@ use Illuminate\Support\Facades\DB;
 
 class ShipmentService
 {
+    /** Insurance premium for a coverage amount (setting insurance_rate_percent, default 2%). */
+    public static function insurancePremium(float $coverage): float
+    {
+        $pct = (float) (Setting::getValue('insurance_rate_percent', '2') ?: 2);
+        return round($coverage * $pct / 100, 2);
+    }
     public static function estimateRate(Service $service, float $weightKg, $lengthCm = null, $widthCm = null, $heightCm = null): float
     {
         $billable = max(0.0, $weightKg);
@@ -35,20 +42,26 @@ class ShipmentService
         return $tn;
     }
 
-    public static function createShipment(array $data, User $owner, ?User $officer, ?Service $service, ?User $actor): Shipment
+    public static function createShipment(array $data, ?User $owner, ?User $officer, ?Service $service, ?User $actor): Shipment
     {
         return DB::transaction(function () use ($data, $owner, $officer, $service, $actor) {
             $format = $service?->tracking_format ?: '12';
             $tn = self::claimTrackingNumber($format, $service?->code, $actor);
             $rate = null;
             if ($service) {
-                $rate = self::estimateRate($service, (float) ($data['weight_kg'] ?? 0), $data['length_cm'] ?? null, $data['width_cm'] ?? null, $data['height_cm'] ?? null);
+                $packages = max(1, (int) ($data['packages'] ?? 1));
+                $rate = self::estimateRate($service, (float) ($data['weight_kg'] ?? 0), $data['length_cm'] ?? null, $data['width_cm'] ?? null, $data['height_cm'] ?? null) * $packages;
+                $coverage = (float) ($data['insurance_amount'] ?? 0);
+                if ($coverage > 0) {
+                    $rate += self::insurancePremium($coverage);
+                }
+                $rate = round($rate, 2);
             }
             $estimated = $service ? now()->addDays((int) $service->estimated_days) : null;
             $shipment = Shipment::create(array_merge($data, [
                 'tracking_number' => $tn->number,
                 'tracking_number_id' => $tn->id,
-                'user_id' => $owner->id,
+                'user_id' => $owner?->id,
                 'officer_id' => $officer?->id,
                 'service_id' => $service?->id,
                 'status' => 'label_created',
@@ -98,6 +111,65 @@ class ShipmentService
             if ($event->type === 'delivered') $updates['delivered_at'] = $event->event_at;
             $shipment->update($updates);
         }
+
+        // Lifecycle notifications (owner in-app/email, subscribers, Telegram ops feed).
+        try {
+            $notifyType = match ($shipment->status) {
+                'delivered' => 'delivered',
+                'exception', 'returned' => 'exception',
+                'out_for_delivery' => 'out_for_delivery',
+                'on_hold' => 'on_hold',
+                default => 'status_changed',
+            };
+            $title = match ($notifyType) {
+                'delivered' => 'Delivered: ' . $shipment->tracking_number,
+                'exception' => 'Delivery exception: ' . $shipment->tracking_number,
+                'out_for_delivery' => 'Out for delivery: ' . $shipment->tracking_number,
+                'on_hold' => 'Shipment on hold: ' . $shipment->tracking_number,
+                default => 'Status update: ' . $shipment->tracking_number,
+            };
+            app(NotifyService::class)->shipmentEvent($shipment, $notifyType, $title, (string) ($event->remark_visible ?? $event->typeLabel()), [
+                'status' => $shipment->statusLabel(),
+                'event' => (string) ($event->remark_visible ?? $event->typeLabel()),
+                'location' => trim(($event->city ?? '') . ($event->state ? ', ' . $event->state : '')),
+            ]);
+        } catch (\Throwable) {
+            // notifications must never break scan posting
+        }
+
         return $event;
+    }
+
+    /** Notify owner/guest + ops feed that a shipment was created. */
+    public static function notifyCreated(Shipment $shipment): void
+    {
+        try {
+            $notify = app(NotifyService::class);
+            $isGuest = $shipment->isGuest();
+            $type = $isGuest ? 'guest_created' : 'shipment_created';
+            $title = 'Shipment created: ' . $shipment->tracking_number;
+            if ($shipment->user_id && $shipment->user) {
+                $notify->push($shipment->user, $type, $title, 'Your shipment was created and a tracking number assigned.', (int) $shipment->id, (string) $shipment->tracking_number, [
+                    'tracking_number' => (string) $shipment->tracking_number,
+                    'service' => $shipment->service?->name ?? '',
+                    'route' => $shipment->routeSummary(),
+                    'recipient_name' => (string) $shipment->recipient_name,
+                ]);
+            }
+            $guestEmail = $shipment->guest_email ?: $shipment->sender_email;
+            if ($isGuest && $guestEmail) {
+                app(MailerService::class)->sendTemplate('guest_created', $guestEmail, [
+                    'tracking_number' => (string) $shipment->tracking_number,
+                    'service' => $shipment->service?->name ?? '',
+                    'recipient_name' => (string) $shipment->recipient_name,
+                ]);
+            }
+            $notify->telegramEvent($type, $title . "\n" . $shipment->routeSummary() . ($isGuest ? ' (guest)' : ''));
+            if ($isGuest) {
+                $notify->pushAdmins('guest_created', 'Guest shipment created', (string) $shipment->tracking_number);
+            }
+        } catch (\Throwable) {
+            // best-effort
+        }
     }
 }

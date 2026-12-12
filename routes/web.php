@@ -3,8 +3,13 @@
 use App\Http\Controllers\Api\PublicApiController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Backend\AuditLogController;
+use App\Http\Controllers\Backend\BackupController;
 use App\Http\Controllers\Backend\DashboardController;
+use App\Http\Controllers\Backend\DeletedAccountController;
+use App\Http\Controllers\Backend\EmailTemplateController;
 use App\Http\Controllers\Backend\LocationController;
+use App\Http\Controllers\Backend\PermissionController;
+use App\Http\Controllers\Backend\ScheduledJobController;
 use App\Http\Controllers\Backend\ServiceController;
 use App\Http\Controllers\Backend\SettingController;
 use App\Http\Controllers\Backend\ShipmentController;
@@ -12,10 +17,23 @@ use App\Http\Controllers\Backend\TicketController;
 use App\Http\Controllers\Backend\TrackingEventController;
 use App\Http\Controllers\Backend\TrackingNumberController;
 use App\Http\Controllers\Backend\UserController;
+use App\Http\Controllers\Portal\AccountController;
+use App\Http\Controllers\Portal\AddressController;
+use App\Http\Controllers\Portal\CronController;
 use App\Http\Controllers\Portal\DashboardController as PortalDashboardController;
+use App\Http\Controllers\Portal\DocumentController;
+use App\Http\Controllers\Portal\GuestShipmentController;
+use App\Http\Controllers\Portal\NotificationController;
+use App\Http\Controllers\Portal\OfficerBoardController;
 use App\Http\Controllers\Portal\PublicController;
+use App\Http\Controllers\Portal\SecurityController;
+use App\Http\Controllers\Portal\SupportTicketController;
+use App\Http\Controllers\Portal\TemplateController;
 use App\Http\Controllers\Portal\ShipmentController as PortalShipmentController;
 use Illuminate\Support\Facades\Route;
+
+// Functional passkey (WebAuthn) registration + passwordless/challenge assertion endpoints.
+\Laragear\WebAuthn\Http\Routes::routes();
 
 Route::get('/', function () {
     $home = base_path('fedex-mirror/www.fedex.com/en-us/home.html');
@@ -26,6 +44,10 @@ Route::get('/', function () {
 });
 
 Route::get('/ping', fn () => response('pong', 200, ['Content-Type' => 'text/plain']));
+
+// External scheduler + email open pixel.
+Route::match(['get', 'post'], '/cron/trigger', [CronController::class, 'trigger'])->name('cron.trigger');
+Route::get('/t/o/{token}', [CronController::class, 'pixel'])->name('mail.pixel');
 
 Route::get('/portal', fn () => redirect()->guest(auth()->check() ? auth()->user()->dashboardPath() : '/portal/login'));
 
@@ -46,6 +68,10 @@ Route::post('/forgot-password', [AuthController::class, 'sendReset'])->middlewar
 // FedEx Delivery Manager enrollment app cannot run on our domain (external JS APIs) — send users into registration
 Route::get('/fdmenrollment', fn () => redirect('/register'))->name('fdmenrollment.index');
 Route::get('/fdmenrollment/{path}', fn () => redirect('/register'))->where('path', '.*')->name('fdmenrollment.catchall');
+
+// Ship Manager guest aliases (the mirror's SHIP AS A GUEST buttons point at these).
+Route::get('/shippingplus/en-us/guest', fn () => redirect()->route('portal.ship.guest.create'))->name('shippingplus.guest');
+Route::get('/en-us/shippingplus/en-us/guest', fn () => redirect()->route('portal.ship.guest.create'))->name('shippingplus.guest.alias');
 
 // FedEx secure-login forgot alias used by the real FedEx login page
 Route::get('/forgot-login-password', [AuthController::class, 'showForgot'])->middleware('guest')->name('forgot.fedex');
@@ -93,6 +119,8 @@ Route::prefix('portal')->group(function () {
 
     Route::post('/support/chat', [PublicController::class, 'chat'])->middleware('throttle:20,1')->name('portal.support.chat');
     Route::post('/support/ticket', [PublicController::class, 'ticket'])->middleware('throttle:6,1')->name('portal.support.ticket');
+    Route::post('/track/subscribe', [PublicController::class, 'subscribeTrack'])->middleware('throttle:6,1')->name('portal.track.subscribe');
+    Route::get('/track/unsubscribe/{token}', [PublicController::class, 'unsubscribeTrack'])->name('portal.track.unsubscribe');
 
     Route::middleware('guest')->group(function () {
         Route::get('/login', [AuthController::class, 'showLogin'])->name('portal.login');
@@ -106,15 +134,65 @@ Route::prefix('portal')->group(function () {
     });
 
     Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('portal.logout');
+    Route::post('/impersonate/stop', [UserController::class, 'stopImpersonation'])->middleware(['auth', 'mfa'])->name('portal.impersonate.stop');
+
+    // Guest Ship Manager flow (account-free shipping; gated by guest_shipping setting).
+    Route::get('/ship/guest', [GuestShipmentController::class, 'create'])->name('portal.ship.guest.create');
+    Route::post('/ship/guest', [GuestShipmentController::class, 'store'])->middleware('throttle:6,1')->name('portal.ship.guest.store');
+    Route::get('/api/quote-public', [GuestShipmentController::class, 'quotePublic'])->middleware('throttle:60,1')->name('portal.ship.quote.public');
+
+    // Session probe used by the Ship Manager bridge (logged-in aware CTAs).
+    Route::get('/api/session', function (\Illuminate\Http\Request $request) {
+        $user = $request->user();
+        return response()->json([
+            'authenticated' => (bool) $user,
+            'role' => $user?->role,
+            'name' => $user?->name,
+            'dashboard' => $user?->dashboardPath(),
+            'mfa_verified' => $user ? ((int) session('mfa_verified_for') === (int) $user->id) : false,
+        ]);
+    })->name('portal.api.session');
+
+    // Two-step verification challenge + security centre (reachable before MFA is satisfied).
+    Route::middleware('auth')->prefix('security')->name('portal.security')->group(function () {
+        Route::get('/challenge', [SecurityController::class, 'challenge'])->name('.challenge');
+        Route::post('/challenge/otp/send', [SecurityController::class, 'sendOtp'])->name('.challenge.otp.send');
+        Route::post('/challenge/otp', [SecurityController::class, 'verifyOtp'])->name('.challenge.otp');
+        Route::post('/challenge/pin', [SecurityController::class, 'verifyPin'])->name('.challenge.pin');
+        Route::post('/challenge/totp', [SecurityController::class, 'verifyTotp'])->name('.challenge.totp');
+        Route::get('/', [SecurityController::class, 'index'])->name('');
+        Route::post('/pin', [SecurityController::class, 'setPin'])->name('.pin');
+        Route::post('/methods/email', [SecurityController::class, 'enableEmailOtp'])->name('.methods.email');
+        Route::post('/methods/{method}/remove', [SecurityController::class, 'removeMethod'])->name('.methods.remove');
+        Route::get('/totp/setup', [SecurityController::class, 'totpSetup'])->name('.totp.setup');
+        Route::post('/totp/enable', [SecurityController::class, 'totpEnable'])->name('.totp.enable');
+        Route::post('/totp/disable', [SecurityController::class, 'totpDisable'])->name('.totp.disable');
+        Route::post('/recovery/regenerate', [SecurityController::class, 'recoveryRegenerate'])->name('.recovery.regenerate');
+        Route::delete('/passkeys/{credential}', [SecurityController::class, 'deletePasskey'])->name('.passkeys.destroy');
+        Route::post('/sessions/revoke', [SecurityController::class, 'revokeSessions'])->name('.sessions.revoke');
+    });
+
+    // Notifications centre + account/delivery preferences (any signed-in role).
+    Route::middleware(['auth', 'mfa'])->group(function () {
+        Route::get('/notifications', [NotificationController::class, 'index'])->name('portal.notifications.index');
+        Route::post('/notifications/read-all', [NotificationController::class, 'readAll'])->name('portal.notifications.read-all');
+        Route::post('/notifications/prefs', [NotificationController::class, 'prefs'])->name('portal.notifications.prefs');
+        Route::post('/notifications/{notification}/read', [NotificationController::class, 'read'])->name('portal.notifications.read');
+        Route::get('/account', [AccountController::class, 'page'])->name('portal.account');
+        Route::post('/account/delivery', [AccountController::class, 'updateDelivery'])->name('portal.account.delivery');
+        Route::post('/account/locale', [AccountController::class, 'updateLocale'])->name('portal.account.locale');
+        Route::get('/documents/{document}/download', [DocumentController::class, 'download'])->name('portal.documents.download');
+        Route::get('/api/addresses', [AddressController::class, 'search'])->middleware('throttle:60,1')->name('portal.api.addresses');
+    });
 
     Route::get('/ship', [PortalShipmentController::class, 'create'])
-        ->middleware(['auth', 'role:user,officer,admin,super_admin'])->name('portal.ship.create');
+        ->middleware(['auth', 'mfa', 'role:user,officer,admin,super_admin'])->name('portal.ship.create');
     Route::post('/ship', [PortalShipmentController::class, 'store'])
-        ->middleware(['auth', 'role:user,officer,admin,super_admin'])->name('portal.ship.store');
+        ->middleware(['auth', 'mfa', 'role:user,officer,admin,super_admin'])->name('portal.ship.store');
     Route::get('/api/quote', [PortalShipmentController::class, 'quote'])
-        ->middleware(['auth', 'role:user,officer,admin,super_admin', 'throttle:60,1'])->name('portal.ship.quote');
+        ->middleware(['auth', 'mfa', 'role:user,officer,admin,super_admin', 'throttle:60,1'])->name('portal.ship.quote');
 
-    Route::middleware(['auth', 'role:super_admin,admin'])->prefix('admin')->group(function () {
+    Route::middleware(['auth', 'mfa', 'role:super_admin,admin'])->prefix('admin')->group(function () {
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('admin.dashboard');
 
         Route::get('/tracking-numbers', [TrackingNumberController::class, 'index'])->name('admin.tracking.index');
@@ -141,12 +219,39 @@ Route::prefix('portal')->group(function () {
 
         Route::get('/users', [UserController::class, 'index'])->name('admin.users.index');
         Route::post('/users', [UserController::class, 'store'])->name('admin.users.store');
+        Route::get('/users/{user}', [UserController::class, 'show'])->name('admin.users.show');
         Route::put('/users/{user}', [UserController::class, 'update'])->name('admin.users.update');
+        Route::delete('/users/{user}', [UserController::class, 'destroy'])->middleware('perm:users.delete')->name('admin.users.destroy');
         Route::post('/users/{user}/toggle-active', [UserController::class, 'toggleActive'])->name('admin.users.toggle');
         Route::post('/users/{user}/reset-password', [UserController::class, 'resetPassword'])->name('admin.users.reset-password');
+        Route::post('/users/{user}/force-logout', [UserController::class, 'forceLogout'])->name('admin.users.force-logout');
+        Route::post('/users/{user}/impersonate', [UserController::class, 'impersonate'])->middleware('perm:users.impersonate')->name('admin.users.impersonate');
+
+        Route::resource('email-templates', EmailTemplateController::class)->except(['show'])
+            ->parameters(['email-templates' => 'template'])->names('admin.email-templates');
+        Route::post('/email-templates/test', [EmailTemplateController::class, 'test'])->middleware('perm:email.manage')->name('admin.email-templates.test');
+
+        Route::resource('scheduled-jobs', ScheduledJobController::class)->except(['show', 'create', 'edit'])
+            ->parameters(['scheduled-jobs' => 'job'])->names('admin.jobs');
+        Route::post('/scheduled-jobs/{job}/run-now', [ScheduledJobController::class, 'runNow'])->middleware('perm:jobs.manage')->name('admin.jobs.run-now');
+
+        Route::get('/permissions', [PermissionController::class, 'index'])->middleware(['role:super_admin', 'perm:permissions.manage'])->name('admin.permissions.index');
+        Route::post('/permissions', [PermissionController::class, 'update'])->middleware(['role:super_admin', 'perm:permissions.manage'])->name('admin.permissions.update');
+
+        Route::get('/backups', [BackupController::class, 'index'])->middleware('perm:backup.manage')->name('admin.backups.index');
+        Route::post('/backups', [BackupController::class, 'trigger'])->middleware('perm:backup.manage')->name('admin.backups.trigger');
+        Route::get('/backups/{name}/download', [BackupController::class, 'download'])->middleware('perm:backup.manage')->name('admin.backups.download');
+
+        Route::get('/deleted-accounts', [DeletedAccountController::class, 'index'])->name('admin.deleted-accounts.index');
+        Route::post('/deleted-accounts/{deletedAccount}/restore', [DeletedAccountController::class, 'restore'])->middleware('perm:users.delete')->name('admin.deleted-accounts.restore');
+        Route::delete('/deleted-accounts/{deletedAccount}', [DeletedAccountController::class, 'purge'])->middleware('perm:users.delete')->name('admin.deleted-accounts.purge');
 
         Route::get('/settings', [SettingController::class, 'index'])->middleware('role:super_admin')->name('admin.settings.index');
         Route::post('/settings', [SettingController::class, 'update'])->middleware('role:super_admin')->name('admin.settings.update');
+        Route::post('/settings/delete-key', [SettingController::class, 'deleteKey'])->middleware('role:super_admin')->name('admin.settings.delete-key');
+        Route::post('/settings/telegram/test', [SettingController::class, 'telegramTest'])->middleware('role:super_admin')->name('admin.settings.telegram.test');
+        Route::post('/settings/telegram/webhook', [SettingController::class, 'telegramSetWebhook'])->middleware('role:super_admin')->name('admin.settings.telegram.webhook');
+        Route::post('/settings/telegram/webhook/delete', [SettingController::class, 'telegramDeleteWebhook'])->middleware('role:super_admin')->name('admin.settings.telegram.webhook.delete');
 
         Route::get('/audit-log', [AuditLogController::class, 'index'])->name('admin.audit.index');
         Route::get('/audit-log/export', [AuditLogController::class, 'export'])->name('admin.audit.export');
@@ -154,18 +259,49 @@ Route::prefix('portal')->group(function () {
         Route::get('/tickets', [TicketController::class, 'index'])->name('admin.tickets.index');
         Route::get('/tickets/{ticket}', [TicketController::class, 'show'])->name('admin.tickets.show');
         Route::put('/tickets/{ticket}', [TicketController::class, 'update'])->name('admin.tickets.update');
+        Route::get('/documents', [DocumentController::class, 'queue'])->name('admin.documents.index');
+        Route::post('/documents/request', [DocumentController::class, 'requestDocument'])->name('admin.documents.request');
+        Route::post('/documents/{document}/review', [DocumentController::class, 'review'])->name('admin.documents.review');
     });
 
-    Route::middleware(['auth', 'role:officer,admin,super_admin'])->prefix('officer')->group(function () {
+    Route::middleware(['auth', 'mfa', 'role:officer,admin,super_admin'])->prefix('officer')->group(function () {
         Route::get('/dashboard', [PortalDashboardController::class, 'officer'])->name('officer.dashboard');
+        Route::get('/board', [OfficerBoardController::class, 'board'])->name('officer.board');
+        Route::post('/board/{shipment}/move', [OfficerBoardController::class, 'move'])->name('officer.board.move');
+        Route::post('/shipments/{shipment}/pod', [OfficerBoardController::class, 'pod'])->name('officer.shipments.pod');
+        Route::post('/shipments/{shipment}/release-request', [OfficerBoardController::class, 'releaseRequest'])->name('officer.shipments.release-request');
         Route::get('/shipments', [PortalShipmentController::class, 'officerIndex'])->name('officer.shipments.index');
         Route::get('/shipments/{shipment}', [PortalShipmentController::class, 'officerShow'])->name('officer.shipments.show');
         Route::post('/shipments/{shipment}/events', [PortalShipmentController::class, 'officerStoreEvent'])->name('officer.events.store');
+        Route::get('/tickets', [SupportTicketController::class, 'index'])->name('officer.tickets.index');
+        Route::get('/tickets/{ticket}', [SupportTicketController::class, 'show'])->name('officer.tickets.show');
+        Route::post('/tickets/{ticket}/reply', [SupportTicketController::class, 'reply'])->name('officer.tickets.reply');
+        Route::get('/documents', [DocumentController::class, 'queue'])->name('officer.documents.index');
+        Route::post('/documents/request', [DocumentController::class, 'requestDocument'])->name('officer.documents.request');
+        Route::post('/documents/{document}/review', [DocumentController::class, 'review'])->name('officer.documents.review');
     });
 
-    Route::middleware(['auth', 'role:user'])->prefix('user')->group(function () {
+    Route::middleware(['auth', 'mfa', 'role:user'])->prefix('user')->group(function () {
         Route::get('/dashboard', [PortalDashboardController::class, 'user'])->name('user.dashboard');
         Route::get('/shipments', [PortalShipmentController::class, 'mine'])->name('user.shipments.index');
         Route::get('/shipments/{shipment}', [PortalShipmentController::class, 'showMine'])->name('user.shipments.show');
+        Route::post('/shipments/{shipment}/delivery', [PortalShipmentController::class, 'updateDelivery'])->name('user.shipments.delivery');
+        Route::post('/shipments/{shipment}/hold', [PortalShipmentController::class, 'requestHold'])->name('user.shipments.hold');
+        Route::get('/incoming', [PortalShipmentController::class, 'incoming'])->name('user.incoming');
+        Route::get('/addresses', [AddressController::class, 'index'])->name('user.addresses.index');
+        Route::post('/addresses', [AddressController::class, 'store'])->name('user.addresses.store');
+        Route::put('/addresses/{address}', [AddressController::class, 'update'])->name('user.addresses.update');
+        Route::delete('/addresses/{address}', [AddressController::class, 'destroy'])->name('user.addresses.destroy');
+        Route::get('/addresses/export', [AddressController::class, 'export'])->name('user.addresses.export');
+        Route::post('/addresses/import', [AddressController::class, 'import'])->name('user.addresses.import');
+        Route::get('/templates', [TemplateController::class, 'index'])->name('user.templates.index');
+        Route::post('/templates/from/{shipment}', [TemplateController::class, 'storeFromShipment'])->name('user.templates.store-from');
+        Route::delete('/templates/{template}', [TemplateController::class, 'destroy'])->name('user.templates.destroy');
+        Route::get('/tickets', [SupportTicketController::class, 'index'])->name('user.tickets.index');
+        Route::get('/tickets/{ticket}', [SupportTicketController::class, 'show'])->name('user.tickets.show');
+        Route::post('/tickets/{ticket}/reply', [SupportTicketController::class, 'reply'])->name('user.tickets.reply');
+        Route::get('/documents', [DocumentController::class, 'index'])->name('user.documents.index');
+        Route::post('/documents', [DocumentController::class, 'store'])->name('user.documents.store');
+        Route::delete('/documents/{document}', [DocumentController::class, 'destroy'])->name('user.documents.destroy');
     });
 });

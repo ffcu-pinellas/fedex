@@ -12,6 +12,7 @@ class DatabaseSeeder extends Seeder
             PortalSeeder::class,
             LocationSeeder::class,
             DemoSeeder::class,
+            FeaturesSeeder::class,
         ]);
     }
 }

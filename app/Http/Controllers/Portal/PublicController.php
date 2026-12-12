@@ -4,11 +4,17 @@ namespace App\Http\Controllers\Portal;
 
 use App\Http\Controllers\Controller;
 use App\Models\Location;
+use App\Models\SearchLog;
 use App\Models\Setting;
 use App\Models\Shipment;
 use App\Models\SupportTicket;
+use App\Models\TicketMessage;
 use App\Models\TrackingNumber;
+use App\Models\TrackingSubscription;
+use App\Services\MailerService;
+use App\Services\NotifyService;
 use App\Services\TrackingNumberService;
+use Illuminate\Support\Str;
 use Illuminate\Http\Request;
 
 class PublicController extends Controller
@@ -118,6 +124,12 @@ class PublicController extends Controller
     public function searchPage(Request $request)
     {
         $q = trim((string) $request->query('q', ''));
+        if ($q !== '') {
+            try {
+                SearchLog::create(['query' => mb_substr($q, 0, 200), 'user_id' => $request->user()?->id, 'ip' => $request->ip()]);
+            } catch (\Throwable) {
+            }
+        }
         $pages = [];
         $indexPath = public_path('portal-assets/search-index.json');
         if ($q !== '' && is_file($indexPath)) {
@@ -205,7 +217,45 @@ class PublicController extends Controller
             'priority' => $data['priority'] ?? 'normal',
             'status' => 'open',
         ]);
+        TicketMessage::create([
+            'ticket_id' => $ticket->id,
+            'sender_id' => $request->user()?->id,
+            'sender_role' => $request->user()?->role ?? 'customer',
+            'body' => $data['message'],
+        ]);
+        try {
+            $notify = app(NotifyService::class);
+            $notify->pushAdmins('ticket_new', 'New support ticket #' . $ticket->id, $ticket->subject, true);
+            app(MailerService::class)->sendPlain($ticket->email, 'We received your request #' . $ticket->id,
+                '<p>Hello ' . e($ticket->name) . ',</p><p>We received your support request <strong>#' . $ticket->id . '</strong>: ' . e($ticket->subject) . '</p><p>We will reply here by email. Track the conversation any time from your account.</p>', 'ticket_ack');
+        } catch (\Throwable) {
+        }
         return $this->ticketResponse($request, 'Thank you. Your support request #' . $ticket->id . ' was received — we will reply to ' . $ticket->email . '.', $ticket);
+    }
+
+    /** Email updates for a tracking number (public, token unsubscribe). */
+    public function subscribeTrack(Request $request)
+    {
+        if (Setting::getValue('tracking_subscriptions_enabled', '1') !== '1') {
+            return back()->withErrors(['email' => 'Tracking subscriptions are currently disabled.']);
+        }
+        $data = $request->validate([
+            'number' => ['required', 'string', 'max:40'],
+            'email' => ['required', 'email', 'max:255'],
+        ]);
+        $number = TrackingNumberService::normalize($data['number']);
+        TrackingSubscription::updateOrCreate(
+            ['tracking_number' => $number, 'email' => mb_strtolower(trim($data['email']))],
+            ['token' => Str::random(40)]
+        );
+        return back()->with('success', 'Subscribed — status updates for ' . $number . ' will be emailed to ' . $data['email'] . '.');
+    }
+
+    public function unsubscribeTrack(string $token)
+    {
+        $sub = TrackingSubscription::where('token', $token)->first();
+        if ($sub) $sub->delete();
+        return redirect('/portal/track')->with('success', 'You have been unsubscribed from tracking updates.');
     }
 
     private function ticketResponse(Request $request, string $message, ?SupportTicket $ticket = null)

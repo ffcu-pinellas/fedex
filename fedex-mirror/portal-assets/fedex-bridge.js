@@ -5,6 +5,22 @@
   function go(url) { window.location.href = url; }
   function trackUrl(v) { return '/portal/track?number=' + encodeURIComponent(v); }
   var SHIP_TOOLS = '/en-us/shipping/ship-manager/login.html';
+  var GUEST_SHIP = '/portal/ship/guest';
+  var AUTH_SHIP = '/portal/ship';
+
+  // Session probe (v7): logged-in users skip the Ship Manager tools/login
+  // interstitial and go straight to the authenticated ship flow; guests are
+  // offered SHIP AS A GUEST from the tools page.
+  var sessionState = null;
+  try {
+    fetch('/portal/api/session', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { if (j) sessionState = j; })
+      .catch(function () { /* unknown → treat as guest */ });
+  } catch (e) { /* fetch unavailable */ }
+  function isAuthed() { return !!(sessionState && sessionState.authenticated); }
+  function dashPath() { return (sessionState && sessionState.dashboard) || '/portal/ship'; }
+  function guestOrAuthShip() { return isAuthed() ? AUTH_SHIP : GUEST_SHIP; }
 
   (function pathRedirects() {
     var p = window.location.pathname;
@@ -62,7 +78,7 @@
     var t = e.target;
     function closest(sel) { return t.closest ? t.closest(sel) : null; }
     var onToolsPage = /ship-manager\/login/.test(window.location.pathname);
-    var shipAction = onToolsPage ? '/portal/ship' : SHIP_TOOLS;
+    var shipAction = onToolsPage ? AUTH_SHIP : (isAuthed() ? AUTH_SHIP : SHIP_TOOLS);
 
     var searchIcon = closest('#fxg-search-icon, .js-fxg-search-btn');
     if (searchIcon) {
@@ -96,7 +112,7 @@
     var cube = closest('[data-analytics]');
     if (cube) {
       var a = (cube.getAttribute('data-analytics') || '');
-      if (/RATE & Ship/i.test(a)) { e.preventDefault(); e.stopPropagation(); go(SHIP_TOOLS); return; }
+      if (/RATE & Ship/i.test(a)) { e.preventDefault(); e.stopPropagation(); go(isAuthed() ? AUTH_SHIP : SHIP_TOOLS); return; }
       if (/hdr\|Shipping/i.test(a)) { e.preventDefault(); e.stopPropagation(); go(shipAction); return; }
       if (/hero\|cube\|TRACK/i.test(a)) {
         var inp = document.querySelector('input[name="trackingNumber"]');
@@ -113,7 +129,11 @@
       var aria = (a2.getAttribute('aria-label') || '').toLowerCase();
       if (/^\/secure-login/.test(href)) { e.preventDefault(); go('/secure-login/en-us'); return; }
       if (/open-account/.test(href)) { e.preventDefault(); go('/register'); return; }
-      if (/ship-manager\/login/.test(href)) { e.preventDefault(); go(SHIP_TOOLS); return; }
+      if (/ship-manager\/login/.test(href)) { e.preventDefault(); go(isAuthed() ? AUTH_SHIP : SHIP_TOOLS); return; }
+      // Ship Manager tools-page actions (v7, session-aware)
+      if (txt === 'log in to ship' || aria === 'log in to ship') { e.preventDefault(); go(AUTH_SHIP); return; }
+      if (txt === 'ship as a guest' || aria === 'ship as a guest' || /shippingplus/.test(href)) { e.preventDefault(); go(guestOrAuthShip()); return; }
+      if (txt === 'sign up / log in' || txt === 'sign up or log in') { if (isAuthed()) { e.preventDefault(); go(dashPath()); return; } }
       if (txt === 'create a shipment' || txt === 'start shipping now' || aria === 'create a shipment' || aria === 'start shipping now') { e.preventDefault(); go(shipAction); return; }
       if (/shipping rates/.test(txt) || /shipping rates/.test(aria)) { e.preventDefault(); go(shipAction); return; }
       if (/\/online\/rating\.html/.test(href)) { e.preventDefault(); go(SHIP_TOOLS); return; }
