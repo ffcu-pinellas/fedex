@@ -6,34 +6,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>@yield('title', 'FedEx') — Portal</title>
 <link rel="stylesheet" href="/etc.clientlibs/fedex-core/clientlibs/clientlib-base.min.81173de555f45f9b186c5af14b5e3442.css">
+<link rel="stylesheet" href="/etc.clientlibs/fedex-core/clientlibs/clientlib-base-aem.min.9ced7f1ab0330d5b64423b5131368f70.css">
+<link rel="stylesheet" href="/etc.clientlibs/fedex-core/clientlibs/clientlib-dependencies.min.6ef67b4a2125cd92e76e16eabe89393c.css">
 <link rel="stylesheet" href="/portal-assets/portal.css">
 </head>
 <body>
-<header class="topbar">
-  <a class="brand" href="/">Fed<span class="ex">Ex</span></a>
-  <nav class="topnav" aria-label="Primary">
-    <a href="/en-us/shipping/ship-manager/login.html">Shipping</a>
-    <a href="/portal/track">Tracking</a>
-    <a href="/portal/locations">Locations</a>
-    <a href="/portal/support">Support</a>
-  </nav>
-  <form class="trackmini" method="GET" action="/portal/track">
-    <input type="text" name="number" placeholder="Tracking ID" aria-label="Tracking ID">
-    <button class="btn orange sm" type="submit">Track</button>
-  </form>
-  <div class="who">
-    <b>{{ $user->name }}</b> {{ ucwords(str_replace('_',' ', $user->role)) }}
-  </div>
-  <form method="POST" action="{{ route('portal.logout') }}">
-    @csrf
-    <button class="btn light sm" type="submit">Sign out</button>
-  </form>
-</header>
+@include('layouts.partials.fedex-header')
 <div class="crumbbar">
   <a href="{{ $user->dashboardPath() }}">Home</a>
   <span class="sep">›</span>
   <span class="cur">@yield('title', 'Dashboard')</span>
   <span class="clock" id="portal-clock"></span>
+  <span style="color:#fff;font-weight:600">{{ $user->name }} · {{ ucwords(str_replace('_',' ', $user->role)) }}</span>
+  <form method="POST" action="{{ route('portal.logout') }}" style="display:inline">
+    @csrf
+    <button type="submit" style="background:#ff6200;border:0;color:#fff;font-weight:700;padding:6px 14px;border-radius:999px;cursor:pointer;font-family:inherit">Sign out</button>
+  </form>
 </div>
 <div class="layout">
   <nav class="sidebar">
@@ -74,7 +62,8 @@
     <p class="footer-note">{{ \App\Models\Setting::getValue('footer_note', '') }}</p>
   </main>
 </div>
-<script src="/portal-assets/fedex-bridge.js?v=5" defer></script>
+@include('layouts.partials.fedex-footer')
+<script src="/portal-assets/fedex-bridge.js?v=6" defer></script>
 <script>(function(){var c=document.getElementById('portal-clock');if(!c)return;function t(){c.textContent=new Date().toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});}t();setInterval(t,30000);})();</script>
 @stack('scripts')
 </body>

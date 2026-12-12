@@ -64,6 +64,9 @@ h2#title{font-size:28px;font-weight:300;color:#333;text-align:center;margin:0 0 
 .fedex-shf-footer-bottom a:hover{text-decoration:underline}
 .fedex-shf-footer-bottom .spacer{flex:1}
 </style>
+<link rel="stylesheet" href="/etc.clientlibs/fedex-core/clientlibs/clientlib-base.min.81173de555f45f9b186c5af14b5e3442.css">
+<link rel="stylesheet" href="/etc.clientlibs/fedex-core/clientlibs/clientlib-base-aem.min.9ced7f1ab0330d5b64423b5131368f70.css">
+<link rel="stylesheet" href="/etc.clientlibs/fedex-core/clientlibs/clientlib-dependencies.min.6ef67b4a2125cd92e76e16eabe89393c.css">
 <link rel="stylesheet" href="/portal-assets/fedex-shf/css/common-core_SHF.css">
 @yield('auth-css')
 <meta content="no-cache, no-store, must-revalidate" http-equiv="Cache-Control">
@@ -71,31 +74,7 @@ h2#title{font-size:28px;font-weight:300;color:#333;text-align:center;margin:0 0 
 <meta content="0" http-equiv="Expires">
 </head>
 <body>
-<header class="fdx-simplified-header fedex-shf-header">
-  <div class="fxg-nav fdx-sjson-c-nav">
-    <div id="global-nav" class="fdx-sjson-c-nav__main fxg-wrapper">
-      <a class="fdx-sjson-c-nav__main__logo fxg-header__logo fedex-shf-logo" href="/" aria-label="FedEx Home"><span class="fdx-sjson-u-visual-hidden" style="position:absolute;left:-9999px">Fedex Home</span></a>
-      <nav class="fedex-shf-nav" aria-label="Primary">
-        <a href="/en-us/shipping/ship-manager/login.html">Shipping</a>
-        <a href="/portal/track">Tracking</a>
-        <a href="https://www.office.fedex.com/en-us.html" rel="noopener">Design &amp; Print</a>
-        <a href="/portal/locations">Locations</a>
-        <a href="/portal/support">Support</a>
-      </nav>
-      <div class="fedex-shf-right">
-        <form class="fedex-shf-search" method="GET" action="/portal/search" role="search">
-          <input type="search" name="q" placeholder="Search FedEx" aria-label="Search FedEx website">
-          <button type="submit">Search</button>
-        </form>
-        @auth
-          <a class="fedex-shf-signin" href="{{ auth()->user()->dashboardPath() }}">My Dashboard</a>
-        @else
-          <a class="fedex-shf-signin" href="{{ url('/secure-login/en-us') }}">Sign Up or Log In</a>
-        @endauth
-      </div>
-    </div>
-  </div>
-</header>
+@include('layouts.partials.fedex-header')
 @if(!empty($mode) && in_array($mode, ['admin', 'staff'], true))
 <div class="mode-banner">
   @if($mode === 'admin') Administrator sign-in — {{ url('/admin/login') }} · Restricted access for FedEx operations administrators.
@@ -111,46 +90,8 @@ h2#title{font-size:28px;font-weight:300;color:#333;text-align:center;margin:0 0 
     </div>
   </div>
 </main>
-<footer class="fdx-simplified-footer fedex-shf-footer">
-  <div class="fxg-wrapper">
-    <div class="fedex-shf-footer-cols">
-      <div>
-        <h4>Customer Service</h4>
-        <ul>
-          <li><a href="/portal/support">Contact Us</a></li>
-          <li><a href="/portal/track">Track a Package</a></li>
-          <li><a href="/portal/locations">Locations</a></li>
-        </ul>
-      </div>
-      <div>
-        <h4>Shipping</h4>
-        <ul>
-          <li><a href="/en-us/shipping/ship-manager/login.html">Ship Manager</a></li>
-          <li><a href="/portal/ship">Rates &amp; Ship</a></li>
-          <li><a href="/en-us/shipping/hold-at-location.html">Hold at Location</a></li>
-        </ul>
-      </div>
-      <div>
-        <h4>About FedEx</h4>
-        <ul>
-          <li><a href="/">FedEx Home</a></li>
-          <li><a href="{{ url('/register') }}">Register</a></li>
-          <li><a href="{{ url('/secure-login/en-us') }}">Log In</a></li>
-        </ul>
-      </div>
-    </div>
-    <div class="fedex-shf-footer-bottom">
-      <span>© {{ date('Y') }} FedEx. All rights reserved.</span>
-      <a href="/portal/support">Terms of Use</a>
-      <a href="/portal/support">Privacy Policy</a>
-      <a href="/portal/support">Security</a>
-      <a href="/portal/support">Accessibility</a>
-      <span class="spacer"></span>
-      <span>United States</span>
-    </div>
-  </div>
-</footer>
-<script src="/portal-assets/fedex-bridge.js?v=5" defer></script>
+@include('layouts.partials.fedex-footer')
+<script src="/portal-assets/fedex-bridge.js?v=6" defer></script>
 @stack('scripts')
 </body>
 </html>

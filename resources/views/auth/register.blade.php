@@ -7,140 +7,178 @@
 <div style="max-width:760px;margin:0 auto;padding:0 16px">
 <reg-app>
   <app-registration-progress>
-    <app-progress-bar class="registration-progress-bar" ariaLabel="Registration progress" activeStepLabel="Contact details" style="display:block;margin-bottom:24px">
-      <div class="fdx-c-progress" role="progressbar" aria-valuemin="1" aria-valuemax="3" aria-valuenow="1" aria-label="Registration progress" aria-valuetext="Step 1 of 3: Contact details">
-        <div class="fdx-c-progress__message">Step 1 of 3</div>
+    <app-progress-bar class="registration-progress-bar" id="progressBar" ariaLabel="Registration progress" activeStepLabel="Contact details" style="display:block;margin-bottom:24px">
+      <div class="fdx-c-progress" id="progressRoot" role="progressbar" aria-valuemin="1" aria-valuemax="3" aria-valuenow="1" aria-label="Registration progress" aria-valuetext="Step 1 of 3: Contact details">
+        <div class="fdx-c-progress__message" id="progressMsg">Step 1 of 3</div>
         <div class="fdx-c-progress__indicators" aria-hidden="true">
-          <span class="progress-button fdx-c-progress__indicators__button fdx-c-progress__indicators__button--active"><span class="fdx-c-progress__indicators__button__text">Contact details</span></span>
-          <span class="progress-button fdx-c-progress__indicators__button"><span class="fdx-c-progress__indicators__button__text">Account details</span></span>
-          <span class="progress-button fdx-c-progress__indicators__button"><span class="fdx-c-progress__indicators__button__text">Complete</span></span>
+          <span class="progress-button fdx-c-progress__indicators__button fdx-c-progress__indicators__button--active" data-indicator="1"><span class="fdx-c-progress__indicators__button__text">Contact details</span></span>
+          <span class="progress-button fdx-c-progress__indicators__button" data-indicator="2"><span class="fdx-c-progress__indicators__button__text">Account details</span></span>
+          <span class="progress-button fdx-c-progress__indicators__button" data-indicator="3"><span class="fdx-c-progress__indicators__button__text">Complete</span></span>
         </div>
       </div>
     </app-progress-bar>
   </app-registration-progress>
 
   <div class="wreg-grey-form-wrapper">
-    <form id="register-form" method="POST" action="{{ route('portal.register.post') }}" novalidate>
+    <form id="register-form" method="POST" action="{{ route('portal.register.post') }}" novalidate data-error-step="{{ $errors->has('password') || $errors->has('password_confirmation') ? 2 : 1 }}">
       @csrf
       <input type="hidden" name="name" id="fullName">
       <input type="hidden" name="password_confirmation" id="password_confirmation">
 
-      <h2 class="fdx-c-heading fdx-c-heading--h4 fdx-u-align--center fdx-u-mb--6">Create a user ID</h2>
-
-      <fdx-form-field>
-        <fdx-label id="email_label" for="email">Email address</fdx-label>
-        <app-email-input identifier="email">
-          <input id="email" name="email" type="email" autocomplete="email" value="{{ old('email') }}" required>
-        </app-email-input>
-      </fdx-form-field>
-
-      <div class="fdx-u-mb--4">
-        <fdx-checkbox><input type="checkbox" id="useMyOwnUserId" value="1"></fdx-checkbox>
-        <fdx-label for="useMyOwnUserId">Use a different user ID</fdx-label>
+      @if($errors->any())
+      <div class="fdx-c-message fdx-c-message--error" role="alert" style="margin-bottom:20px">
+        <p><b>Please check the following:</b></p>
+        <ul style="margin:6px 0 0;padding-left:20px">
+          @foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach
+        </ul>
       </div>
-      <fdx-form-field id="userIdField" hidden>
-        <fdx-label id="userId_label" for="userId">User ID</fdx-label>
-        <input id="userId" type="email" autocomplete="username" placeholder="name@example.com">
-        <div class="fdx-c-form__hint">Your user ID must be a valid email address — it is how you will sign in.</div>
-      </fdx-form-field>
+      @endif
 
-      <fdx-form-field>
-        <fdx-label id="password_label" for="password">Password</fdx-label>
-        <app-password-input identifier="password">
-          <input id="password" name="password" type="password" autocomplete="new-password" required>
-        </app-password-input>
-        <div class="fdx-c-form__hint" id="passwordRules">Your password must be at least 8 characters long and include a combination of letters and numbers.</div>
-      </fdx-form-field>
+      {{-- Step 1: Contact details --}}
+      <div data-panel="1">
+        <h2 class="fdx-c-heading fdx-c-heading--h4 fdx-u-align--center fdx-u-mb--6">Contact information</h2>
 
-      <h2 class="fdx-c-heading fdx-c-heading--h4 fdx-u-align--center fdx-u-my--8">Contact information</h2>
+        <fdx-form-field>
+          <fdx-label id="email_label" for="email">Email address</fdx-label>
+          <app-email-input identifier="email">
+            <input id="email" name="email" type="email" autocomplete="email" value="{{ old('email') }}" required>
+          </app-email-input>
+        </fdx-form-field>
 
-      <div class="fdx-o-gridhd">
-        <div class="fdx-o-gridhd__row fdx-o-gridhd__row--guttered-medium">
-          <div class="fdx-o-gridhd__item--24 fdx-o-gridhd__item--12@medium">
+        <div class="fdx-o-gridhd">
+          <div class="fdx-o-gridhd__row fdx-o-gridhd__row--guttered-medium">
+            <div class="fdx-o-gridhd__item--24 fdx-o-gridhd__item--12@medium">
+              <fdx-form-field>
+                <fdx-label for="first_name">First name</fdx-label>
+                <input id="first_name" name="first_name" type="text" autocomplete="given-name" value="{{ old('first_name') }}" required>
+              </fdx-form-field>
+            </div>
+            <div class="fdx-o-gridhd__item--24 fdx-o-gridhd__item--12@medium">
+              <fdx-form-field>
+                <fdx-label for="last_name">Last name</fdx-label>
+                <input id="last_name" name="last_name" type="text" autocomplete="family-name" value="{{ old('last_name') }}" required>
+              </fdx-form-field>
+            </div>
+          </div>
+        </div>
+
+        <fdx-form-field>
+          <fdx-label for="phone">Phone number</fdx-label>
+          <div style="display:flex;gap:10px">
+            <select id="countryCallingCode" aria-label="Country calling code" style="max-width:150px">
+              <option value="+1" selected>+1 (US)</option>
+              <option value="+44">+44 (UK)</option>
+              <option value="+1">+1 (CA)</option>
+              <option value="+52">+52 (MX)</option>
+              <option value="+49">+49 (DE)</option>
+              <option value="+61">+61 (AU)</option>
+              <option value="+81">+81 (JP)</option>
+              <option value="+91">+91 (IN)</option>
+            </select>
+            <input id="phone" name="phone" type="tel" autocomplete="tel" value="{{ old('phone') }}">
+          </div>
+        </fdx-form-field>
+
+        <fdx-form-field>
+          <fdx-label for="address1">Street address</fdx-label>
+          <input id="address1" name="address_line1" type="text" autocomplete="street-address" value="{{ old('address_line1') }}">
+        </fdx-form-field>
+        <fdx-form-field>
+          <fdx-label for="address2">Apartment, suite, etc. <span class="fdx-u-fontsize--small">(optional)</span></fdx-label>
+          <input id="address2" name="address_line2" type="text" value="{{ old('address_line2') }}">
+        </fdx-form-field>
+        <div class="fdx-o-gridhd__row fdx-o-gridhd__row--guttered-medium" style="display:flex;gap:16px;flex-wrap:wrap">
+          <div style="flex:1 1 200px">
             <fdx-form-field>
-              <fdx-label for="first_name">First name</fdx-label>
-              <input id="first_name" name="first_name" type="text" autocomplete="given-name" value="{{ old('first_name') }}" required>
+              <fdx-label for="city">City</fdx-label>
+              <input id="city" name="city" type="text" autocomplete="address-level2" value="{{ old('city') }}">
             </fdx-form-field>
           </div>
-          <div class="fdx-o-gridhd__item--24 fdx-o-gridhd__item--12@medium">
+          <div style="flex:1 1 160px">
             <fdx-form-field>
-              <fdx-label for="last_name">Last name</fdx-label>
-              <input id="last_name" name="last_name" type="text" autocomplete="family-name" value="{{ old('last_name') }}" required>
+              <fdx-label for="state">State / Province</fdx-label>
+              <input id="state" name="state" type="text" autocomplete="address-level1" value="{{ old('state') }}">
+            </fdx-form-field>
+          </div>
+          <div style="flex:1 1 160px">
+            <fdx-form-field>
+              <fdx-label for="postal">ZIP / Postal code</fdx-label>
+              <input id="postal" name="postal" type="text" autocomplete="postal-code" value="{{ old('postal') }}">
             </fdx-form-field>
           </div>
         </div>
-      </div>
-
-      <fdx-form-field>
-        <fdx-label for="phone">Phone number</fdx-label>
-        <div style="display:flex;gap:10px">
-          <select id="countryCallingCode" aria-label="Country calling code" style="max-width:150px">
-            <option value="+1" selected>+1 (US)</option>
-            <option value="+44">+44 (UK)</option>
-            <option value="+1">+1 (CA)</option>
-            <option value="+52">+52 (MX)</option>
-            <option value="+49">+49 (DE)</option>
-            <option value="+61">+61 (AU)</option>
-            <option value="+81">+81 (JP)</option>
-            <option value="+91">+91 (IN)</option>
+        <fdx-form-field>
+          <fdx-label for="country">Country</fdx-label>
+          <select id="country" name="country">
+            <option value="US" {{ old('country', 'US') === 'US' ? 'selected' : '' }}>United States</option>
+            <option value="CA" {{ old('country') === 'CA' ? 'selected' : '' }}>Canada</option>
+            <option value="MX" {{ old('country') === 'MX' ? 'selected' : '' }}>Mexico</option>
+            <option value="GB" {{ old('country') === 'GB' ? 'selected' : '' }}>United Kingdom</option>
+            <option value="DE" {{ old('country') === 'DE' ? 'selected' : '' }}>Germany</option>
+            <option value="AU" {{ old('country') === 'AU' ? 'selected' : '' }}>Australia</option>
+            <option value="JP" {{ old('country') === 'JP' ? 'selected' : '' }}>Japan</option>
+            <option value="IN" {{ old('country') === 'IN' ? 'selected' : '' }}>India</option>
           </select>
-          <input id="phone" name="phone" type="tel" autocomplete="tel" value="{{ old('phone') }}">
-        </div>
-      </fdx-form-field>
+        </fdx-form-field>
 
-      <fdx-form-field>
-        <fdx-label for="address1">Street address</fdx-label>
-        <input id="address1" name="address_line1" type="text" autocomplete="street-address" value="{{ old('address_line1') }}">
-      </fdx-form-field>
-      <fdx-form-field>
-        <fdx-label for="address2">Apartment, suite, etc. <span class="fdx-u-fontsize--small">(optional)</span></fdx-label>
-        <input id="address2" name="address_line2" type="text" value="{{ old('address_line2') }}">
-      </fdx-form-field>
-      <div class="fdx-o-gridhd__row fdx-o-gridhd__row--guttered-medium" style="display:flex;gap:16px;flex-wrap:wrap">
-        <div style="flex:1 1 200px">
-          <fdx-form-field>
-            <fdx-label for="city">City</fdx-label>
-            <input id="city" name="city" type="text" autocomplete="address-level2" value="{{ old('city') }}">
-          </fdx-form-field>
-        </div>
-        <div style="flex:1 1 160px">
-          <fdx-form-field>
-            <fdx-label for="state">State / Province</fdx-label>
-            <input id="state" name="state" type="text" autocomplete="address-level1" value="{{ old('state') }}">
-          </fdx-form-field>
-        </div>
-        <div style="flex:1 1 160px">
-          <fdx-form-field>
-            <fdx-label for="postal">ZIP / Postal code</fdx-label>
-            <input id="postal" name="postal" type="text" autocomplete="postal-code" value="{{ old('postal') }}">
-          </fdx-form-field>
+        <div class="action-bar fdx-u-mt--8" style="text-align:center">
+          <button type="button" data-next="2" data-test-id="contactFormSubmitButton" id="registerContinue1" class="fdx-c-button fdx-c-button--primary fdx-c-button--full-width fdx-c-button--responsive">Continue</button>
         </div>
       </div>
-      <fdx-form-field>
-        <fdx-label for="country">Country</fdx-label>
-        <select id="country" name="country">
-          <option value="US" selected>United States</option>
-          <option value="CA">Canada</option>
-          <option value="MX">Mexico</option>
-          <option value="GB">United Kingdom</option>
-          <option value="DE">Germany</option>
-          <option value="AU">Australia</option>
-          <option value="JP">Japan</option>
-          <option value="IN">India</option>
-        </select>
-      </fdx-form-field>
 
-      <div class="fdx-u-mb--4">
-        <fdx-checkbox><input type="checkbox" id="consentMarketing" name="consent_marketing" value="1"></fdx-checkbox>
-        <fdx-label for="consentMarketing">Email me about FedEx products, services and offers.</fdx-label>
-      </div>
-      <div class="fdx-u-mb--4">
-        <fdx-checkbox><input type="checkbox" id="terms" required></fdx-checkbox>
-        <fdx-label for="terms">I agree to the FedEx Terms and Conditions and Privacy Policy.</fdx-label>
+      {{-- Step 2: Account details --}}
+      <div data-panel="2" hidden>
+        <h2 class="fdx-c-heading fdx-c-heading--h4 fdx-u-align--center fdx-u-mb--6">Create a user ID</h2>
+
+        <fdx-form-field>
+          <fdx-label id="email2_label" for="emailDisplay">User ID</fdx-label>
+          <input id="emailDisplay" type="email" value="{{ old('email') }}" disabled>
+          <div class="fdx-c-form__hint">By default your email address is your user ID.</div>
+        </fdx-form-field>
+
+        <div class="fdx-u-mb--4">
+          <fdx-checkbox><input type="checkbox" id="useMyOwnUserId" value="1"></fdx-checkbox>
+          <fdx-label for="useMyOwnUserId">Use a different user ID</fdx-label>
+        </div>
+        <fdx-form-field id="userIdField" hidden>
+          <fdx-label id="userId_label" for="userId">User ID</fdx-label>
+          <input id="userId" type="email" autocomplete="username" placeholder="name@example.com">
+          <div class="fdx-c-form__hint">Your user ID must be a valid email address — it is how you will sign in.</div>
+        </fdx-form-field>
+
+        <fdx-form-field>
+          <fdx-label id="password_label" for="password">Password</fdx-label>
+          <app-password-input identifier="password">
+            <input id="password" name="password" type="password" autocomplete="new-password" required>
+          </app-password-input>
+          <div class="fdx-c-form__hint" id="passwordRules">Your password must be at least 8 characters long and include a combination of letters and numbers.</div>
+          <div class="fdx-c-form__hint" id="passwordError" style="color:#b9002b" hidden></div>
+        </fdx-form-field>
+
+        <div class="fdx-u-mb--4">
+          <fdx-checkbox><input type="checkbox" id="consentMarketing" name="consent_marketing" value="1"></fdx-checkbox>
+          <fdx-label for="consentMarketing">Email me about FedEx products, services and offers.</fdx-label>
+        </div>
+        <div class="fdx-u-mb--4">
+          <fdx-checkbox><input type="checkbox" id="terms" required></fdx-checkbox>
+          <fdx-label for="terms">I agree to the FedEx Terms and Conditions and Privacy Policy.</fdx-label>
+        </div>
+
+        <div class="action-bar fdx-u-mt--8" style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+          <button type="button" data-back="1" class="fdx-c-button fdx-c-button--tertiary fdx-c-button--responsive">Back</button>
+          <button type="button" data-next="3" id="registerContinue2" class="fdx-c-button fdx-c-button--primary fdx-c-button--responsive" style="min-width:280px">Continue</button>
+        </div>
       </div>
 
-      <div class="action-bar fdx-u-mt--8" style="text-align:center">
-        <button fdkButton="" type="submit" data-test-id="contactFormSubmitButton" id="registerSubmit" class="fdx-c-button fdx-c-button--primary fdx-c-button--full-width fdx-c-button--responsive">Create user ID</button>
+      {{-- Step 3: Complete / review --}}
+      <div data-panel="3" hidden>
+        <h2 class="fdx-c-heading fdx-c-heading--h4 fdx-u-align--center fdx-u-mb--6">Review and complete</h2>
+        <div id="reviewBox" class="fdx-u-mb--6"></div>
+
+        <div class="action-bar fdx-u-mt--8" style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+          <button type="button" data-back="2" class="fdx-c-button fdx-c-button--tertiary fdx-c-button--responsive">Back</button>
+          <button type="submit" data-test-id="accountFormSubmitButton" id="registerSubmit" class="fdx-c-button fdx-c-button--primary fdx-c-button--responsive" style="min-width:280px">Create user ID</button>
+        </div>
       </div>
     </form>
   </div>
@@ -152,27 +190,140 @@
 <script>
 (function () {
   var form = document.getElementById('register-form');
-  var email = document.getElementById('email');
-  var userIdToggle = document.getElementById('useMyOwnUserId');
-  var userIdField = document.getElementById('userIdField');
-  var userId = document.getElementById('userId');
-  userIdToggle.addEventListener('change', function () {
-    userIdField.hidden = !userIdToggle.checked;
-    if (userIdToggle.checked) userId.focus();
+  var panels = form.querySelectorAll('[data-panel]');
+  var indicators = document.querySelectorAll('[data-indicator]');
+  var progressRoot = document.getElementById('progressRoot');
+  var progressMsg = document.getElementById('progressMsg');
+  var progressBar = document.getElementById('progressBar');
+  var stepNames = { 1: 'Contact details', 2: 'Account details', 3: 'Complete' };
+  var current = 1;
+
+  function showStep(n) {
+    current = n;
+    panels.forEach(function (p) { p.hidden = parseInt(p.getAttribute('data-panel'), 10) !== n; });
+    indicators.forEach(function (el) {
+      var s = parseInt(el.getAttribute('data-indicator'), 10);
+      el.classList.toggle('fdx-c-progress__indicators__button--active', s === n);
+      el.classList.toggle('fdx-c-progress__indicators__button--complete', s < n);
+    });
+    progressRoot.setAttribute('aria-valuenow', String(n));
+    progressRoot.setAttribute('aria-valuetext', 'Step ' + n + ' of 3: ' + stepNames[n]);
+    progressMsg.textContent = 'Step ' + n + ' of 3';
+    progressBar.setAttribute('activeStepLabel', stepNames[n]);
+    var emailDisplay = document.getElementById('emailDisplay');
+    if (emailDisplay) emailDisplay.value = effectiveUserId();
+    if (n === 3) buildReview();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function markInvalid(el, bad) { el.style.borderColor = bad ? '#b9002b' : ''; return !bad; }
+
+  function panelValid(n) {
+    var ok = true;
+    var panel = form.querySelector('[data-panel="' + n + '"]');
+    panel.querySelectorAll('[required]').forEach(function (el) {
+      if (el.type === 'checkbox') {
+        if (!el.checked) { ok = false; el.focus(); }
+        return;
+      }
+      if (el.id === 'password' || el.hidden || el.closest('[hidden]')) return;
+      if (!el.value.trim()) ok = markInvalid(el, true);
+      else markInvalid(el, false);
+    });
+    if (n === 1) {
+      var em = document.getElementById('email');
+      if (em.value.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em.value.trim())) { markInvalid(em, true); ok = false; }
+    }
+    if (n === 2) {
+      var pw = document.getElementById('password').value;
+      var err = document.getElementById('passwordError');
+      var pwOk = pw.length >= 8 && /[A-Za-z]/.test(pw) && /\d/.test(pw);
+      markInvalid(document.getElementById('password'), !pwOk);
+      err.hidden = pwOk;
+      err.textContent = pwOk ? '' : 'Your password must be at least 8 characters long and include a combination of letters and numbers.';
+      if (!pwOk) ok = false;
+      if (!document.getElementById('terms').checked) ok = false;
+      var toggle = document.getElementById('useMyOwnUserId');
+      if (toggle.checked) {
+        var uid = document.getElementById('userId');
+        var uidOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(uid.value.trim());
+        markInvalid(uid, !uidOk);
+        if (!uidOk) ok = false;
+      }
+    }
+    return ok;
+  }
+
+  function effectiveUserId() {
+    var toggle = document.getElementById('useMyOwnUserId');
+    var uid = document.getElementById('userId').value.trim();
+    if (toggle.checked && uid) return uid;
+    return document.getElementById('email').value.trim();
+  }
+
+  function val(id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; }
+
+  function buildReview() {
+    var addr = [val('address1'), val('city'), val('state'), val('postal'), val('country')].filter(Boolean).join(', ');
+    var phone = val('phone');
+    var html = '' +
+      '<p style="margin:0 0 8px"><b>Name:</b> ' + escapeHtml((val('first_name') + ' ' + val('last_name')).trim()) + '</p>' +
+      '<p style="margin:0 0 8px"><b>User ID:</b> ' + escapeHtml(effectiveUserId()) + '</p>' +
+      (phone ? '<p style="margin:0 0 8px"><b>Phone:</b> ' + escapeHtml(phone) + '</p>' : '') +
+      (addr ? '<p style="margin:0 0 8px"><b>Address:</b> ' + escapeHtml(addr) + '</p>' : '') +
+      '<p class="fdx-c-form__hint">Check your details, then select <b>Create user ID</b> to finish registration.</p>';
+    document.getElementById('reviewBox').innerHTML = html;
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
+  }
+
+  form.querySelectorAll('[data-next]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var next = parseInt(b.getAttribute('data-next'), 10);
+      if (panelValid(current)) showStep(next);
+    });
   });
+  form.querySelectorAll('[data-back]').forEach(function (b) {
+    b.addEventListener('click', function () { showStep(parseInt(b.getAttribute('data-back'), 10)); });
+  });
+
+  document.getElementById('useMyOwnUserId').addEventListener('change', function () {
+    var field = document.getElementById('userIdField');
+    field.hidden = !this.checked;
+    document.getElementById('emailDisplay').value = effectiveUserId();
+    if (this.checked) document.getElementById('userId').focus();
+  });
+  document.getElementById('email').addEventListener('input', function () {
+    document.getElementById('emailDisplay').value = effectiveUserId();
+  });
+
   form.addEventListener('submit', function (e) {
-    var first = document.getElementById('first_name').value.trim();
-    var last = document.getElementById('last_name').value.trim();
+    if (current < 3) {
+      e.preventDefault();
+      if (panelValid(current)) showStep(current + 1);
+      return;
+    }
+    var first = val('first_name'), last = val('last_name');
     document.getElementById('fullName').value = (first + ' ' + last).trim();
     document.getElementById('password_confirmation').value = document.getElementById('password').value;
-    if (userIdToggle.checked && userId.value.trim()) {
-      email.value = userId.value.trim();
+    var emailEl = document.getElementById('email');
+    emailEl.value = effectiveUserId();
+    var phoneEl = document.getElementById('phone');
+    var code = document.getElementById('countryCallingCode').value;
+    if (phoneEl.value.trim() && phoneEl.value.trim().charAt(0) !== '+') {
+      phoneEl.value = code + phoneEl.value.trim().replace(/[^\d]/g, '');
     }
     if (!document.getElementById('terms').checked) {
       e.preventDefault();
+      showStep(2);
       document.getElementById('terms').focus();
     }
   });
+
+  var errorStep = parseInt(form.getAttribute('data-error-step') || '1', 10);
+  showStep(isNaN(errorStep) || errorStep < 1 || errorStep > 3 ? 1 : errorStep);
 })();
 </script>
 @endsection

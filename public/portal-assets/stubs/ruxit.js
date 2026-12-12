@@ -1,0 +1,1 @@
+/* Dynatrace beacon disabled on mirror */

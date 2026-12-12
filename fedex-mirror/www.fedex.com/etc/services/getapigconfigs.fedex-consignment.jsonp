@@ -1,0 +1,1 @@
+(function(){try{var s=document.currentScript&&document.currentScript.src||'';var m=s.match(/[?&]callback=([^&]+)/);if(m&&window[m[1]])window[m[1]]({});}catch(e){}})();

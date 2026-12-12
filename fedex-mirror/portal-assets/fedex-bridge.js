@@ -33,6 +33,15 @@
       go('/portal/locations?q=' + encodeURIComponent(q ? q.value.trim() : ''));
       return;
     }
+    // FedEx fxg header search -> tracking if number-like, else site search
+    if (form.id === 'fxg-search-header') {
+      var fx = form.querySelector('#fxg-search-text, input[type="text"], input[name="q"]');
+      var fv = fx ? fx.value.trim() : '';
+      e.preventDefault(); e.stopPropagation();
+      if (/^\d{12,34}$/.test(fv) || /^DT\d{12}$/i.test(fv)) go(trackUrl(fv));
+      else go('/portal/search?q=' + encodeURIComponent(fv));
+      return;
+    }
     // Site search (header search boxes) -> our search results page
     var sInput = form.querySelector('input[type="search"]');
     if (sInput) {
@@ -55,6 +64,18 @@
     var onToolsPage = /ship-manager\/login/.test(window.location.pathname);
     var shipAction = onToolsPage ? '/portal/ship' : SHIP_TOOLS;
 
+    var searchIcon = closest('#fxg-search-icon, .js-fxg-search-btn');
+    if (searchIcon) {
+      var sf = document.getElementById('fxg-search-header');
+      var si = document.getElementById('fxg-search-text');
+      if (sf && si && si.value.trim()) {
+        e.preventDefault(); e.stopPropagation();
+        var sv = si.value.trim();
+        if (/^\d{12,34}$/.test(sv) || /^DT\d{12}$/i.test(sv)) go(trackUrl(sv));
+        else go('/portal/search?q=' + encodeURIComponent(sv));
+        return;
+      }
+    }
     var locBtn = closest('#HomepageLocationsApp button');
     if (locBtn) {
       var lf = document.getElementById('HomepageLocationsApp');

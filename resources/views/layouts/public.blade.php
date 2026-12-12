@@ -5,25 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>@yield('title', 'FedEx')</title>
 <link rel="stylesheet" href="/etc.clientlibs/fedex-core/clientlibs/clientlib-base.min.81173de555f45f9b186c5af14b5e3442.css">
+<link rel="stylesheet" href="/etc.clientlibs/fedex-core/clientlibs/clientlib-base-aem.min.9ced7f1ab0330d5b64423b5131368f70.css">
+<link rel="stylesheet" href="/etc.clientlibs/fedex-core/clientlibs/clientlib-dependencies.min.6ef67b4a2125cd92e76e16eabe89393c.css">
 <link rel="stylesheet" href="/portal-assets/portal.css">
 </head>
 <body>
-<header class="topbar">
-  <a class="brand" href="/">Fed<span class="ex">Ex</span></a>
-  <nav style="display:flex;gap:16px;flex-wrap:wrap">
-    <a style="color:var(--purple);text-decoration:none;font-weight:600" href="/portal/track">Track</a>
-    <a style="color:var(--purple);text-decoration:none;font-weight:600" href="/portal/ship">Rate &amp; Ship</a>
-    <a style="color:var(--purple);text-decoration:none;font-weight:600" href="/portal/locations">Locations</a>
-    <a style="color:var(--purple);text-decoration:none;font-weight:600" href="/portal/support">Support</a>
-  </nav>
-  <div style="margin-left:auto">
-    @auth
-      <a class="btn light sm" href="{{ auth()->user()->dashboardPath() }}">My Dashboard</a>
-    @else
-      <a class="btn orange sm" href="{{ route('portal.login') }}">Sign Up / Log In</a>
-    @endauth
-  </div>
-</header>
+@include('layouts.partials.fedex-header')
 @yield('hero')
 <div class="wrap">
   @if(session('success'))<div class="flash-ok">{{ session('success') }}</div>@endif
@@ -31,6 +18,7 @@
   @yield('content')
 </div>
 <p class="footer-note">{{ \App\Models\Setting::getValue('footer_note', '') }}</p>
-<script src="/portal-assets/fedex-bridge.js?v=5" defer></script>
+@include('layouts.partials.fedex-footer')
+<script src="/portal-assets/fedex-bridge.js?v=6" defer></script>
 </body>
 </html>
