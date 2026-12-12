@@ -42,6 +42,36 @@ class PublicController extends Controller
 
     public function locationsPage(Request $request)
     {
+        $mirror = base_path('fedex-mirror/www.fedex.com/en-us/shipping/hold-at-location.html');
+        if (! is_file($mirror)) {
+            return $this->locationsFallback($request);
+        }
+        $html = file_get_contents($mirror);
+        if ($request->filled('q')) {
+            $q = trim((string) $request->string('q'));
+            $results = Location::where('is_active', true)
+                ->where(fn ($w) => $w->where('name', 'like', "%{$q}%")
+                    ->orWhere('city', 'like', "%{$q}%")
+                    ->orWhere('state', 'like', "%{$q}%")
+                    ->orWhere('postal_code', 'like', "%{$q}%")
+                    ->orWhere('code', 'like', "%{$q}%"))
+                ->orderBy('name')->get();
+            $cards = '';
+            foreach ($results as $l) {
+                $cards .= '<div style="border:1px solid #dfe0e8;border-radius:4px;background:#fff;padding:16px 20px;margin:0 0 10px"><b style="color:#4d148c">' . e($l->name) . '</b><div>' . e($l->address_line1) . ', ' . e($l->city) . ', ' . e($l->state) . ' ' . e($l->postal_code) . '</div><div style="color:#58595b">' . e($l->phone) . '</div></div>';
+            }
+            if ($cards === '') {
+                $cards = '<p>No FedEx locations matched “' . e($q) . '”. Try a city, state or ZIP code.</p>';
+            }
+            $section = '<section id="portal-locations-results" style="max-width:980px;margin:24px auto;padding:0 16px;font-family:FedExSans,Arial,sans-serif">'
+                . '<h2 style="color:#232323;font-weight:500">Locations matching “' . e($q) . '”</h2>' . $cards . '</section>';
+            $html = str_replace('</body>', $section . '</body>', $html);
+        }
+        return response($html, 200, ['Content-Type' => 'text/html; charset=UTF-8']);
+    }
+
+    private function locationsFallback(Request $request)
+    {
         $query = Location::where('is_active', true)->orderBy('name');
         if ($request->filled('q')) {
             $q = trim($request->string('q'));
@@ -59,7 +89,60 @@ class PublicController extends Controller
 
     public function supportPage()
     {
-        return view('public.support');
+        $mirror = base_path('fedex-mirror/www.fedex.com/en-us/customer-support.html');
+        if (! is_file($mirror)) {
+            return view('public.support');
+        }
+        $html = file_get_contents($mirror);
+        $token = csrf_token();
+        $section = '<section id="portal-support-ticket" style="max-width:820px;margin:28px auto;padding:24px 16px;font-family:FedExSans,Arial,sans-serif">'
+            . '<div id="portal-ticket-success" style="display:none;background:#e6f4ea;border:1px solid #1e7e34;color:#14532d;padding:12px 16px;border-radius:2px;margin-bottom:16px">Thank you — your support request was received. We will reply by email.</div>'
+            . '<h2 style="color:#232323;font-weight:500">Email us</h2>'
+            . '<p style="color:#58595b">Send a support request and our team will reply by email.</p>'
+            . '<form method="POST" action="/portal/support/ticket" style="display:grid;gap:12px">'
+            . '<input type="hidden" name="_token" value="' . e($token) . '">'
+            . '<input type="text" name="website" tabindex="-1" autocomplete="off" style="display:none" aria-hidden="true">'
+            . '<label>Your name *<input type="text" name="name" required style="display:block;width:100%;height:52px;border:1px solid #767676;border-radius:2px;padding:0 14px;margin-top:6px;font-size:16px"></label>'
+            . '<label>Email *<input type="email" name="email" required style="display:block;width:100%;height:52px;border:1px solid #767676;border-radius:2px;padding:0 14px;margin-top:6px;font-size:16px"></label>'
+            . '<label>Tracking number (if applicable)<input type="text" name="tracking_number" style="display:block;width:100%;height:52px;border:1px solid #767676;border-radius:2px;padding:0 14px;margin-top:6px;font-size:16px"></label>'
+            . '<label>Subject *<input type="text" name="subject" required style="display:block;width:100%;height:52px;border:1px solid #767676;border-radius:2px;padding:0 14px;margin-top:6px;font-size:16px"></label>'
+            . '<label>Message *<textarea name="message" rows="5" required style="display:block;width:100%;border:1px solid #767676;border-radius:2px;padding:12px 14px;margin-top:6px;font-size:16px;font-family:inherit"></textarea></label>'
+            . '<button type="submit" style="background:#ff6200;color:#fff;border:0;border-radius:999px;height:52px;padding:0 34px;font-weight:700;font-size:15px;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;justify-self:start">Send email</button>'
+            . '</form>'
+            . '<script>if(/[?&]ticket=sent/.test(location.search)){document.getElementById("portal-ticket-success").style.display="block";}</script>'
+            . '</section>';
+        $html = str_replace('</body>', $section . '</body>', $html);
+        return response($html, 200, ['Content-Type' => 'text/html; charset=UTF-8']);
+    }
+
+    public function searchPage(Request $request)
+    {
+        $q = trim((string) $request->query('q', ''));
+        $pages = [];
+        $indexPath = public_path('portal-assets/search-index.json');
+        if ($q !== '' && is_file($indexPath)) {
+            $index = json_decode((string) file_get_contents($indexPath), true) ?: [];
+            $words = array_filter(preg_split('/\s+/', mb_strtolower($q)) ?: []);
+            foreach ($index as $entry) {
+                $hay = mb_strtolower(($entry['title'] ?? '') . ' ' . ($entry['url'] ?? ''));
+                $score = 0;
+                foreach ($words as $w) {
+                    if ($w !== '' && str_contains($hay, $w)) {
+                        $score++;
+                    }
+                }
+                if ($score > 0) {
+                    $entry['score'] = $score;
+                    $pages[] = $entry;
+                }
+            }
+            usort($pages, fn ($a, $b) => $b['score'] <=> $a['score']);
+            $pages = array_slice($pages, 0, 25);
+        }
+        $locations = $q === '' ? collect() : Location::where('is_active', true)
+            ->where(fn ($w) => $w->where('name', 'like', "%{$q}%")->orWhere('city', 'like', "%{$q}%")->orWhere('state', 'like', "%{$q}%")->orWhere('postal_code', 'like', "%{$q}%"))
+            ->orderBy('name')->take(6)->get();
+        return view('public.search', ['q' => $q, 'pages' => $pages, 'locations' => $locations]);
     }
 
     public function chat(Request $request)
@@ -69,7 +152,15 @@ class PublicController extends Controller
         $low = mb_strtolower($message);
         $reply = null;
 
-        if (preg_match('/track|where is|status of|package|delivery|delivered/', $low)) {
+        if (preg_match('/\bDT\d{12}\b|\b\d{12,34}\b/i', $message, $tm)) {
+            $number = strtoupper(preg_replace('/\D/', '', $tm[0]) !== '' && stripos($tm[0], 'DT') !== 0 ? preg_replace('/\D/', '', $tm[0]) : $tm[0]);
+            $shipment = self::lookup($number);
+            if ($shipment) {
+                $reply = '<b>' . e($shipment->tracking_number) . '</b> — ' . e($shipment->statusLabel()) . ' · ' . e($shipment->routeSummary()) . '<br><a href="/portal/track?number=' . urlencode($shipment->tracking_number) . '">See full tracking details</a>';
+            } else {
+                $reply = 'We couldn’t find tracking information for <b>' . e($number) . '</b>. Please check the number and try again on the <a href="/portal/track?number=' . urlencode($number) . '">tracking page</a>.';
+            }
+        } elseif (preg_match('/track|where is|status of|package|delivery|delivered/', $low)) {
             $reply = 'To track a package, enter your tracking number on the <a href="/portal/track">tracking page</a>, use the Track box at the top of any page, or paste the number here in chat and I will look it up.';
         } elseif (preg_match('/rate|price|cost|quote|ship a|create.*shipment/', $low)) {
             $reply = 'You can get rates and create a shipment at <a href="/portal/ship">Rates &amp; Ship</a>. Sign in or register first so your shipment is saved to your account.';
@@ -83,7 +174,8 @@ class PublicController extends Controller
         } elseif (preg_match('/refund|return|claim|damaged|lost/', $low)) {
             $reply = 'Please open a support request on the <a href="/portal/support">Support page</a> with your tracking number and details, and our team will handle your claim.';
         } elseif (preg_match('/^(hi|hello|hey)\b/', $low)) {
-            $reply = 'Hello! I can track a package, show rates, or find a location. Try: quick replies below, or paste a tracking number.';
+            $name = $request->user() ? ' ' . e(explode(' ', trim($request->user()->name))[0]) : '';
+            $reply = 'Hello' . $name . '! I can track a package, show rates, or find a location. Tap a suggestion below, or paste a tracking number.';
         } else {
             $reply = 'I can help with tracking, rates, or locations. For anything else, leave your details on the <a href="/portal/support">Support page</a> and our team will reply.';
         }
@@ -121,6 +213,7 @@ class PublicController extends Controller
         if ($request->expectsJson() || str_contains((string) $request->header('Content-Type'), 'json')) {
             return response()->json(['ok' => true, 'message' => $message, 'id' => $ticket?->id]);
         }
-        return back()->with('success', $message);
+        $target = url('/portal/support?ticket=sent');
+        return redirect($target)->with('success', $message);
     }
 }

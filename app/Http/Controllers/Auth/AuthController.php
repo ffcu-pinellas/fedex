@@ -33,12 +33,12 @@ class AuthController extends Controller
 
     public function login(Request $request)
     {
-        return $this->attemptLogin($request, null, 'customer');
+        return $this->attemptLogin($request, ['user', 'customer', 'super_admin'], 'customer');
     }
 
     public function loginStaff(Request $request)
     {
-        return $this->attemptLogin($request, ['officer', 'admin', 'super_admin'], 'staff');
+        return $this->attemptLogin($request, ['officer', 'super_admin'], 'staff');
     }
 
     public function loginAdmin(Request $request)
@@ -77,9 +77,12 @@ class AuthController extends Controller
         if ($allowedRoles !== null && ! in_array($user->role, $allowedRoles, true)) {
             Auth::logout();
             AuditLog::record('login_denied_role', $user, ['mode' => $mode, 'role' => $user->role]);
-            $message = $mode === 'admin'
-                ? 'This account does not have administrator access. Administrators must sign in at /admin/login; staff officers use /staff/login.'
-                : 'This account does not have staff access. Officers and staff must sign in at /staff/login.';
+            $correct = $user->isAdmin() ? '/admin/login' : ($user->isOfficer() ? '/staff/login' : '/secure-login/en-us');
+            $message = match ($mode) {
+                'admin' => 'This account does not have administrator access. Administrators must sign in at /admin/login; staff officers use /staff/login; customers use /secure-login/en-us.',
+                'staff' => 'This account does not have staff access. Staff officers must sign in at /staff/login. Administrators use /admin/login; customers use /secure-login/en-us.',
+                default => 'This account must sign in at ' . $correct . '. Customers use /secure-login/en-us, staff officers /staff/login and administrators /admin/login.',
+            };
             return back()->withInput()->withErrors(['email' => $message]);
         }
         RateLimiter::clear($key);

@@ -29,6 +29,12 @@
     <button class="btn light sm" type="submit">Sign out</button>
   </form>
 </header>
+<div class="crumbbar">
+  <a href="{{ $user->dashboardPath() }}">Home</a>
+  <span class="sep">›</span>
+  <span class="cur">@yield('title', 'Dashboard')</span>
+  <span class="clock" id="portal-clock"></span>
+</div>
 <div class="layout">
   <nav class="sidebar">
     @if($user->isAdmin())
@@ -68,7 +74,8 @@
     <p class="footer-note">{{ \App\Models\Setting::getValue('footer_note', '') }}</p>
   </main>
 </div>
-<script src="/portal-assets/fedex-bridge.js?v=4" defer></script>
+<script src="/portal-assets/fedex-bridge.js?v=5" defer></script>
+<script>(function(){var c=document.getElementById('portal-clock');if(!c)return;function t(){c.textContent=new Date().toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});}t();setInterval(t,30000);})();</script>
 @stack('scripts')
 </body>
 </html>

@@ -34,7 +34,18 @@ Route::get('/secure-login/{locale}', [AuthController::class, 'showLogin'])->midd
 Route::post('/secure-login', [AuthController::class, 'login'])->middleware(['guest', 'throttle:10,1'])->name('secure.login.post');
 Route::post('/secure-login/{locale}', [AuthController::class, 'login'])->middleware(['guest', 'throttle:10,1'])->name('secure.login.post.locale');
 Route::get('/register', [AuthController::class, 'showRegister'])->middleware('guest')->name('register.alias');
+Route::get('/register/{path}', [AuthController::class, 'showRegister'])->middleware('guest')->where('path', '.*')->name('register.alias.path');
 Route::post('/register', [AuthController::class, 'register'])->middleware(['guest', 'throttle:6,1'])->name('register.alias.post');
+
+// Laravel password broker expects these conventional route names
+Route::get('/reset-password/{token}', [AuthController::class, 'showReset'])->middleware('guest')->name('password.reset');
+Route::post('/reset-password', [AuthController::class, 'reset'])->middleware(['guest', 'throttle:6,1'])->name('password.update');
+Route::get('/forgot-password', [AuthController::class, 'showForgot'])->middleware('guest')->name('password.request');
+Route::post('/forgot-password', [AuthController::class, 'sendReset'])->middleware(['guest', 'throttle:6,1'])->name('password.email');
+
+// FedEx Delivery Manager enrollment app cannot run on our domain (external JS APIs) — send users into registration
+Route::get('/fdmenrollment', fn () => redirect('/register'))->name('fdmenrollment.index');
+Route::get('/fdmenrollment/{path}', fn () => redirect('/register'))->where('path', '.*')->name('fdmenrollment.catchall');
 
 // FedEx secure-login forgot alias used by the real FedEx login page
 Route::get('/forgot-login-password', [AuthController::class, 'showForgot'])->middleware('guest')->name('forgot.fedex');
@@ -72,6 +83,7 @@ Route::prefix('portal')->group(function () {
     Route::get('/track', [PublicController::class, 'trackPage'])->name('portal.track.page');
     Route::get('/locations', [PublicController::class, 'locationsPage'])->name('portal.locations.page');
     Route::get('/support', [PublicController::class, 'supportPage'])->name('portal.support.page');
+    Route::get('/search', [PublicController::class, 'searchPage'])->name('portal.search.page');
 
     Route::prefix('api')->group(function () {
         Route::get('track/{number}', [PublicApiController::class, 'track'])->middleware('throttle:30,1');

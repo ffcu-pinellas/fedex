@@ -36,6 +36,7 @@ class TrackingNumberController extends Controller
         return view('admin.tracking.generate', [
             'formats' => TrackingNumberService::FORMATS,
             'services' => Service::where('is_active', true)->orderBy('sort_order')->get(),
+            'statuses' => TrackingNumber::STATUSES,
         ]);
     }
 
@@ -45,10 +46,17 @@ class TrackingNumberController extends Controller
             'format' => ['required', 'in:' . implode(',', array_keys(TrackingNumberService::FORMATS))],
             'count' => ['required', 'integer', 'min:1', 'max:500'],
             'service_code' => ['nullable', 'string', 'max:30'],
+            'status' => ['nullable', 'in:available,assigned,used'],
         ]);
         $created = TrackingNumberService::generatePool($data['format'], (int) $data['count'], $data['service_code'] ?: null, $request->user());
-        AuditLog::record('tracking.generated', null, ['format' => $data['format'], 'count' => count($created), 'service_code' => $data['service_code']]);
-        return redirect()->route('admin.tracking.index')->with('success', count($created) . ' tracking number(s) generated (' . $data['format'] . ' format).');
+        $initialStatus = $data['status'] ?? 'available';
+        if ($initialStatus !== 'available') {
+            foreach ($created as $tn) {
+                $tn->update(['status' => $initialStatus]);
+            }
+        }
+        AuditLog::record('tracking.generated', null, ['format' => $data['format'], 'count' => count($created), 'service_code' => $data['service_code'], 'status' => $initialStatus]);
+        return redirect()->route('admin.tracking.index')->with('success', count($created) . ' tracking number(s) generated (' . $data['format'] . ' format) with status “' . $initialStatus . '”.');
     }
 
     public function manual(Request $request)
@@ -56,6 +64,7 @@ class TrackingNumberController extends Controller
         $data = $request->validate([
             'number' => ['required', 'string', 'max:40'],
             'service_code' => ['nullable', 'string', 'max:30'],
+            'status' => ['nullable', 'in:' . implode(',', TrackingNumber::STATUSES)],
         ]);
         $result = TrackingNumberService::validate($data['number']);
         if (! $result['valid']) {
@@ -64,15 +73,19 @@ class TrackingNumberController extends Controller
         if (TrackingNumber::where('number', $result['number'])->exists()) {
             return back()->withErrors(['number' => 'This tracking number already exists in the system.']);
         }
+        $status = $data['status'] ?? 'available';
         $tn = TrackingNumber::create([
             'number' => $result['number'],
             'format' => $result['format'],
             'service_code' => $data['service_code'] ?: null,
-            'status' => 'available',
+            'status' => $status,
             'generated_by' => $request->user()->id,
+            'invalid_reason' => in_array($status, ['invalid', 'void'], true) ? 'Marked ' . $status . ' by admin on creation' : null,
+            'invalidated_by' => in_array($status, ['invalid', 'void'], true) ? $request->user()->id : null,
+            'invalidated_at' => in_array($status, ['invalid', 'void'], true) ? now() : null,
         ]);
-        AuditLog::record('tracking.manual_add', $tn);
-        return back()->with('success', 'Tracking number ' . $tn->number . ' added as available.');
+        AuditLog::record('tracking.manual_add', $tn, ['status' => $status]);
+        return back()->with('success', 'Tracking number ' . $tn->number . ' added with status “' . $status . '”.');
     }
 
     public function validateTool()
