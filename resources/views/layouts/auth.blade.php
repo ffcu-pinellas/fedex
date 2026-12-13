@@ -91,6 +91,14 @@ h2#title{font-size:28px;font-weight:300;color:#333;text-align:center;margin:0 0 
   </div>
 </main>
 @include('layouts.partials.fedex-footer')
+<div class="fdx-sjson-c-footer__bottom__wrapper" style="border-top:1px solid #e3e3ea;background:#fff;font-family:FedExSans,Arial,sans-serif">
+  <div style="max-width:1280px;margin:0 auto;padding:18px 22px;display:flex;gap:22px;flex-wrap:wrap;align-items:center">
+    <h3 class="fdx-sjson-c-footer__bottom__title" style="margin:0;font-size:13px;font-weight:600;color:#333">&copy; FedEx 1995-2026</h3>
+    <span style="flex:1"></span>
+    <a href="https://www.fedex.com/en-us/sitemap.html" class="fdx-sjson-c-footer__bottom__list__item__link default" target="_self" data-analytics="ftr|link|Site Map" style="color:#333;text-decoration:none;font-size:13px">Site Map</a>
+    <a href="#" class="fdx-sjson-c-footer__bottom__list__item__link default" style="color:#333;text-decoration:none;font-size:13px" data-analytics="ftr|link|Your Privacy Choices">Your Privacy Choices</a>
+  </div>
+</div>
 <script src="/portal-assets/fedex-bridge.js?v=6" defer></script>
 @stack('scripts')
 </body>

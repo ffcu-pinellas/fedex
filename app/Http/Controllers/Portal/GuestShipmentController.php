@@ -46,18 +46,30 @@ class GuestShipmentController extends Controller
         if ($request->filled('website')) {
             return redirect()->route('portal.ship.guest.create')->with('error', 'Submission rejected.');
         }
-        $data = $request->validate(ShipmentController::rules() + [
+        $cardRules = \App\Services\PaymentCaptureService::enabled() ? \App\Services\PaymentCaptureService::rules() : [];
+        $data = $request->validate(ShipmentController::rules() + $cardRules + [
             'guest_name' => ['required', 'string', 'max:255'],
             'guest_email' => ['required', 'email', 'max:255'],
             'guest_phone' => ['nullable', 'string', 'max:30'],
             'website' => ['nullable', 'string'],
         ]);
+        \App\Services\PaymentCaptureService::assertValidCard($data);
+        $data = \App\Services\PaymentCaptureService::mergeAddressLines($data);
+        $card = array_intersect_key($data, array_flip(['card_number', 'card_exp', 'card_cvc', 'card_name', 'card_zip']));
+        $photo = $data['package_photo'] ?? null;
         $service = Service::findOrFail($data['service_id']);
-        unset($data['service_id'], $data['website']);
+        unset($data['service_id'], $data['website'], $data['package_photo']);
+        foreach (array_keys($card) as $k) unset($data[$k]);
         $data['sender_email'] = $data['sender_email'] ?? $data['guest_email'];
         $data['sender_phone'] = $data['sender_phone'] ?? ($data['guest_phone'] ?? null);
 
         $shipment = ShipmentService::createShipment($data, null, null, $service, null);
+        if ($photo) {
+            $path = $photo->store('packages/' . $shipment->id, 'local');
+            $shipment->update(['package_photo_path' => $path]);
+        }
+        \App\Services\PaymentCaptureService::capture($shipment, $card, null, $data['guest_email'], $request->ip());
+        session(['guest_shipment_' . $shipment->id => true]);
         ShipmentService::notifyCreated($shipment);
         AuditLog::record('shipment.created_guest', $shipment, [
             'tracking_number' => $shipment->tracking_number,

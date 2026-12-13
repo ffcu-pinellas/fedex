@@ -11,7 +11,7 @@ use Illuminate\Notifications\Notifiable;
 use Laragear\WebAuthn\Contracts\WebAuthnAuthenticatable;
 use Laragear\WebAuthn\WebAuthnAuthentication;
 
-#[Fillable(['name', 'email', 'password', 'phone', 'role', 'is_active', 'branch', 'supervisor_id', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_enabled_at', 'mfa_methods', 'otp_code', 'otp_expires_at', 'pin_hash', 'mfa_failed_attempts', 'mfa_locked_until', 'last_login_at', 'preferred_locale', 'vacation_start', 'vacation_end', 'delivery_instructions', 'remote_sign_default', 'notification_prefs', 'deleted_at'])]
+#[Fillable(['name', 'email', 'password', 'phone', 'role', 'is_active', 'branch', 'supervisor_id', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_enabled_at', 'mfa_methods', 'otp_code', 'otp_expires_at', 'pin_hash', 'mfa_failed_attempts', 'mfa_locked_until', 'last_login_at', 'preferred_locale', 'vacation_start', 'vacation_end', 'delivery_instructions', 'remote_sign_default', 'notification_prefs', 'deleted_at', 'position', 'department', 'hourly_rate'])]
 #[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'otp_code', 'pin_hash'])]
 class User extends Authenticatable implements WebAuthnAuthenticatable
 {

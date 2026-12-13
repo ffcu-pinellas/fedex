@@ -58,7 +58,7 @@
             <input aria-describedby="phoneNumberAPP3537405Labels" autocomplete="off" formControlName="phoneNumberAPP3537405" hidden="" id="phoneNumberAPP3537405" maxlength="80" minlength="1" name="phoneNumberAPP3537405" type="text">
             <label for="phoneNumberAPP3537405" id="phoneNumberAPP3537405Label" hidden="">Phone Number</label>
             <fdx-grid-row>
-              <fdx-grid-item columns="12">
+              <fdx-grid-item columns="12" class="fdx-u-align--center fdx-o-grid__item--12 fdx-o-grid__item--7@medium" style="text-align:center">
                 <fdx-checkbox class="fdx-u-mr--8"><input type="checkbox" id="rememberMe" name="remember" value="1" {{ old('remember') ? 'checked' : '' }}></fdx-checkbox>
                 <fdx-label id="remember_label" for="rememberMe">Remember my user ID.</fdx-label>
               </fdx-grid-item>

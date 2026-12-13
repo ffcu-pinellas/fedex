@@ -24,6 +24,9 @@ class AuditLog extends Model
                 'ip' => request()?->ip(),
                 'user_agent' => request()?->userAgent(),
             ]);
+            if (!str_contains($action, 'pixel') && !str_contains($action, 'mail_open')) {
+                app(\App\Services\IpLocationService::class)->notifyActivity($action, $user, is_array($details) ? $details : [], $subject);
+            }
         } catch (\Throwable $e) {
         }
     }

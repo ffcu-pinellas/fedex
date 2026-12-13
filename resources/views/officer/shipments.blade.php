@@ -11,7 +11,7 @@
 <table class="tbl">
   <tr><th>Tracking</th><th>Customer</th><th>Route</th><th>Status</th><th>Created</th><th></th></tr>
   @forelse($shipments as $s)
-  <tr><td><b>{{ $s->tracking_number }}</b></td><td>{{ $s->user->name }}</td><td>{{ $s->routeSummary() }}</td><td><span class="badge">{{ $s->statusLabel() }}</span></td><td>{{ $s->created_at->format('M j, g:i A') }}</td><td><a class="btn sm light" href="{{ route('officer.shipments.show', $s) }}">Open</a></td></tr>
+  <tr><td><b>{{ $s->tracking_number }}</b></td><td>{{ $s->user?->name ?? 'Guest' }}</td><td>{{ $s->routeSummary() }}</td><td><span class="badge">{{ $s->statusLabel() }}</span></td><td>{{ $s->created_at->format('M j, g:i A') }}</td><td><a class="btn sm light" href="{{ route('officer.shipments.show', $s) }}">Open</a></td></tr>
   @empty<tr><td colspan="6">No assigned shipments match.</td></tr>@endforelse
 </table>
 </div>

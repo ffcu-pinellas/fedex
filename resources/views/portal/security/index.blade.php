@@ -126,7 +126,7 @@
     btn.addEventListener('click', async function () {
         err.style.display = 'none';
         try {
-            var wa = new WebAuthn({registerOptions: '/webauthn/register/options', register: '/webauthn/register'});
+            var wa = new WebAuthn({registerOptions: '/webauthn/register/options', register: '/webauthn/register'}, {}, false, '{{ csrf_token() }}');
             await wa.register({});
             window.location.reload();
         } catch (e) {

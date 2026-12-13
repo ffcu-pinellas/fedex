@@ -30,7 +30,7 @@ class Shipment extends Model
         'rate_amount', 'estimated_delivery_at', 'picked_up_at', 'delivered_at', 'notes',
         'guest_name', 'guest_email', 'guest_phone', 'pod_photo_path', 'pod_signature_path', 'pod_by', 'pod_at',
         'hold_location_id', 'delivery_instructions', 'remote_sign', 'contents_type',
-        'billing_ref_po', 'billing_ref_dept', 'billing_ref_invoice', 'insurance_amount', 'hold_reason',
+        'billing_ref_po', 'billing_ref_dept', 'billing_ref_invoice', 'insurance_amount', 'hold_reason', 'package_photo_path', 'contents_detail',
     ];
 
     protected function casts(): array

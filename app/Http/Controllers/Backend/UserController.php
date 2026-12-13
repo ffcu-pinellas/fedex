@@ -99,12 +99,20 @@ class UserController extends Controller
     public function show(User $user)
     {
         $user->loadCount(['shipments', 'assignedShipments', 'documents']);
+        $incoming = \App\Models\Shipment::with('service')
+            ->where(fn ($w) => $w->where('recipient_email', $user->email)
+                ->orWhere(fn ($w2) => $w2->where('recipient_name', $user->name)->where('user_id', '!=', $user->id)))
+            ->where('user_id', '!=', $user->id)->latest()->take(10)->get();
         return view('admin.users.show', [
             'account' => $user,
             'recentShipments' => $user->shipments()->with('service')->latest()->take(10)->get(),
             'activities' => LoginActivity::where('user_id', $user->id)->latest()->take(15)->get(),
-            'audit' => AuditLog::where('user_id', $user->id)->latest()->take(15)->get(),
+            'audit' => AuditLog::with('user')->where('user_id', $user->id)->latest()->take(15)->get(),
             'passkeys' => $user->webAuthnCredentials()->get(),
+            'templates' => $user->templates()->latest()->get(),
+            'incomingShipments' => $incoming,
+            'userClaims' => \App\Models\Claim::where('user_id', $user->id)->latest()->take(10)->get(),
+            'services' => \App\Models\Service::orderBy('sort_order')->get(),
         ]);
     }
 

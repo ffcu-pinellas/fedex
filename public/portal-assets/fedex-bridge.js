@@ -383,3 +383,31 @@
     buildPanel();
   }
 })();
+
+// --- Header link rewiring (FedEx Office / Advanced Tracking / Locations / Claims) ---
+(function () {
+  var LINKS = {
+    'explore print, products & design': '/office/print-products',
+    'explore print, product & design': '/office/print-products',
+    'browse services': '/office/services',
+    'visit new marketplace': '/office',
+    'marketplace': '/office',
+    'advanced shipment tracking': '/en-us/tracking/advanced.html',
+    'drop off a package': '/en-us/shipping/drop-off-package.html',
+    'find a location': '/portal/locations',
+    'file a claim': '/portal/claims',
+    'manage your delivery': '/portal/account',
+    'all tracking services': '/portal/track',
+    'all shipping services': '/portal/ship'
+  };
+  function fix() {
+    document.querySelectorAll('a[href]').forEach(function (a) {
+      var label = (a.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+      var target = LINKS[label];
+      if (target && a.getAttribute('href') !== target) a.setAttribute('href', target);
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fix);
+  else fix();
+  setTimeout(fix, 1200);
+})();

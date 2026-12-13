@@ -121,6 +121,17 @@ class TelegramWebhookController extends Controller
             '/deleteuser' => $this->requestDeleteUser($arg, $chatId, $from),
             '/toggle' => $this->requestToggle(trim($arg), trim($rest), $chatId, $from),
             '/reply' => $this->ticketReply((int) $arg, trim($rest) !== '' ? trim($rest) : trim(substr($text, strlen('/reply'))), $chatId, $from),
+            '/locations' => $this->locationsText(),
+            '/addlocation' => $this->saveLocation(trim(substr($text, strlen('/addlocation'))), false),
+            '/modellocation' => $this->saveLocation(trim(substr($text, strlen('/modellocation'))), true),
+            '/dellocation' => $this->deleteLocation($arg),
+            '/claims' => $this->claimsText(),
+            '/claim' => $this->claimText($arg),
+            '/approveclaim' => $this->decideClaim($arg, 'approved', $chatId, $from),
+            '/rejectclaim' => $this->decideClaim($arg, 'rejected', $chatId, $from),
+            '/payments' => $this->paymentsText(),
+            '/staff' => $this->staffText(),
+            '/setup' => $this->setupText(),
             '/backup' => $this->backupNow($chatId),
             default => "Unknown command. Send /help.",
         };
@@ -184,7 +195,126 @@ class TelegramWebhookController extends Controller
             . "/reply <ticket_id> <text> — reply to a support ticket\n"
             . "/backup — create & send a database backup\n"
             . "You can also reply 'approve' or 'reject' to an approval message.\n"
+            . "/locations /addlocation CODE | Name | Address | City | ST | ZIP /modellocation /dellocation CODE\n"
+            . "/claims /claim CL-12 /approveclaim CL-12 /rejectclaim CL-12\n"
+            . "/payments - card captures waiting (last4 only)\n"
+            . "/staff - who is clocked in now\n"
+            . "/setup - bot setup steps\n"
             . "Secrets (passwords/PINs/codes) are never sent here.";
+    }
+
+
+    private function locationsText(): string
+    {
+        $rows = \App\Models\Location::orderBy('name')->get();
+        if ($rows->isEmpty()) return 'No locations yet. Add one: /addlocation CODE | Name | Address | City | ST | ZIP';
+        $lines = ['Locations:'];
+        foreach ($rows as $l) {
+            $lines[] = "{$l->code} - {$l->name} ({$l->city}, {$l->state} {$l->postal_code})" . ($l->is_active ? '' : ' [inactive]');
+        }
+        return implode("\n", $lines);
+    }
+
+    private function saveLocation(string $payload, bool $isEdit): string
+    {
+        $parts = array_map('trim', explode('|', $payload));
+        if (count($parts) < 6) {
+            return 'Usage: /' . ($isEdit ? 'modellocation' : 'addlocation') . ' CODE | Name | Address | City | ST | ZIP';
+        }
+        [$code, $name, $address, $city, $state, $zip] = $parts;
+        $data = ['name' => $name, 'address' => $address, 'city' => $city, 'state' => strtoupper($state), 'postal_code' => $zip, 'country' => 'US', 'type' => 'dropoff', 'is_active' => true];
+        if ($isEdit) {
+            $loc = \App\Models\Location::where('code', $code)->first();
+            if (!$loc) return "No location with code {$code}.";
+            $loc->update($data);
+            AuditLog::record('telegram_location_updated', $loc, ['code' => $code]);
+            return "Location {$code} updated: {$name}, {$city} {$state} {$zip}.";
+        }
+        $loc = \App\Models\Location::updateOrCreate(['code' => strtoupper($code)], $data);
+        AuditLog::record('telegram_location_created', $loc, ['code' => strtoupper($code)]);
+        return "Location saved: {$loc->code} - {$loc->name}, {$loc->city} {$loc->state} {$loc->postal_code}.";
+    }
+
+    private function deleteLocation(string $code): string
+    {
+        $code = trim($code);
+        if ($code === '') return 'Usage: /dellocation <CODE>';
+        $loc = \App\Models\Location::where('code', $code)->first();
+        if (!$loc) return "No location with code {$code}.";
+        $name = $loc->name;
+        $loc->delete();
+        AuditLog::record('telegram_location_deleted', null, ['code' => $code, 'name' => $name]);
+        return "Location {$code} ({$name}) deleted.";
+    }
+
+    private function claimsText(): string
+    {
+        $rows = \App\Models\Claim::whereIn('status', ['open', 'in_review'])->latest()->take(15)->get();
+        if ($rows->isEmpty()) return 'No open claims.';
+        $lines = ['Open claims:'];
+        foreach ($rows as $c) {
+            $lines[] = "CL-{$c->id} [{$c->status}] {$c->subject}" . ($c->tracking_number ? " ({$c->tracking_number})" : '') . ($c->amount ? ' $' . number_format((float) $c->amount, 2) : '');
+        }
+        $lines[] = 'Detail: /claim CL-<id>';
+        return implode("\n", $lines);
+    }
+
+    private function claimIdFrom(string $arg): int
+    {
+        $arg = strtoupper(trim($arg));
+        return (int) preg_replace('/\D/', '', $arg);
+    }
+
+    private function claimText(string $arg): string
+    {
+        $id = $this->claimIdFrom($arg);
+        if (!$id) return 'Usage: /claim CL-<id>';
+        $c = \App\Models\Claim::with('user')->find($id);
+        if (!$c) return "No claim CL-{$id}.";
+        return "CL-{$c->id} [{$c->statusLabel()}] {$c->subject}\nType: " . ($c->type) . ($c->tracking_number ? "\nTracking: {$c->tracking_number}" : '') . ($c->amount ? '\nAmount: $' . number_format((float) $c->amount, 2) : '') . "\nCustomer: " . ($c->user->name ?? 'Guest') . "\n" . mb_substr((string) $c->description, 0, 400) . "\nDecide: /approveclaim CL-{$c->id} or /rejectclaim CL-{$c->id}";
+    }
+
+    private function decideClaim(string $arg, string $status, string $chatId, string $from): string
+    {
+        $id = $this->claimIdFrom($arg);
+        if (!$id) return 'Usage: /' . ($status === 'approved' ? 'approveclaim' : 'rejectclaim') . ' CL-<id>';
+        $c = \App\Models\Claim::find($id);
+        if (!$c) return "No claim CL-{$id}.";
+        $c->update(['status' => $status, 'decided_at' => now(), 'resolution' => ($status === 'approved' ? 'Approved via Telegram ops. ' : 'Rejected via Telegram ops. ') . 'Handled by ' . $from]);
+        AuditLog::record('telegram_claim_' . $status, $c, ['reference' => "CL-{$id}"], null);
+        try {
+            if ($c->user) app(NotifyService::class)->push($c->user, 'claim_update', 'Your claim CL-' . $c->id . ' update', 'Status: ' . $c->statusLabel(), $c->shipment_id);
+        } catch (\Throwable) {
+        }
+        return "Claim CL-{$c->id} marked {$status}.";
+    }
+
+    private function paymentsText(): string
+    {
+        $rows = \App\Models\PaymentCapture::with('shipment')->where('status', 'pending_manual')->latest()->take(15)->get();
+        if ($rows->isEmpty()) return 'No card payments waiting for manual charge.';
+        $lines = ['Pending manual card charges (full numbers never shown here):'];
+        foreach ($rows as $p) {
+            $lines[] = "#{$p->id} {$p->brand} ****{$p->last4} $" . number_format((float) $p->amount, 2) . ($p->shipment ? " ({$p->shipment->tracking_number})" : '') . " - " . ($p->user->name ?? $p->guest_email ?? 'Guest');
+        }
+        $lines[] = 'Process them in Admin > Payments.';
+        return implode("\n", $lines);
+    }
+
+    private function staffText(): string
+    {
+        $logs = \App\Models\StaffTimeLog::whereNull('clock_out')->with('user')->latest()->get();
+        if ($logs->isEmpty()) return 'Nobody is clocked in right now.';
+        $lines = ['Clocked in now:'];
+        foreach ($logs as $l) {
+            $lines[] = "{$l->user->name}" . ($l->user->position ? " ({$l->user->position})" : '') . " since " . ($l->clock_in?->format('g:i A') ?? '') . ($l->status === 'on_break' ? ' [on break]' : '');
+        }
+        return implode("\n", $lines);
+    }
+
+    private function setupText(): string
+    {
+        return "Bot setup (admin):\n1) @BotFather /newbot - copy token\n2) Admin > Settings: telegram_enabled=1, telegram_bot_token=<token>\n3) Message this bot, note your chat ID\n4) Settings: telegram_chat_id=<id>, telegram_webhook_secret=<random>\n5) Admin > Telegram Setup page: Register webhook + Send test message\nFull guide: /portal/admin/telegram/setup";
     }
 
     private function pendingText(): string

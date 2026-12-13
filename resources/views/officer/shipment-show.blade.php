@@ -2,7 +2,7 @@
 @section('title', 'Shipment ' . $shipment->tracking_number)
 @section('content')
 <h1 class="page">{{ $shipment->tracking_number }}</h1>
-<p class="subtitle">{{ $shipment->service->name ?? '' }} · {{ $shipment->routeSummary() }} · <span class="badge">{{ $shipment->statusLabel() }}</span> · Customer: {{ $shipment->user->name }}</p>
+<p class="subtitle">{{ $shipment->service->name ?? '' }} · {{ $shipment->routeSummary() }} · <span class="badge">{{ $shipment->statusLabel() }}</span> · Customer: {{ $shipment->user?->name ?? 'Guest' }}</p>
 
 <div class="frow">
   <div class="card">

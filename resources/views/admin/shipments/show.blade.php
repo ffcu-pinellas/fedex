@@ -12,7 +12,7 @@
     <p><b>Recipient:</b> {{ $shipment->recipient_name }}<br>{{ $shipment->recipient_address }}<br>{{ $shipment->recipient_city }}, {{ $shipment->recipient_state }} {{ $shipment->recipient_postal }} {{ $shipment->recipient_country }}<br><span class="small">{{ $shipment->recipient_email }} {{ $shipment->recipient_phone }}</span></p>
     <p class="small">Weight {{ $shipment->weight_kg }} kg · {{ $shipment->packages }} package(s) · {{ $shipment->length_cm }}×{{ $shipment->width_cm }}×{{ $shipment->height_cm }} cm<br>
     Rate: {{ $shipment->rate_amount ? '$' . number_format($shipment->rate_amount, 2) : '—' }} · Declared: {{ $shipment->declared_value ? '$' . number_format($shipment->declared_value, 2) : '—' }} · COD: {{ $shipment->cod_amount ? '$' . number_format($shipment->cod_amount, 2) : '—' }}<br>
-    Est. delivery: {{ $shipment->estimated_delivery_at?->format('M j, Y') ?? '—' }} · Customer: {{ $shipment->user->name }} ({{ $shipment->user->email }})</p>
+    Est. delivery: {{ $shipment->estimated_delivery_at?->format('M j, Y') ?? '—' }} · Customer: {{ $shipment->user?->name ?? 'Guest' }} ({{ $shipment->user?->email ?? $shipment->sender_email ?? '—' }})</p>
     @if($shipment->notes)<p class="small">{{ $shipment->notes }}</p>@endif
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <a class="btn sm" href="{{ route('admin.shipments.edit', $shipment) }}">Edit Shipment</a>

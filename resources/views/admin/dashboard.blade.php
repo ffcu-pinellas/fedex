@@ -71,7 +71,7 @@
   <h2 style="margin-top:0">Recent Shipments</h2>
   <table class="tbl"><tr><th>Tracking</th><th>Customer</th><th>Service</th><th>Route</th><th>Status</th><th></th></tr>
   @forelse($recentShipments as $s)
-    <tr><td><a href="{{ route('admin.shipments.show', $s) }}">{{ $s->tracking_number }}</a></td><td>{{ $s->user->name }}</td><td>{{ $s->service->name ?? '—' }}</td><td>{{ $s->routeSummary() }}</td><td><span class="badge">{{ $s->statusLabel() }}</span></td><td><a class="btn sm light" href="/portal/track?number={{ urlencode($s->tracking_number) }}">Public view</a></td></tr>
+    <tr><td><a href="{{ route('admin.shipments.show', $s) }}">{{ $s->tracking_number }}</a></td><td>{{ $s->user?->name ?? 'Guest' }}</td><td>{{ $s->service->name ?? '—' }}</td><td>{{ $s->routeSummary() }}</td><td><span class="badge">{{ $s->statusLabel() }}</span></td><td><a class="btn sm light" href="/portal/track?number={{ urlencode($s->tracking_number) }}">Public view</a></td></tr>
   @empty
     <tr><td colspan="6">No shipments yet. <a href="{{ route('admin.shipments.create') }}">Create the first shipment</a>.</td></tr>
   @endforelse

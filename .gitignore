@@ -16,3 +16,8 @@ cookies.txt
 /storage/*.key
 /storage/logs/*.log
 .phpunit.result.cache
+# User-supplied reference files (do not commit):
+/2026_12_12_Labels-101380.PDF
+/GuestShipmentCreate.html
+/fedextrackingpageouterhtml.html
+/fedextrackingpageouterhtml1.html

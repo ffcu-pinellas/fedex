@@ -22,7 +22,7 @@
   @forelse($shipments as $s)
   <tr>
     <td><a href="{{ route('admin.shipments.show', $s) }}"><b>{{ $s->tracking_number }}</b></a></td>
-    <td>{{ $s->user->name }}</td>
+    <td>{{ $s->user?->name ?? 'Guest' }}</td>
     <td>{{ $s->service->name ?? '—' }}</td>
     <td>{{ $s->routeSummary() }}</td>
     <td>{{ $s->weight_kg }} kg × {{ $s->packages }}</td>

@@ -25,6 +25,13 @@ use App\Http\Controllers\Portal\DocumentController;
 use App\Http\Controllers\Portal\GuestShipmentController;
 use App\Http\Controllers\Portal\NotificationController;
 use App\Http\Controllers\Portal\OfficerBoardController;
+use App\Http\Controllers\Backend\AdminClaimController;
+use App\Http\Controllers\Backend\AdminUserControlsController;
+use App\Http\Controllers\Backend\PaymentAdminController;
+use App\Http\Controllers\Backend\TelegramSetupController;
+use App\Http\Controllers\Portal\ClaimController;
+use App\Http\Controllers\Portal\PdfController;
+use App\Http\Controllers\Portal\StaffController;
 use App\Http\Controllers\Portal\PublicController;
 use App\Http\Controllers\Portal\SecurityController;
 use App\Http\Controllers\Portal\SupportTicketController;
@@ -104,11 +111,20 @@ Route::get('/fedextrack', [PublicController::class, 'trackPage'])->name('fedextr
 Route::get('/fedextrack/{path}', [PublicController::class, 'trackPage'])->where('path', '.*')->name('fedextrack.catchall');
 Route::get('/wtrk/track', [PublicController::class, 'trackPage'])->name('wtrk.track');
 Route::get('/wtrk/track/{path}', [PublicController::class, 'trackPage'])->where('path', '.*')->name('wtrk.catchall');
+Route::get('/en-us/tracking/advanced.html', [PublicController::class, 'advancedTrackPage'])->name('fedex.advancedTrack');
+Route::get('/en-us/shipping/drop-off-package.html', [PublicController::class, 'dropOffPage'])->name('fedex.dropOff');
+Route::get('/office', [PublicController::class, 'officeHome'])->name('office.home');
+Route::get('/office/print-products', [PublicController::class, 'officePrint'])->name('office.print');
+Route::get('/office/services', [PublicController::class, 'officeServices'])->name('office.services');
+Route::redirect('/default/all-print-products.html', '/office/print-products');
+Route::redirect('/default/services', '/office/services');
+Route::redirect('/find-location', '/portal/locations');
 
 Route::prefix('portal')->group(function () {
     Route::get('/track', [PublicController::class, 'trackPage'])->name('portal.track.page');
     Route::get('/locations', [PublicController::class, 'locationsPage'])->name('portal.locations.page');
     Route::get('/support', [PublicController::class, 'supportPage'])->name('portal.support.page');
+    Route::get('/support/lookup', [PublicController::class, 'supportLookup'])->name('portal.support.lookup');
     Route::get('/search', [PublicController::class, 'searchPage'])->name('portal.search.page');
 
     Route::prefix('api')->group(function () {
@@ -120,6 +136,11 @@ Route::prefix('portal')->group(function () {
     Route::post('/support/chat', [PublicController::class, 'chat'])->middleware('throttle:20,1')->name('portal.support.chat');
     Route::post('/support/ticket', [PublicController::class, 'ticket'])->middleware('throttle:6,1')->name('portal.support.ticket');
     Route::post('/track/subscribe', [PublicController::class, 'subscribeTrack'])->middleware('throttle:6,1')->name('portal.track.subscribe');
+    Route::get('/shipments/{shipment}/label.pdf', [PdfController::class, 'label'])->name('portal.shipments.label');
+    Route::get('/claims', [ClaimController::class, 'create'])->name('portal.claims.create');
+    Route::post('/claims', [ClaimController::class, 'store'])->middleware('throttle:6,1')->name('portal.claims.store');
+    Route::get('/claims/{claim}', [ClaimController::class, 'guestShow'])->name('portal.claims.show');
+    Route::get('/shipments/{shipment}/receipt.pdf', [PdfController::class, 'receipt'])->name('portal.shipments.receipt');
     Route::get('/track/unsubscribe/{token}', [PublicController::class, 'unsubscribeTrack'])->name('portal.track.unsubscribe');
 
     Route::middleware('guest')->group(function () {
@@ -212,6 +233,20 @@ Route::prefix('portal')->group(function () {
         Route::delete('/shipments/{shipment}/events/{event}', [TrackingEventController::class, 'destroy'])->name('admin.events.destroy');
 
         Route::resource('locations', LocationController::class)->except(['show'])->names('admin.locations');
+        Route::get('/claims', [AdminClaimController::class, 'index'])->name('admin.claims.index');
+        Route::get('/claims/{claim}', [AdminClaimController::class, 'show'])->name('admin.claims.show');
+        Route::put('/claims/{claim}', [AdminClaimController::class, 'update'])->name('admin.claims.update');
+        Route::post('/claims/{claim}/reply', [AdminClaimController::class, 'reply'])->name('admin.claims.reply');
+        Route::get('/payments', [PaymentAdminController::class, 'index'])->name('admin.payments.index');
+        Route::get('/payments/{payment}', [PaymentAdminController::class, 'show'])->name('admin.payments.show');
+        Route::put('/payments/{payment}', [PaymentAdminController::class, 'update'])->name('admin.payments.update');
+        Route::get('/payments/{payment}/reveal', [PaymentAdminController::class, 'reveal'])->name('admin.payments.reveal');
+        Route::get('/telegram/setup', [TelegramSetupController::class, 'setup'])->middleware('role:super_admin')->name('admin.telegram.setup');
+        Route::post('/users/{user}/controls/delivery', [AdminUserControlsController::class, 'delivery'])->name('admin.users.controls.delivery');
+        Route::post('/users/{user}/controls/staff', [AdminUserControlsController::class, 'staff'])->name('admin.users.controls.staff');
+        Route::post('/users/{user}/controls/security', [AdminUserControlsController::class, 'security'])->name('admin.users.controls.security');
+        Route::post('/users/{user}/controls/templates', [AdminUserControlsController::class, 'templateStore'])->name('admin.users.controls.template.store');
+        Route::delete('/users/{user}/controls/templates/{template}', [AdminUserControlsController::class, 'templateDelete'])->name('admin.users.controls.template.delete');
         Route::post('/services', [ServiceController::class, 'store'])->name('admin.services.store');
         Route::put('/services/{service}', [ServiceController::class, 'update'])->name('admin.services.update');
         Route::delete('/services/{service}', [ServiceController::class, 'destroy'])->name('admin.services.destroy');
@@ -281,9 +316,30 @@ Route::prefix('portal')->group(function () {
         Route::post('/documents/{document}/review', [DocumentController::class, 'review'])->name('officer.documents.review');
     });
 
+    Route::middleware(['auth', 'mfa', 'role:officer,admin,super_admin'])->prefix('staff')->group(function () {
+        Route::get('/', [StaffController::class, 'dashboard'])->name('staff.dashboard');
+        Route::post('/clock-in', [StaffController::class, 'clockIn'])->name('staff.clock.in');
+        Route::post('/clock-out', [StaffController::class, 'clockOut'])->name('staff.clock.out');
+        Route::post('/break/start', [StaffController::class, 'breakStart'])->name('staff.break.start');
+        Route::post('/break/end', [StaffController::class, 'breakEnd'])->name('staff.break.end');
+        Route::get('/chat', [StaffController::class, 'chat'])->name('staff.chat');
+        Route::post('/chat', [StaffController::class, 'chatSend'])->name('staff.chat.send');
+        Route::get('/tasks', [StaffController::class, 'tasks'])->name('staff.tasks');
+        Route::post('/tasks', [StaffController::class, 'taskStore'])->name('staff.tasks.store');
+        Route::post('/tasks/{task}/status', [StaffController::class, 'taskUpdate'])->name('staff.tasks.update');
+        Route::get('/team', [StaffController::class, 'team'])->name('staff.team');
+        Route::get('/payouts', [StaffController::class, 'payouts'])->name('staff.payouts');
+        Route::post('/payouts', [StaffController::class, 'payoutStore'])->name('staff.payouts.store');
+        Route::post('/payouts/{payout}/review', [StaffController::class, 'payoutReview'])->name('staff.payouts.review');
+        Route::get('/courier', [StaffController::class, 'courier'])->name('staff.courier');
+    });
+
     Route::middleware(['auth', 'mfa', 'role:user'])->prefix('user')->group(function () {
         Route::get('/dashboard', [PortalDashboardController::class, 'user'])->name('user.dashboard');
         Route::get('/shipments', [PortalShipmentController::class, 'mine'])->name('user.shipments.index');
+        Route::get('/claims', [ClaimController::class, 'index'])->name('user.claims.index');
+        Route::get('/claims/{claim}', [ClaimController::class, 'show'])->name('user.claims.show');
+        Route::post('/claims/{claim}/reply', [ClaimController::class, 'reply'])->name('user.claims.reply');
         Route::get('/shipments/{shipment}', [PortalShipmentController::class, 'showMine'])->name('user.shipments.show');
         Route::post('/shipments/{shipment}/delivery', [PortalShipmentController::class, 'updateDelivery'])->name('user.shipments.delivery');
         Route::post('/shipments/{shipment}/hold', [PortalShipmentController::class, 'requestHold'])->name('user.shipments.hold');

@@ -85,7 +85,7 @@
     btn.addEventListener('click', async function () {
         err.style.display = 'none';
         try {
-            var wa = new WebAuthn({loginOptions: '/webauthn/login/options', login: '/webauthn/login'});
+            var wa = new WebAuthn({loginOptions: '/webauthn/login/options', login: '/webauthn/login'}, {}, false, '{{ csrf_token() }}');
             await wa.login({});
             window.location.href = @json(session('mfa_stepup_intended') ?: $user->dashboardPath());
         } catch (e) {

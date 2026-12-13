@@ -44,7 +44,10 @@ class ShipmentController extends Controller
             'declared_value' => ['nullable', 'numeric', 'min:0'],
             'cod_amount' => ['nullable', 'numeric', 'min:0'],
             'insurance_amount' => ['nullable', 'numeric', 'min:0'],
-            'contents_type' => ['nullable', 'string', 'in:merchandise,documents,gift,perishable,other'],
+            'contents_type' => ['nullable', 'string', 'in:merchandise,documents,gift,perishable,sample,personal_effects,return,repair,other'],
+            'contents_detail' => ['nullable', 'string', 'max:255', 'required_if:contents_type,other'],
+            'delivery_instructions' => ['nullable', 'string', 'max:1000'],
+            'package_photo' => ['nullable', 'image', 'max:8192'],
             'billing_ref_po' => ['nullable', 'string', 'max:60'],
             'billing_ref_dept' => ['nullable', 'string', 'max:60'],
             'billing_ref_invoice' => ['nullable', 'string', 'max:60'],
@@ -122,26 +125,40 @@ class ShipmentController extends Controller
 
     public function store(Request $request)
     {
-        $data = $request->validate(self::rules() + [
+        $cardRules = \App\Services\PaymentCaptureService::enabled() ? \App\Services\PaymentCaptureService::rules() : [];
+        $data = $request->validate(self::rules() + $cardRules + [
             'save_template_name' => ['nullable', 'string', 'max:120'],
         ]);
+        \App\Services\PaymentCaptureService::assertValidCard($data);
+        $data = \App\Services\PaymentCaptureService::mergeAddressLines($data);
+        $card = array_intersect_key($data, array_flip(['card_number', 'card_exp', 'card_cvc', 'card_name', 'card_zip']));
+        $photo = $data['package_photo'] ?? null;
         $service = Service::findOrFail($data['service_id']);
-        unset($data['service_id'], $data['save_template_name']);
+        unset($data['service_id'], $data['save_template_name'], $data['package_photo']);
+        foreach (array_keys($card) as $k) unset($data[$k]);
         $shipment = ShipmentService::createShipment($data, $request->user(), null, $service, $request->user());
+        if ($photo) {
+            $path = $photo->store('packages/' . $shipment->id, 'local');
+            $shipment->update(['package_photo_path' => $path]);
+        }
+        \App\Services\PaymentCaptureService::capture($shipment, $card, $request->user(), null, $request->ip());
         ShipmentService::notifyCreated($shipment);
         AuditLog::record('shipment.created_by_user', $shipment, ['tracking_number' => $shipment->tracking_number]);
 
         $tplName = $request->input('save_template_name');
         if ($tplName) {
+            $payload = $data;
+            unset($payload['contents_detail']);
             ShipmentTemplate::create([
                 'user_id' => $request->user()->id,
                 'name' => $tplName,
-                'payload' => array_merge($data, ['service_id' => $service->id]),
+                'payload' => array_merge($payload, ['service_id' => $service->id, 'contents_type' => $data['contents_type'] ?? 'merchandise', 'contents_detail' => $data['contents_detail'] ?? null]),
             ]);
         }
 
         return redirect()->route('portal.track.page', ['number' => $shipment->tracking_number])
-            ->with('success', 'Shipment created. Tracking number: ' . $shipment->tracking_number);
+            ->with('success', 'Shipment created. Tracking number: ' . $shipment->tracking_number . ' — print your label and receipt from the tracking page.')
+            ->with('label_tracking', $shipment->tracking_number);
     }
 
     public function mine(Request $request)

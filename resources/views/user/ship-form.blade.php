@@ -1,4 +1,6 @@
-{{-- Shared Rate & Ship wizard. Vars: $services, $user (?User), $prefill (array), $action, $quoteUrl, $guest (bool), $addresses (Collection), $insuranceRatePercent --}}
+{{-- FedEx Ship Manager / Guest Shipping wizard (ShippingPlus layout).
+     Steps: 1 Ship from, 2 Deliver to, 3 Package details, 4 Service, 5 Options, 6 Payment info.
+     Vars: $services, $user (?User), $prefill (array), $action, $quoteUrl, $guest (bool), $addresses, $insuranceRatePercent --}}
 @php
     $prefill = $prefill ?? [];
     $guest = $guest ?? false;
@@ -15,33 +17,164 @@
             'country' => $a->country ?: 'US', 'phone' => $a->phone, 'email' => $a->email,
         ];
     })->values();
+    $cardCapture = \App\Models\Setting::getValue('card_capture_enabled', '1') === '1';
+    $stateNames = ['AL'=>'Alabama','AK'=>'Alaska','AZ'=>'Arizona','AR'=>'Arkansas','CA'=>'California','CO'=>'Colorado','CT'=>'Connecticut','DE'=>'Delaware','DC'=>'District of Columbia','FL'=>'Florida','GA'=>'Georgia','HI'=>'Hawaii','ID'=>'Idaho','IL'=>'Illinois','IN'=>'Indiana','IA'=>'Iowa','KS'=>'Kansas','KY'=>'Kentucky','LA'=>'Louisiana','ME'=>'Maine','MD'=>'Maryland','MA'=>'Massachusetts','MI'=>'Michigan','MN'=>'Minnesota','MS'=>'Mississippi','MO'=>'Missouri','MT'=>'Montana','NE'=>'Nebraska','NV'=>'Nevada','NH'=>'New Hampshire','NJ'=>'New Jersey','NM'=>'New Mexico','NY'=>'New York','NC'=>'North Carolina','ND'=>'North Dakota','OH'=>'Ohio','OK'=>'Oklahoma','OR'=>'Oregon','PA'=>'Pennsylvania','RI'=>'Rhode Island','SC'=>'South Carolina','SD'=>'South Dakota','TN'=>'Tennessee','TX'=>'Texas','UT'=>'Utah','VT'=>'Vermont','VA'=>'Virginia','WA'=>'Washington','WV'=>'West Virginia','WI'=>'Wisconsin','WY'=>'Wyoming'];
+    $countries = ['US'=>'United States','CA'=>'Canada','MX'=>'Mexico','GB'=>'United Kingdom','DE'=>'Germany','FR'=>'France','IT'=>'Italy','ES'=>'Spain','NL'=>'Netherlands','BE'=>'Belgium','CH'=>'Switzerland','AT'=>'Austria','IE'=>'Ireland','PL'=>'Poland','SE'=>'Sweden','NO'=>'Norway','DK'=>'Denmark','FI'=>'Finland','PT'=>'Portugal','GR'=>'Greece','CZ'=>'Czech Republic','HU'=>'Hungary','AU'=>'Australia','NZ'=>'New Zealand','JP'=>'Japan','KR'=>'South Korea','CN'=>'China','HK'=>'Hong Kong SAR, China','TW'=>'Taiwan, China','SG'=>'Singapore','IN'=>'India','BR'=>'Brazil','AR'=>'Argentina','CL'=>'Chile','CO'=>'Colombia','PE'=>'Peru','ZA'=>'South Africa','AE'=>'United Arab Emirates','SA'=>'Saudi Arabia','IL'=>'Israel','TR'=>'Turkey','EG'=>'Egypt','NG'=>'Nigeria','KE'=>'Kenya','PR'=>'Puerto Rico','GU'=>'Guam','VI'=>'US Virgin Islands'];
+    $contentsOptions = ['merchandise'=>'Merchandise','documents'=>'Documents','gift'=>'Gift','perishable'=>'Perishable','sample'=>'Sample','personal_effects'=>'Personal effects','return'=>'Return / exchange','repair'=>'Repair','other'=>'Other'];
 @endphp
 
 @if($errors->any())
     <div class="flash-err"><ul style="margin:0;padding-left:18px;">@foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul></div>
 @endif
 
-<form id="ship-form" method="POST" action="{{ $action }}">
+@if($guest)
+<div style="background:#fff8e6;border:1px solid #e8cf8a;border-left:5px solid #ff6200;border-radius:4px;padding:16px 20px;margin-bottom:20px">
+  <b>Shipping special or large items?</b> If you&rsquo;re shipping items over 150lbs / 68kg or handling specialized materials, you&rsquo;ll need an account. This includes freight, multi-piece shipments, dangerous goods and hazardous materials like lithium batteries, dry ice, or alcoholic beverages. Items subject to International Traffic in Arms Regulations (ITAR) also apply.
+  <div style="margin-top:10px"><a class="btn" href="/register">Create account</a> <a class="btn light" href="{{ route('portal.login') }}">Log in</a></div>
+</div>
+@endif
+
+<form id="ship-form" method="POST" action="{{ $action }}" enctype="multipart/form-data">
   @csrf
   @if($guest)<input type="text" name="website" value="" style="display:none" tabindex="-1" autocomplete="off">@endif
 
   <div class="ship-steps" role="list" aria-label="Shipping steps">
-    <div class="ship-step active" data-step-dot="1"><span class="ship-dot">1</span> Package &amp; service</div>
-    <div class="ship-step" data-step-dot="2"><span class="ship-dot">2</span> From &amp; to</div>
-    <div class="ship-step" data-step-dot="3"><span class="ship-dot">3</span> Review &amp; create</div>
+    <div class="ship-step active" data-step-dot="1"><span class="ship-dot">1</span> Ship from</div>
+    <div class="ship-step" data-step-dot="2"><span class="ship-dot">2</span> Deliver to</div>
+    <div class="ship-step" data-step-dot="3"><span class="ship-dot">3</span> Package details</div>
+    <div class="ship-step" data-step-dot="4"><span class="ship-dot">4</span> Service</div>
+    <div class="ship-step" data-step-dot="5"><span class="ship-dot">5</span> Options</div>
+    <div class="ship-step" data-step-dot="6"><span class="ship-dot">6</span> Payment info</div>
   </div>
 
-  {{-- Step 1 --}}
+  {{-- Step 1: Ship from --}}
   <div class="card ship-panel" data-panel="1">
-    <h2 style="margin-top:0">Package &amp; service</h2>
-    <label class="f">Service *</label>
-    <select name="service_id" id="service_id" required>
-      @foreach($services as $s)
-      <option value="{{ $s->id }}" {{ $v('service_id') == $s->id ? 'selected' : '' }}>{{ $s->name }} — ${{ number_format($s->base_rate, 2) }} base + ${{ number_format($s->per_kg_rate, 2) }}/kg · ~{{ $s->estimated_days }} day(s)</option>
-      @endforeach
-    </select>
+    <h2 style="margin-top:0">Ship from</h2>
+    <h3 style="color:var(--purple-dark)">Your details</h3>
+    <p class="small" style="margin-top:-6px;font-weight:600">Contact details</p>
+    <div class="frow3">
+      <div><label class="f">Contact name *</label><input type="text" name="sender_name" value="{{ $v('sender_name', $guest ? $v('guest_name') : ($user->name ?? '')) }}" required></div>
+      <div><label class="f">Company</label><input type="text" name="sender_company" value="{{ $v('sender_company') }}"></div>
+      <div><label class="f">Tax ID/EORI Number</label><input type="text" name="sender_tax_id" value="{{ $v('sender_tax_id') }}"></div>
+    </div>
+    <div class="frow3">
+      <div><label class="f">Phone number *</label><input type="text" name="sender_phone" value="{{ $v('sender_phone', $guest ? '' : ($user->phone ?? '')) }}" required></div>
+      <div><label class="f">Phone extension</label><input type="text" name="sender_phone_ext" value="{{ $v('sender_phone_ext') }}"></div>
+      <div><label class="f">Email *</label><input type="email" name="sender_email" value="{{ $v('sender_email', $guest ? $v('guest_email') : ($user->email ?? '')) }}" required></div>
+    </div>
 
-    <div class="frow3" style="margin-top:14px">
+    <h3 style="color:var(--purple-dark);margin-top:20px">Address</h3>
+    @if($addresses->isNotEmpty())
+    <div class="frow">
+      <div><label class="f">Sender address (Address Book)</label>
+        <select data-address-picker="sender"><option value="">— type manually —</option>
+          @foreach($addresses as $a)<option value="{{ $a->id }}">{{ $a->label }} — {{ $a->summary() }}</option>@endforeach
+        </select></div>
+      <div></div>
+    </div>
+    @endif
+    <label class="f">Country/Territory *</label>
+    <select name="sender_country" required>
+      @foreach($countries as $code => $label)<option value="{{ $code }}" {{ $v('sender_country', 'US') === $code ? 'selected' : '' }}>{{ $label }}</option>@endforeach
+    </select>
+    <div class="frow">
+      <div><label class="f">Address line 1 *</label><input type="text" name="sender_address" value="{{ $v('sender_address') }}" required></div>
+      <div><label class="f">Address line 2</label><input type="text" name="sender_address2" value="{{ $v('sender_address2') }}"></div>
+    </div>
+    <div class="frow3">
+      <div><label class="f">Address line 3</label><input type="text" name="sender_address3" value="{{ $v('sender_address3') }}"></div>
+      <div><label class="f">ZIP code *</label><input type="text" name="sender_postal" value="{{ $v('sender_postal') }}" required></div>
+      <div><label class="f">State or province *</label>
+        <select name="sender_state" required>
+          <option value="">Select state</option>
+          @foreach($stateNames as $code => $label)<option value="{{ $code }}" {{ $v('sender_state') === $code ? 'selected' : '' }}>{{ $label }}</option>@endforeach
+        </select></div>
+    </div>
+    <div class="frow">
+      <div><label class="f">City *</label><input type="text" name="sender_city" value="{{ $v('sender_city') }}" required></div>
+      <div></div>
+    </div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" name="sender_residential" value="1" {{ $v('sender_residential') ? 'checked' : '' }}> This is a residential address</label>
+    <div style="margin-top:12px;display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+      <button type="button" class="btn light" data-address-check="1">Perform address check</button>
+      <span class="small addr-check-result" data-check="1"></span>
+    </div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" name="use_alt_billing" value="1" {{ $v('use_alt_billing') ? 'checked' : '' }}> Use alternative address for billing</label>
+
+    @if($guest)
+    <input type="hidden" name="guest_name" value="{{ $v('sender_name', $v('guest_name')) }}">
+    <input type="hidden" name="guest_email" value="{{ $v('sender_email', $v('guest_email')) }}">
+    <input type="hidden" name="guest_phone" value="{{ $v('sender_phone', $v('guest_phone')) }}">
+    @endif
+
+    <div style="display:flex;justify-content:flex-end;margin-top:22px">
+      <button type="button" class="btn orange" data-next="2">Next</button>
+    </div>
+  </div>
+
+  {{-- Step 2: Deliver to --}}
+  <div class="card ship-panel" data-panel="2" hidden>
+    <h2 style="margin-top:0">Deliver to</h2>
+    <h3 style="color:var(--purple-dark)">Recipient details</h3>
+    <p class="small" style="margin-top:-6px;font-weight:600">Contact details</p>
+    <div class="frow3">
+      <div><label class="f">Contact name *</label><input type="text" name="recipient_name" value="{{ $v('recipient_name') }}" required></div>
+      <div><label class="f">Company</label><input type="text" name="recipient_company" value="{{ $v('recipient_company') }}"></div>
+      <div><label class="f">Tax ID/EORI Number</label><input type="text" name="recipient_tax_id" value="{{ $v('recipient_tax_id') }}"></div>
+    </div>
+    <div class="frow3">
+      <div><label class="f">Phone number</label><input type="text" name="recipient_phone" value="{{ $v('recipient_phone') }}"></div>
+      <div><label class="f">Phone extension</label><input type="text" name="recipient_phone_ext" value="{{ $v('recipient_phone_ext') }}"></div>
+      <div><label class="f">Email</label><input type="email" name="recipient_email" value="{{ $v('recipient_email') }}"></div>
+    </div>
+
+    <h3 style="color:var(--purple-dark);margin-top:20px">Address</h3>
+    @if($addresses->isNotEmpty())
+    <div class="frow">
+      <div><label class="f">Recipient address (Address Book)</label>
+        <select data-address-picker="recipient"><option value="">— type manually —</option>
+          @foreach($addresses as $a)<option value="{{ $a->id }}">{{ $a->label }} — {{ $a->summary() }}</option>@endforeach
+        </select></div>
+      <div></div>
+    </div>
+    @endif
+    <label class="f">Country/Territory *</label>
+    <select name="recipient_country" required>
+      @foreach($countries as $code => $label)<option value="{{ $code }}" {{ $v('recipient_country', 'US') === $code ? 'selected' : '' }}>{{ $label }}</option>@endforeach
+    </select>
+    <div class="frow">
+      <div><label class="f">Address line 1 *</label><input type="text" name="recipient_address" value="{{ $v('recipient_address') }}" required></div>
+      <div><label class="f">Address line 2</label><input type="text" name="recipient_address2" value="{{ $v('recipient_address2') }}"></div>
+    </div>
+    <div class="frow3">
+      <div><label class="f">Address line 3</label><input type="text" name="recipient_address3" value="{{ $v('recipient_address3') }}"></div>
+      <div><label class="f">ZIP code *</label><input type="text" name="recipient_postal" value="{{ $v('recipient_postal') }}" required></div>
+      <div><label class="f">State or province *</label>
+        <select name="recipient_state" required>
+          <option value="">Select state</option>
+          @foreach($stateNames as $code => $label)<option value="{{ $code }}" {{ $v('recipient_state') === $code ? 'selected' : '' }}>{{ $label }}</option>@endforeach
+        </select></div>
+    </div>
+    <div class="frow">
+      <div><label class="f">City *</label><input type="text" name="recipient_city" value="{{ $v('recipient_city') }}" required></div>
+      <div></div>
+    </div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" name="recipient_residential" value="1" {{ $v('recipient_residential') ? 'checked' : '' }}> This is a residential address</label>
+    <div style="margin-top:12px;display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+      <button type="button" class="btn light" data-address-check="2">Perform address check</button>
+      <span class="small addr-check-result" data-check="2"></span>
+    </div>
+
+    <div style="display:flex;justify-content:space-between;margin-top:22px">
+      <button type="button" class="btn light" data-back="1">Back</button>
+      <button type="button" class="btn orange" data-next="3">Next</button>
+    </div>
+  </div>
+
+  {{-- Step 3: Package details --}}
+  <div class="card ship-panel" data-panel="3" hidden>
+    <h2 style="margin-top:0">Package details</h2>
+    <div class="frow3">
       <div><label class="f">Weight (kg) *</label><input type="number" id="weight_kg" step="0.01" min="0.01" name="weight_kg" value="{{ $v('weight_kg', '2') }}" required></div>
       <div><label class="f">Packages</label><input type="number" id="packages" name="packages" value="{{ $v('packages', 1) }}" min="1" max="100"></div>
       <div><label class="f">Declared value ($)</label><input type="number" step="0.01" min="0" name="declared_value" value="{{ $v('declared_value') }}"></div>
@@ -51,132 +184,146 @@
       <div><label class="f">Width (cm)</label><input type="number" step="0.01" name="width_cm" value="{{ $v('width_cm') }}"></div>
       <div><label class="f">Height (cm)</label><input type="number" step="0.01" name="height_cm" value="{{ $v('height_cm') }}"></div>
     </div>
-
-    <div class="frow3">
+    <div class="frow">
       <div>
-        <label class="f">Contents type</label>
-        <select name="contents_type">
-          @foreach(['merchandise' => 'Merchandise', 'documents' => 'Documents', 'gift' => 'Gift', 'perishable' => 'Perishable', 'other' => 'Other'] as $code => $label)
+        <label class="f">Content type *</label>
+        <select name="contents_type" id="contents_type" required>
+          @foreach($contentsOptions as $code => $label)
           <option value="{{ $code }}" {{ $v('contents_type', 'merchandise') === $code ? 'selected' : '' }}>{{ $label }}</option>
           @endforeach
         </select>
       </div>
-      <div><label class="f">COD amount ($) — collect on delivery</label><input type="number" step="0.01" min="0" name="cod_amount" value="{{ $v('cod_amount') }}"></div>
+      <div id="contents_other_wrap" style="display:none">
+        <label class="f">Please describe the contents *</label>
+        <input type="text" name="contents_detail" id="contents_detail" value="{{ $v('contents_detail') }}" placeholder="e.g. Handmade ceramics">
+      </div>
+    </div>
+    <div style="margin-top:16px">
+      <label class="f">Upload a photo of your package (optional)</label>
+      <input type="file" name="package_photo" id="package_photo" accept="image/*" style="border:1px dashed #767676;border-radius:4px;padding:16px;width:100%;background:#f7f7fa">
+      <div class="small" style="margin-top:6px">JPG or PNG helps our team verify packing before pickup. Max 8 MB.</div>
+      <img id="package_photo_preview" alt="" style="display:none;max-width:260px;margin-top:10px;border:1px solid #dfe0e8;border-radius:4px">
+    </div>
+    <p class="small">Dimensions are used for the volumetric rate when they produce a higher chargeable weight. Multi-package shipments are rated per package.</p>
+
+    <div style="display:flex;justify-content:space-between;margin-top:22px">
+      <button type="button" class="btn light" data-back="2">Back</button>
+      <button type="button" class="btn orange" data-next="4">Next</button>
+    </div>
+  </div>
+
+  {{-- Step 4: Service --}}
+  <div class="card ship-panel" data-panel="4" hidden>
+    <h2 style="margin-top:0">Service</h2>
+    <p class="small">Please provide the sender and recipient addresses, package details, and select a service to see the estimated delivery date and total costs.</p>
+    <div id="service-cards" style="display:grid;gap:10px;margin-top:14px">
+      @foreach($services as $s)
+      <label class="service-card" data-service-id="{{ $s->id }}" style="display:flex;gap:14px;align-items:flex-start;border:1px solid #dfe0e8;border-radius:4px;padding:14px 16px;cursor:pointer;background:#fff">
+        <input type="radio" name="service_card" value="{{ $s->id }}" {{ $v('service_id', $services->first()->id) == $s->id ? 'checked' : '' }} style="margin-top:4px">
+        <span style="flex:1">
+          <b style="color:var(--purple-dark)">{{ $s->name }}</b><br>
+          <span class="small">Estimated delivery: ~{{ $s->estimated_days }} day(s) · from ${{ number_format($s->base_rate, 2) }} + ${{ number_format($s->per_kg_rate, 2) }}/kg</span>
+        </span>
+        <span class="service-card-price" data-price-for="{{ $s->id }}" style="font-weight:700"></span>
+      </label>
+      @endforeach
+    </div>
+    <select name="service_id" id="service_id" required aria-hidden="true" tabindex="-1" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
+      @foreach($services as $s)
+      <option value="{{ $s->id }}" {{ $v('service_id', $services->first()->id) == $s->id ? 'selected' : '' }}>{{ $s->name }} — ${{ number_format($s->base_rate, 2) }} base + ${{ number_format($s->per_kg_rate, 2) }}/kg · ~{{ $s->estimated_days }} day(s)</option>
+      @endforeach
+    </select>
+    <div id="quoteBox" class="flash-ok" style="margin-top:16px;display:none">Estimated rate: <b id="quoteAmount"></b> <span class="small" id="quoteNote"></span></div>
+
+    <div style="display:flex;justify-content:space-between;margin-top:22px">
+      <button type="button" class="btn light" data-back="3">Back</button>
+      <button type="button" class="btn orange" data-next="5">Next</button>
+    </div>
+  </div>
+
+  {{-- Step 5: Options --}}
+  <div class="card ship-panel" data-panel="5" hidden>
+    <h2 style="margin-top:0">Options</h2>
+    <div class="frow3">
       <div>
         <label class="f">Insurance coverage ($)</label>
         <input type="number" step="0.01" min="0" id="insurance_amount" name="insurance_amount" value="{{ $v('insurance_amount') }}">
         <div class="small" id="insuranceNote">Premium ≈ {{ $insuranceRatePercent ?? 2 }}% of coverage, added to the rate.</div>
       </div>
+      <div><label class="f">COD amount ($) — collect on delivery</label><input type="number" step="0.01" min="0" name="cod_amount" value="{{ $v('cod_amount') }}"></div>
+      <div><label class="f">Delivery instructions</label><input type="text" name="delivery_instructions" value="{{ $v('delivery_instructions') }}" placeholder="e.g. Leave at front door"></div>
     </div>
-
     <h3 style="color:var(--purple-dark);margin-top:20px">Billing references (optional)</h3>
     <div class="frow3">
       <div><label class="f">PO number</label><input type="text" name="billing_ref_po" value="{{ $v('billing_ref_po') }}"></div>
       <div><label class="f">Department</label><input type="text" name="billing_ref_dept" value="{{ $v('billing_ref_dept') }}"></div>
       <div><label class="f">Invoice #</label><input type="text" name="billing_ref_invoice" value="{{ $v('billing_ref_invoice') }}"></div>
     </div>
-    <p class="small">Dimensions are used for the volumetric rate when they produce a higher chargeable weight. Multi-package shipments are rated per package.</p>
-
-    <div id="quoteBox" class="flash-ok" style="margin-top:16px;display:none">Estimated rate: <b id="quoteAmount"></b> <span class="small" id="quoteNote"></span></div>
-
-    <div style="display:flex;justify-content:flex-end;margin-top:20px">
-      <button type="button" class="btn orange" data-next="2">Continue</button>
-    </div>
-  </div>
-
-  {{-- Step 2 --}}
-  <div class="card ship-panel" data-panel="2" hidden>
-    <h2 style="margin-top:0">From &amp; to</h2>
-
-    @if($guest)
-    <h3 style="color:var(--purple-dark)">Your details (guest)</h3>
-    <div class="frow3">
-      <div><label class="f">Full name *</label><input type="text" name="guest_name" value="{{ $v('guest_name') }}" required></div>
-      <div><label class="f">Email * (tracking updates &amp; receipt)</label><input type="email" name="guest_email" value="{{ $v('guest_email') }}" required></div>
-      <div><label class="f">Phone</label><input type="text" name="guest_phone" value="{{ $v('guest_phone') }}"></div>
-    </div>
-    @endif
-
-    @if($addresses->isNotEmpty())
-    <div class="frow">
-      <div>
-        <label class="f">Sender address (Address Book)</label>
-        <select data-address-picker="sender"><option value="">— type manually —</option>
-          @foreach($addresses as $a)<option value="{{ $a->id }}">{{ $a->label }} — {{ $a->summary() }}</option>@endforeach
-        </select>
-      </div>
-      <div>
-        <label class="f">Recipient address (Address Book)</label>
-        <select data-address-picker="recipient"><option value="">— type manually —</option>
-          @foreach($addresses as $a)<option value="{{ $a->id }}">{{ $a->label }} — {{ $a->summary() }}</option>@endforeach
-        </select>
-      </div>
-    </div>
-    @endif
-
-    <h3 style="color:var(--purple-dark)">From (sender)</h3>
-    <div class="frow">
-      <div><label class="f">Name *</label><input type="text" name="sender_name" value="{{ $v('sender_name', $guest ? '' : ($user->name ?? '')) }}" required></div>
-      <div><label class="f">Email</label><input type="email" name="sender_email" value="{{ $v('sender_email', $guest ? '' : ($user->email ?? '')) }}"></div>
-    </div>
-    <label class="f">Address</label><input type="text" name="sender_address" value="{{ $v('sender_address') }}">
-    <div class="frow3">
-      <div><label class="f">City</label><input type="text" name="sender_city" value="{{ $v('sender_city') }}"></div>
-      <div><label class="f">State</label><input type="text" name="sender_state" value="{{ $v('sender_state') }}"></div>
-      <div><label class="f">Postal</label><input type="text" name="sender_postal" value="{{ $v('sender_postal') }}"></div>
-    </div>
-    <div class="frow">
-      <div><label class="f">Country</label><input type="text" name="sender_country" value="{{ $v('sender_country', 'US') }}" maxlength="2"></div>
-      <div><label class="f">Phone</label><input type="text" name="sender_phone" value="{{ $v('sender_phone', $guest ? '' : ($user->phone ?? '')) }}"></div>
-    </div>
-
-    <h3 style="color:var(--purple-dark);margin-top:22px">To (recipient)</h3>
-    <div class="frow">
-      <div><label class="f">Name *</label><input type="text" name="recipient_name" value="{{ $v('recipient_name') }}" required></div>
-      <div><label class="f">Email</label><input type="email" name="recipient_email" value="{{ $v('recipient_email') }}"></div>
-    </div>
-    <label class="f">Address</label><input type="text" name="recipient_address" value="{{ $v('recipient_address') }}">
-    <div class="frow3">
-      <div><label class="f">City</label><input type="text" name="recipient_city" value="{{ $v('recipient_city') }}"></div>
-      <div><label class="f">State</label><input type="text" name="recipient_state" value="{{ $v('recipient_state') }}"></div>
-      <div><label class="f">Postal</label><input type="text" name="recipient_postal" value="{{ $v('recipient_postal') }}"></div>
-    </div>
-    <div class="frow">
-      <div><label class="f">Country</label><input type="text" name="recipient_country" value="{{ $v('recipient_country', 'US') }}" maxlength="2"></div>
-      <div><label class="f">Phone</label><input type="text" name="recipient_phone" value="{{ $v('recipient_phone') }}"></div>
-    </div>
-
-    <div style="display:flex;justify-content:space-between;margin-top:20px">
-      <button type="button" class="btn light" data-back="1">Back</button>
-      <button type="button" class="btn orange" data-next="3">Continue</button>
-    </div>
-  </div>
-
-  {{-- Step 3 --}}
-  <div class="card ship-panel" data-panel="3" hidden>
-    <h2 style="margin-top:0">Review &amp; create</h2>
-    <div id="reviewBox" class="review-box"></div>
     <label class="f" style="margin-top:16px">Notes for our team</label>
     <textarea name="notes" rows="2">{{ $v('notes') }}</textarea>
     @unless($guest)
     <label class="f">Save this shipment as a template (optional)</label>
     <input type="text" name="save_template_name" value="" placeholder="e.g. Monthly parts to Chicago">
     @endunless
-    <div style="display:flex;justify-content:space-between;margin-top:20px">
-      <button type="button" class="btn light" data-back="2">Back</button>
-      <button type="submit" class="btn orange">Create Shipment &amp; Get Tracking Number</button>
+
+    <div style="display:flex;justify-content:space-between;margin-top:22px">
+      <button type="button" class="btn light" data-back="4">Back</button>
+      <button type="button" class="btn orange" data-next="6">Next</button>
+    </div>
+  </div>
+
+  {{-- Step 6: Payment info --}}
+  <div class="card ship-panel" data-panel="6" hidden>
+    <h2 style="margin-top:0">Payment info</h2>
+    <div id="reviewBox" class="review-box"></div>
+
+    @if($cardCapture)
+    <h3 style="color:var(--purple-dark);margin-top:22px">Payment</h3>
+    <p class="small">Accepted payment methods: Visa, Mastercard, American Express, Discover. If you&rsquo;re looking to &lsquo;Bill to an Account&rsquo;, please create an account or log in.</p>
+
+    <div style="border:1px solid #dfe0e8;border-radius:6px;padding:20px;max-width:560px;background:#fff" id="card-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+        <b>Card payment</b><span class="small" id="card-brand" style="font-weight:700;color:var(--purple)"></span>
+      </div>
+      <label class="f">Card number</label>
+      <input type="text" name="card_number" id="card_number" inputmode="numeric" autocomplete="cc-number" placeholder="1234 1234 1234 1234" maxlength="23" style="font-size:17px;letter-spacing:.04em">
+      <div class="frow" style="margin-top:0">
+        <div>
+          <label class="f">MM / YY</label>
+          <input type="text" name="card_exp" id="card_exp" inputmode="numeric" autocomplete="cc-exp" placeholder="MM / YY" maxlength="7">
+        </div>
+        <div>
+          <label class="f">CVC</label>
+          <input type="text" name="card_cvc" id="card_cvc" inputmode="numeric" autocomplete="cc-csc" placeholder="CVC" maxlength="4">
+        </div>
+      </div>
+      <label class="f">Name on card</label>
+      <input type="text" name="card_name" id="card_name" autocomplete="cc-name" placeholder="Full name">
+      <label class="f">Billing ZIP / postal code</label>
+      <input type="text" name="card_zip" id="card_zip" autocomplete="postal-code" placeholder="ZIP code">
+      <p class="small" style="margin-top:14px;margin-bottom:0">Your card details are captured securely and charged manually by our team. You&rsquo;ll see the charge as FedEx shipping. We never store your card number in plain text.</p>
+    </div>
+    <div id="card-error" class="flash-err" style="display:none;margin-top:14px;max-width:560px"></div>
+    @else
+    <p class="small" style="margin-top:16px">Payment by account invoice. Card checkout is currently turned off by the administrator.</p>
+    @endif
+
+    <div style="display:flex;justify-content:space-between;margin-top:22px">
+      <button type="button" class="btn light" data-back="5">Back</button>
+      <button type="submit" class="btn orange" id="payBtn">Pay &amp; Create Shipment</button>
     </div>
   </div>
 </form>
 
 <style>
-.ship-steps{display:flex;gap:0;margin:0 0 22px;max-width:720px}
-.ship-step{flex:1;display:flex;align-items:center;gap:9px;font-weight:600;color:#767676;font-size:15px;padding-bottom:10px;border-bottom:3px solid #dfe0e8}
+.ship-steps{display:flex;gap:0;margin:0 0 22px;max-width:100%;flex-wrap:wrap}
+.ship-step{flex:1;min-width:130px;display:flex;align-items:center;gap:9px;font-weight:600;color:#767676;font-size:15px;padding-bottom:10px;border-bottom:3px solid #dfe0e8}
 .ship-step.active{color:var(--purple);border-bottom-color:var(--purple)}
 .ship-step.done{color:var(--purple-dark);border-bottom-color:var(--orange)}
 .ship-dot{width:26px;height:26px;border-radius:50%;background:#e8e8ee;color:#58595b;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0}
 .ship-step.active .ship-dot{background:var(--purple);color:#fff}
 .ship-step.done .ship-dot{background:var(--orange);color:#fff}
+.service-card.sel{border-color:var(--purple);box-shadow:0 0 0 1px var(--purple)}
 </style>
 
 @if($addresses->isNotEmpty())
@@ -190,6 +337,7 @@
   var dots = document.querySelectorAll('[data-step-dot]');
   var current = 1;
   var quoteTimer = null;
+  var quoteAmountValue = '';
   var insuranceRate = {{ (float) ($insuranceRatePercent ?? 2) }};
 
   function showStep(n) {
@@ -201,7 +349,8 @@
       d.classList.toggle('done', s < n);
       d.querySelector('.ship-dot').textContent = s < n ? '✓' : String(s);
     });
-    if (n === 3) buildReview();
+    if (n === 6) { buildReview(); fetchQuote(); }
+    if (n === 4) fetchQuote();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -212,6 +361,13 @@
       if (!el.value.trim()) { ok = false; el.style.borderColor = '#b9002b'; }
       else { el.style.borderColor = ''; }
     });
+    if (n === 3) {
+      var ct = document.getElementById('contents_type');
+      if (ct && ct.value === 'other') {
+        var det = document.getElementById('contents_detail');
+        if (!det.value.trim()) { ok = false; det.style.borderColor = '#b9002b'; }
+      }
+    }
     return ok;
   }
 
@@ -219,11 +375,20 @@
     b.addEventListener('click', function () {
       var next = parseInt(b.getAttribute('data-next'), 10);
       if (panelValid(current)) showStep(next);
-      else form.querySelector('[data-panel="' + current + '"] [required]').focus();
+      else { var f = form.querySelector('[data-panel="' + current + '"] [required]'); if (f) f.focus(); }
     });
   });
   form.querySelectorAll('[data-back]').forEach(function (b) {
     b.addEventListener('click', function () { showStep(parseInt(b.getAttribute('data-back'), 10)); });
+  });
+
+  // Step dots clickable (go back to completed steps)
+  dots.forEach(function (d) {
+    d.style.cursor = 'pointer';
+    d.addEventListener('click', function () {
+      var s = parseInt(d.getAttribute('data-step-dot'), 10);
+      if (s < current) showStep(s);
+    });
   });
 
   function field(name) { var el = form.querySelector('[name="' + name + '"]'); return el ? el.value.trim() : ''; }
@@ -236,14 +401,17 @@
     var html = '<p style="margin:0 0 8px"><b>Service:</b> ' + svcText + '</p>' +
       '<p style="margin:0 0 8px"><b>Package:</b> ' + field('weight_kg') + ' kg, ' + (field('packages') || '1') + ' package(s)' +
       (field('length_cm') ? ' · ' + field('length_cm') + ' × ' + field('width_cm') + ' × ' + field('height_cm') + ' cm' : '') +
-      (field('contents_type') ? ' · ' + field('contents_type') : '') + '</p>' +
+      (field('contents_type') ? ' · ' + field('contents_type') + (field('contents_type') === 'other' && field('contents_detail') ? ' (' + field('contents_detail') + ')' : '') : '') + '</p>' +
       '<p style="margin:0 0 8px"><b>From:</b> ' + addr('sender') + '</p>' +
       '<p style="margin:0"><b>To:</b> ' + addr('recipient') + '</p>';
     if (field('cod_amount') && parseFloat(field('cod_amount')) > 0) html += '<p style="margin:8px 0 0"><b>COD on delivery:</b> $' + field('cod_amount') + '</p>';
     if (field('insurance_amount') && parseFloat(field('insurance_amount')) > 0) html += '<p style="margin:8px 0 0"><b>Insurance coverage:</b> $' + field('insurance_amount') + '</p>';
-    var amt = document.getElementById('quoteAmount').textContent;
-    if (amt) html += '<p style="margin:12px 0 0"><b>Estimated rate:</b> ' + amt + '</p>';
+    if (quoteAmountValue) html += '<p style="margin:12px 0 0"><b>Estimated rate:</b> ' + quoteAmountValue + '</p>';
     document.getElementById('reviewBox').innerHTML = html;
+    @if($cardCapture)
+    var btn = document.getElementById('payBtn');
+    if (btn) btn.textContent = quoteAmountValue ? ('Pay ' + quoteAmountValue + ' & Create Shipment') : 'Pay & Create Shipment';
+    @endif
   }
 
   function fetchQuote() {
@@ -259,9 +427,13 @@
       .then(function (r) { return r.json(); })
       .then(function (j) {
         if (j && j.formatted) {
+          quoteAmountValue = j.formatted;
           document.getElementById('quoteAmount').textContent = j.formatted;
           document.getElementById('quoteNote').textContent = j.service + ' · ~' + j.estimated_days + ' day(s) · final rate confirmed on creation';
           document.getElementById('quoteBox').style.display = 'block';
+          var priceEl = document.querySelector('[data-price-for="' + svc + '"]');
+          if (priceEl) priceEl.textContent = j.formatted;
+          if (current === 6) buildReview();
         }
       }).catch(function () {});
   }
@@ -271,6 +443,23 @@
     if (el) el.addEventListener('change', fetchQuote);
   });
 
+  // Service cards sync
+  function syncServiceCards() {
+    var sel = document.getElementById('service_id').value;
+    document.querySelectorAll('.service-card').forEach(function (c) {
+      var on = c.getAttribute('data-service-id') === String(sel);
+      c.classList.toggle('sel', on);
+      var r = c.querySelector('input[type=radio]');
+      if (r) r.checked = on;
+    });
+  }
+  var svcSel = document.getElementById('service_id');
+  if (svcSel) svcSel.addEventListener('change', function () { syncServiceCards(); fetchQuote(); });
+  document.querySelectorAll('.service-card input[type=radio]').forEach(function (r) {
+    r.addEventListener('change', function () { svcSel.value = r.value; syncServiceCards(); fetchQuote(); });
+  });
+  syncServiceCards();
+
   var ins = document.getElementById('insurance_amount');
   if (ins) ins.addEventListener('input', function () {
     var amt = parseFloat(ins.value) || 0;
@@ -278,6 +467,82 @@
       ? 'Estimated premium: $' + (amt * insuranceRate / 100).toFixed(2) + ' (' + insuranceRate + '% of coverage), added to the rate.'
       : 'Premium ≈ ' + insuranceRate + '% of coverage, added to the rate.';
   });
+
+  // Address check buttons (client-side completeness check, FedEx-style)
+  form.querySelectorAll('[data-address-check]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var step = btn.getAttribute('data-address-check');
+      var out = form.querySelector('[data-check="' + step + '"]');
+      var ok = panelValid(parseInt(step, 10));
+      out.textContent = ok ? 'Address check complete — address verified.' : 'Address incomplete — please complete the required fields above.';
+      out.style.color = ok ? '#00674f' : '#b9002b';
+      out.style.fontWeight = '600';
+    });
+  });
+
+  // Contents = Other shows detail field
+  var ctSel = document.getElementById('contents_type');
+  function syncOther() {
+    var wrap = document.getElementById('contents_other_wrap');
+    var det = document.getElementById('contents_detail');
+    if (!wrap) return;
+    var show = ctSel.value === 'other';
+    wrap.style.display = show ? 'block' : 'none';
+    if (det) { if (show) det.setAttribute('required', 'required'); else det.removeAttribute('required'); }
+  }
+  if (ctSel) { ctSel.addEventListener('change', syncOther); syncOther(); }
+
+  // Package photo preview
+  var photo = document.getElementById('package_photo');
+  if (photo) photo.addEventListener('change', function () {
+    var f = photo.files && photo.files[0];
+    var img = document.getElementById('package_photo_preview');
+    if (f && img) { img.src = URL.createObjectURL(f); img.style.display = 'block'; }
+  });
+
+  // Card formatting + brand + final validation
+  @if($cardCapture)
+  var numEl = document.getElementById('card_number');
+  var expEl = document.getElementById('card_exp');
+  var brandEl = document.getElementById('card-brand');
+  function brandFor(d) {
+    if (/^4/.test(d)) return 'Visa';
+    if (/^(5[1-5]|2[2-7])/.test(d)) return 'Mastercard';
+    if (/^3[47]/.test(d)) return 'American Express';
+    if (/^6/.test(d)) return 'Discover';
+    return '';
+  }
+  if (numEl) numEl.addEventListener('input', function () {
+    var d = numEl.value.replace(/\D/g, '').slice(0, 19);
+    numEl.value = d.replace(/(\d{4})(?=\d)/g, '$1 ');
+    if (brandEl) brandEl.textContent = brandFor(d);
+  });
+  if (expEl) expEl.addEventListener('input', function () {
+    var d = expEl.value.replace(/\D/g, '').slice(0, 4);
+    expEl.value = d.length > 2 ? d.slice(0, 2) + ' / ' + d.slice(2) : d;
+  });
+  var cvcEl = document.getElementById('card_cvc');
+  if (cvcEl) cvcEl.addEventListener('input', function () { cvcEl.value = cvcEl.value.replace(/\D/g, '').slice(0, 4); });
+
+  form.addEventListener('submit', function (e) {
+    var err = document.getElementById('card-error');
+    function fail(msg) { e.preventDefault(); err.textContent = msg; err.style.display = 'block'; err.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    var digits = (numEl.value || '').replace(/\D/g, '');
+    if (digits.length < 13 || digits.length > 19) return fail('Please enter a valid card number.');
+    var sum = 0, alt = false;
+    for (var i = digits.length - 1; i >= 0; i--) { var n = parseInt(digits[i], 10); if (alt) { n *= 2; if (n > 9) n -= 9; } sum += n; alt = !alt; }
+    if (sum % 10 !== 0) return fail('That card number doesn’t look right — please check it and try again.');
+    var m = (expEl.value || '').match(/^(\d{2})\s*\/\s*(\d{2})$/);
+    if (!m) return fail('Please enter the expiry date as MM / YY.');
+    var mm = parseInt(m[1], 10);
+    if (mm < 1 || mm > 12) return fail('Please enter a valid expiry month.');
+    var end = new Date(2000 + parseInt(m[2], 10), mm, 0, 23, 59, 59);
+    if (end < new Date()) return fail('This card has expired — please use a different card.');
+    if ((cvcEl.value || '').length < 3) return fail('Please enter the 3-digit security code (CVC) on the back of the card.');
+    var nm = document.getElementById('card_name');
+    if (!nm.value.trim()) return fail('Please enter the name on the card.');
+  });
+  @endif
 
   var abDataEl = document.getElementById('address-book-data');
   if (abDataEl) {
