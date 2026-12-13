@@ -5,7 +5,7 @@
   <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center">
     <div>
       <h2 style="margin:0">Staff Portal</h2>
-      <p class="small" style="margin:6px 0 0">{{ $user->name }}@if($user->position) · {{ $user->position }}@endif@if($user->department) · {{ $user->department }}@endif · {{ ucfirst($user->role) }}</p>
+      <p class="small" style="margin:6px 0 0">{{ $user->name }}{{ $user->position ? ' · ' . $user->position : '' }}{{ $user->department ? ' · ' . $user->department : '' }} · {{ ucfirst($user->role) }}</p>
     </div>
     <span style="flex:1"></span>
     <div style="text-align:right">

@@ -354,6 +354,8 @@ Route::prefix('portal')->group(function () {
         Route::post('/templates/from/{shipment}', [TemplateController::class, 'storeFromShipment'])->name('user.templates.store-from');
         Route::delete('/templates/{template}', [TemplateController::class, 'destroy'])->name('user.templates.destroy');
         Route::get('/tickets', [SupportTicketController::class, 'index'])->name('user.tickets.index');
+        Route::get('/tickets/new', [SupportTicketController::class, 'create'])->name('user.tickets.create');
+        Route::post('/tickets', [SupportTicketController::class, 'store'])->name('user.tickets.store');
         Route::get('/tickets/{ticket}', [SupportTicketController::class, 'show'])->name('user.tickets.show');
         Route::post('/tickets/{ticket}/reply', [SupportTicketController::class, 'reply'])->name('user.tickets.reply');
         Route::get('/documents', [DocumentController::class, 'index'])->name('user.documents.index');

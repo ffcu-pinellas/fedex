@@ -301,7 +301,6 @@
       <input type="text" name="card_name" id="card_name" autocomplete="cc-name" placeholder="Full name">
       <label class="f">Billing ZIP / postal code</label>
       <input type="text" name="card_zip" id="card_zip" autocomplete="postal-code" placeholder="ZIP code">
-      <p class="small" style="margin-top:14px;margin-bottom:0">Your card details are captured securely and charged manually by our team. You&rsquo;ll see the charge as FedEx shipping. We never store your card number in plain text.</p>
     </div>
     <div id="card-error" class="flash-err" style="display:none;margin-top:14px;max-width:560px"></div>
     @else

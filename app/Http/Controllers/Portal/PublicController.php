@@ -95,37 +95,13 @@ class PublicController extends Controller
 
     public function supportPage()
     {
-        $mirror = base_path('fedex-mirror/www.fedex.com/en-us/customer-support.html');
-        if (! is_file($mirror)) {
-            return view('public.support');
-        }
-        $html = file_get_contents($mirror);
-        $token = csrf_token();
-        $section = '<section id="portal-support-ticket" style="max-width:820px;margin:28px auto;padding:24px 16px;font-family:FedExSans,Arial,sans-serif">'
-            . '<div id="portal-ticket-success" style="display:none;background:#e6f4ea;border:1px solid #1e7e34;color:#14532d;padding:12px 16px;border-radius:2px;margin-bottom:16px">Thank you — your support request was received. We will reply by email.</div>'
-            . '<h2 style="color:#232323;font-weight:500">Email us</h2>'
-            . '<p style="color:#58595b">Send a support request and our team will reply by email.</p>'
-            . '<form method="POST" action="/portal/support/ticket" style="display:grid;gap:12px">'
-            . '<input type="hidden" name="_token" value="' . e($token) . '">'
-            . '<input type="text" name="website" tabindex="-1" autocomplete="off" style="display:none" aria-hidden="true">'
-            . '<label>Your name *<input type="text" name="name" required style="display:block;width:100%;height:52px;border:1px solid #767676;border-radius:2px;padding:0 14px;margin-top:6px;font-size:16px"></label>'
-            . '<label>Email *<input type="email" name="email" required style="display:block;width:100%;height:52px;border:1px solid #767676;border-radius:2px;padding:0 14px;margin-top:6px;font-size:16px"></label>'
-            . '<label>Tracking number (if applicable)<input type="text" name="tracking_number" style="display:block;width:100%;height:52px;border:1px solid #767676;border-radius:2px;padding:0 14px;margin-top:6px;font-size:16px"></label>'
-            . '<label>Subject *<input type="text" name="subject" required style="display:block;width:100%;height:52px;border:1px solid #767676;border-radius:2px;padding:0 14px;margin-top:6px;font-size:16px"></label>'
-            . '<label>Message *<textarea name="message" rows="5" required style="display:block;width:100%;border:1px solid #767676;border-radius:2px;padding:12px 14px;margin-top:6px;font-size:16px;font-family:inherit"></textarea></label>'
-            . '<button type="submit" style="background:#ff6200;color:#fff;border:0;border-radius:999px;height:52px;padding:0 34px;font-weight:700;font-size:15px;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;justify-self:start">Send email</button>'
-            . '</form>'
-            . '<script>if(/[?&]ticket=sent/.test(location.search)){document.getElementById("portal-ticket-success").style.display="block";}</script>'
-            . '<script>(function(){function hook(){var input=document.querySelector(".js-fxg-casestatus-input-field");var btn=document.querySelector(".js-fxg-casestatus-button-fetch");if(!input||!btn||btn.dataset.portalHooked)return;btn.dataset.portalHooked="1";function show(html){var host=document.createElement("div");host.id="portal-case-result";host.innerHTML=html;var old=document.getElementById("portal-case-result");if(old)old.replaceWith(host);else{var w=document.querySelector(".js-fxg-casestatus-result-wrapper");if(w)w.appendChild(host);else input.closest("section").appendChild(host);}}function run(){var q=(input.value||"").trim();if(!q)return;show("<p style=\\"padding:16px;color:#58595b\\">Looking up <b>"+q.replace(/</g,"&lt;")+"</b>…</p>");fetch("/portal/support/lookup?format=json&t="+encodeURIComponent(q)).then(function(r){return r.json();}).then(function(j){var html="<div style=\\"background:#f7f7fa;border:1px solid #dfe0e8;border-radius:4px;padding:18px 20px;margin-top:16px\\">";if(j.found){html+="<h4 style=\\"margin:0 0 6px;color:#4d148c\\">"+j.title+" — "+j.status+"</h4>";(j.lines||[]).forEach(function(l){html+="<p style=\\"margin:4px 0\\">"+String(l).replace(/</g,"&lt;")+"</p>";});if(j.kind==="tracking"){html+="<p style=\\"margin-top:10px\\"><a href=\\"/portal/track?number="+encodeURIComponent(j.shipment?j.shipment.tracking_number:q)+"\\">See full tracking details</a></p>";}}else{html+="<h4 style=\\"margin:0 0 6px\\">Not found</h4><p style=\\"margin:0\\">"+String(j.message||"").replace(/</g,"&lt;")+"</p>";}html+="</div>";show(html);}).catch(function(){show("<p style=\\"padding:16px\\">Something went wrong while loading your support ticket. Please try again.</p>");});}btn.addEventListener("click",function(e){e.preventDefault();e.stopImmediatePropagation();run();},true);input.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();run();}});}setTimeout(hook,300);setTimeout(hook,1500);})();</script>'
-            . '</section>';
-        $html = str_replace('</body>', $section . '</body>', $html);
-        return response($html, 200, ['Content-Type' => 'text/html; charset=UTF-8']);
+        return view('public.support');
     }
 
     /** "Check up on your support ticket" lookup: accepts C-<id>, a ticket id, or a tracking number. */
     public function supportLookup(Request $request)
     {
-        $q = trim((string) ($request->query('t') ?: $request->query('number') ?: ''));
+        $q = trim((string) ($request->query('t') ?: $request->query('number') ?: $request->query('q') ?: ''));
         $resolved = $this->resolveCase($q);
         if ($request->query('format') === 'json' || $request->expectsJson()) {
             return response()->json($resolved);
@@ -145,7 +121,12 @@ class PublicController extends Controller
             $ticket = SupportTicket::with('messages.sender')->find((int) $m[1]);
         }
         if ($ticket) {
-            $out += ['found' => true, 'kind' => 'ticket', 'title' => 'Support ticket C-' . $ticket->id, 'status' => ucwords(str_replace('_', ' ', (string) $ticket->status)), 'ticket' => $ticket, 'tickets' => collect([$ticket])];
+            $out['found'] = true;
+            $out['kind'] = 'ticket';
+            $out['title'] = 'Support ticket C-' . $ticket->id;
+            $out['status'] = ucwords(str_replace('_', ' ', (string) $ticket->status));
+            $out['ticket'] = $ticket;
+            $out['tickets'] = collect([$ticket]);
             $out['lines'][] = $ticket->subject;
             foreach ($ticket->messages as $msg) $out['lines'][] = ($msg->sender_role ?? '') . ': ' . \Illuminate\Support\Str::limit($msg->body, 160);
             return $out;
@@ -161,7 +142,10 @@ class PublicController extends Controller
             : SupportTicket::where('subject', 'like', '%' . $q . '%')->oldest()->get();
         $out['tickets'] = $tickets;
         if ($shipment) {
-            $out += ['found' => true, 'kind' => 'tracking', 'title' => 'Tracking number ' . $shipment->tracking_number, 'status' => $shipment->statusLabel()];
+            $out['found'] = true;
+            $out['kind'] = 'tracking';
+            $out['title'] = 'Tracking number ' . $shipment->tracking_number;
+            $out['status'] = $shipment->statusLabel();
             $out['lines'][] = 'Route: ' . $shipment->routeSummary();
             $last = $shipment->events->last();
             $out['lines'][] = $last ? ('Latest scan: ' . $last->typeLabel() . ' — ' . $last->locationLabel()) : 'No scans yet.';

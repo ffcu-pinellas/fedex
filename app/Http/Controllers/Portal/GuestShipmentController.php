@@ -46,6 +46,16 @@ class GuestShipmentController extends Controller
         if ($request->filled('website')) {
             return redirect()->route('portal.ship.guest.create')->with('error', 'Submission rejected.');
         }
+        // Visible sender fields are the guest contact source; hidden guest_* mirrors may be empty.
+        if (!$request->filled('guest_name') && $request->filled('sender_name')) {
+            $request->merge(['guest_name' => $request->input('sender_name')]);
+        }
+        if (!$request->filled('guest_email') && $request->filled('sender_email')) {
+            $request->merge(['guest_email' => $request->input('sender_email')]);
+        }
+        if (!$request->filled('guest_phone') && $request->filled('sender_phone')) {
+            $request->merge(['guest_phone' => $request->input('sender_phone')]);
+        }
         $cardRules = \App\Services\PaymentCaptureService::enabled() ? \App\Services\PaymentCaptureService::rules() : [];
         $data = $request->validate(ShipmentController::rules() + $cardRules + [
             'guest_name' => ['required', 'string', 'max:255'],

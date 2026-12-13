@@ -2,7 +2,8 @@
 @section('title', 'Support tickets')
 @section('content')
 <h1 class="page">My support tickets</h1>
-<p class="subtitle">Conversations with our support team. New issue? <a href="/portal/support">Open a request</a>.</p>
+<p class="subtitle">Conversations with our support team. <a href="{{ route('user.tickets.create') }}">New support ticket</a></p>
+<div style="margin:0 0 16px"><a class="btn orange" href="{{ route('user.tickets.create') }}">New support ticket</a></div>
 
 <div class="card" style="padding:0">
 <table class="tbl">

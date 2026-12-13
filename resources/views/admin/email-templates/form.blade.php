@@ -10,7 +10,7 @@
         @endunless
         <label class="f">Name</label>
         <input type="text" name="name" value="{{ old('name', $template->name) }}" required>
-        <label class="f">Subject (<code>{{ "{{var}}" }}</code> placeholders allowed)</label>
+        <label class="f">Subject (<code>@{{var}}</code> placeholders allowed)</label>
         <input type="text" name="subject" value="{{ old('subject', $template->subject) }}" required>
         <label class="f">Body (HTML)</label>
         <textarea name="body_html" rows="12" required>{{ old('body_html', $template->body_html) }}</textarea>

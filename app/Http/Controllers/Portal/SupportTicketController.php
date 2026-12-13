@@ -25,6 +25,46 @@ class SupportTicketController extends Controller
         ]);
     }
 
+    public function create(Request $request)
+    {
+        abort_if($request->user()->isStaff(), 403);
+        return view('user.tickets.create', ['tracking' => (string) $request->query('tracking', '')]);
+    }
+
+    public function store(Request $request)
+    {
+        $user = $request->user();
+        abort_if($user->isStaff(), 403);
+        $data = $request->validate([
+            'subject' => ['required', 'string', 'max:255'],
+            'message' => ['required', 'string', 'max:5000'],
+            'tracking_number' => ['nullable', 'string', 'max:40'],
+            'priority' => ['nullable', 'in:low,normal,high,urgent'],
+        ]);
+        $subject = $data['subject'];
+        if (!empty($data['tracking_number'])) {
+            $subject .= ' [Tracking: ' . \App\Services\TrackingNumberService::normalize($data['tracking_number']) . ']';
+        }
+        $ticket = SupportTicket::create([
+            'user_id' => $user->id,
+            'name' => $user->name,
+            'email' => $user->email,
+            'subject' => $subject,
+            'message' => $data['message'],
+            'priority' => $data['priority'] ?? 'normal',
+            'status' => 'open',
+        ]);
+        TicketMessage::create([
+            'ticket_id' => $ticket->id,
+            'sender_id' => $user->id,
+            'sender_role' => $user->role,
+            'body' => $data['message'],
+        ]);
+        $this->notify->pushAdmins('ticket_new', 'New support ticket #' . $ticket->id, $ticket->subject, true);
+        AuditLog::record('ticket.created_by_user', $ticket, ['subject' => $ticket->subject]);
+        return redirect()->route('user.tickets.show', $ticket)->with('success', 'Support ticket #' . $ticket->id . ' created. Our team will reply here.');
+    }
+
     public function show(Request $request, SupportTicket $ticket)
     {
         $user = $request->user();
