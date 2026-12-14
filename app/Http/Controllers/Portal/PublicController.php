@@ -358,7 +358,7 @@ class PublicController extends Controller
             . '    <meta name="theme-color" content="#4D148C">' . "\n"
             . '    <link rel="apple-touch-icon" href="/portal-assets/icons/icon-192.png">' . "\n"
             . $componentCss
-            . '    <link rel="stylesheet" href="/portal-assets/tracking.css?v=20261218">' . "\n"
+            . '    <link rel="stylesheet" href="/portal-assets/tracking.css?v=20261219">' . "\n"
             . '    <link rel="stylesheet" href="/portal-assets/tracking-landing.css?v=20261216">' . "\n";
         $html = preg_replace('/<\/head>/i', $headInject . '</head>', $html, 1) ?? $html;
 

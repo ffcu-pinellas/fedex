@@ -18,7 +18,7 @@
 {{-- FedEx detailed-tracking components (travel history, shipment facts, phase3 hero). --}}
 <link rel="stylesheet" href="/wtrk/track/styles-U2SS66QN.css">
 {{-- Local bridge + simplified-chrome/results shell rules. --}}
-<link rel="stylesheet" href="/portal-assets/tracking.css?v=20261218">
+<link rel="stylesheet" href="/portal-assets/tracking.css?v=20261219">
 <link rel="stylesheet" href="/portal-assets/tracking-landing.css?v=20261216">
 @stack('styles')
 </head>
