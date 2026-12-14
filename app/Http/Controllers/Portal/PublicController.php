@@ -12,6 +12,7 @@ use App\Models\TicketMessage;
 use App\Models\TrackingNumber;
 use App\Models\TrackingSubscription;
 use App\Services\MailerService;
+use App\Services\MirrorLocalizer;
 use App\Services\NotifyService;
 use App\Services\TrackingNumberService;
 use Illuminate\Support\Str;
@@ -34,12 +35,51 @@ class PublicController extends Controller
             ->first();
     }
 
+    /**
+     * Batch equivalent of self::lookup() for multi-number tracking (up to 30).
+     * Same rules: public tracking toggle, invalid/void tracking numbers hidden,
+     * shipment with service + events ordered by event_at. A handful of batched
+     * queries instead of 2-3 remote DB round-trips per number keeps a full
+     * 30-number landing search inside PHP's execution limit.
+     *
+     * @param  list<string>  $numbers  normalized tracking numbers
+     * @return array<string, Shipment|null>
+     */
+    private static function lookupMany(array $numbers): array
+    {
+        $out = array_fill_keys($numbers, null);
+        if ($numbers === [] || ! Setting::getValue('public_tracking_enabled', '1')) {
+            return $out;
+        }
+
+        $invalid = TrackingNumber::whereIn('number', $numbers)
+            ->whereIn('status', ['invalid', 'void'])
+            ->pluck('number')
+            ->all();
+        $wanted = array_values(array_diff($numbers, $invalid));
+        if ($wanted === []) {
+            return $out;
+        }
+
+        $shipments = Shipment::with(['service', 'events' => fn ($q) => $q->orderBy('event_at')])
+            ->whereIn('tracking_number', $wanted)
+            ->get()
+            ->keyBy('tracking_number');
+
+        foreach ($wanted as $number) {
+            $out[$number] = $shipments[$number] ?? null;
+        }
+
+        return $out;
+    }
+
     public function trackPage(Request $request)
     {
-        // Accept every FedEx tracking query param, split comma/space-separated
-        // values, dedupe, and cap at 10 numbers like FedEx does.
+        // Accept every FedEx tracking query param (including the Track by
+        // reference / Track by TCN tabs), split comma/newline/space-separated
+        // values, dedupe, and cap at 30 numbers like the FedEx landing form.
         $numbers = [];
-        foreach (['number', 'trknbr', 'tracknumbers', 'trackingNumber'] as $key) {
+        foreach (['number', 'trknbr', 'tracknumbers', 'trackingNumber', 'reference', 'tcn'] as $key) {
             $value = $request->query($key);
             if (! is_string($value) || trim($value) === '') {
                 continue;
@@ -50,17 +90,29 @@ class PublicController extends Controller
                     continue;
                 }
                 $numbers[] = $normalized;
-                if (count($numbers) >= 10) {
+                if (count($numbers) >= 30) {
                     break 2;
                 }
             }
         }
 
+        // No numbers supplied: render the FedEx tracking landing page (exact
+        // mirrored AEM breadcrumb/H1/"Take control..." content, simplified
+        // tracking chrome, and our rebuilt landing hero wired to /portal/track).
+        if ($numbers === []) {
+            return $this->trackingLandingResponse();
+        }
+
+        // Batch the lookups: up to 30 numbers must not mean 30 round-trips to
+        // the remote database (a single per-number lookup is fine for one
+        // number, but 30 sequential lookups can exceed PHP's 30s limit).
+        $shipments = self::lookupMany($numbers);
+
         $results = [];
         foreach ($numbers as $normalized) {
             $results[] = [
                 'number' => $normalized,
-                'shipment' => self::lookup($normalized),
+                'shipment' => $shipments[$normalized] ?? null,
                 'validation' => TrackingNumberService::validate($normalized),
             ];
         }
@@ -73,6 +125,125 @@ class PublicController extends Controller
             'validation' => $first['validation'] ?? null,
             'results' => $results,
         ]);
+    }
+
+    /**
+     * FedEx tracking landing page for /portal/track with no search params.
+     *
+     * Serves the localized mirror `en-us/tracking.html` (or `es-us` for the ES
+     * locale) so the breadcrumb, H1, typography and "Take control of your
+     * deliveries" section are byte-for-byte the captured FedEx page, then:
+     *   - swaps the mirror marketing header/footer for the simplified tracking
+     *     chrome (the same partials the results view uses),
+     *   - rebuilds the JS-injected hero widget (4 tabs + search forms) that the
+     *     mirror never captured, wired to our /portal/track endpoint,
+     *   - injects the shared icon sprite, chrome/hero CSS and interaction JS.
+     * Every asset and link in the result is local.
+     */
+    private function trackingLandingResponse()
+    {
+        $isEs = app()->getLocale() === 'es';
+        $locale = $isEs ? 'es-us' : 'en-us';
+        $file = base_path('fedex-mirror/www.fedex.com/' . $locale . '/tracking.html');
+
+        if (! is_file($file)) {
+            // Defensive fallback: the old Blade landing if the mirror is absent.
+            return view('public.track', [
+                'number' => '',
+                'shipment' => null,
+                'searched' => false,
+                'validation' => null,
+                'results' => [],
+            ]);
+        }
+
+        // Localize first (rewrites FedEx/CDN URLs to local ones and neutralises
+        // analytics/beacons), then swap in our own local fragments.
+        $localizer = new MirrorLocalizer(base_path('fedex-mirror'));
+        $html = $localizer->localizeHtml((string) file_get_contents($file));
+
+        // Same simplified chrome partials as the results page.
+        $html = $this->replaceDivBlock(
+            $html,
+            '<div class="experiencefragment HFexperiencefragment">',
+            view('layouts.partials.tracking-header')->render()
+        );
+        $html = $this->replaceDivBlock(
+            $html,
+            '<div class="experiencefragment_1 HFexperiencefragment">',
+            view('layouts.partials.tracking-footer')->render()
+        );
+
+        // The hero widget is client-rendered on the real page and was never
+        // captured; inject our rebuilt tabs/forms at its original mount point.
+        $html = $this->replaceDivBlock(
+            $html,
+            '<div class="trackingLandingContainer_v1">',
+            view('public.tracking.landing')->render()
+        );
+
+        // Plain-text H1 marker for accessibility (the visual H1 keeps the ®).
+        $h1Label = $isEs ? 'Rastrea tus envíos de FedEx' : 'Track your FedEx shipments';
+        $html = preg_replace_callback('/<h1\b([^>]*)>/i', function (array $m) use ($h1Label): string {
+            if (stripos($m[1], 'aria-label') !== false) {
+                return $m[0];
+            }
+            return '<h1' . $m[1] . ' aria-label="' . e($h1Label) . '">';
+        }, $html, 1) ?? $html;
+
+        // Shared icon sprite (used by the simplified header, footer and results).
+        $icons = trim(view('public.tracking.icons')->render());
+        $html = preg_replace('/<body([^>]*)>/i', '<body$1>' . "\n" . $icons, $html, 1) ?? $html;
+        $html = preg_replace('/<body([^>]*?)\bclass="([^"]*)"/i', '<body$1class="$2 trk-shf"', $html, 1) ?? $html;
+
+        // Simplified chrome CSS after the AEM clientlibs so its rules win where
+        // the two share selectors (.fxg-nav / .fxg-form / .fxg-footer).
+        $headInject = '<link rel="stylesheet" href="/simplifiedhf/css/common-core_SHF.css">' . "\n"
+            . '    <link rel="stylesheet" href="/portal-assets/tracking-landing.css?v=1">' . "\n";
+        $html = preg_replace('/<\/head>/i', $headInject . '</head>', $html, 1) ?? $html;
+
+        // Landing interactions: tabs, mobile select, number normalisation and
+        // the simplified header dropdowns/burger/search.
+        $scriptInject = '    <script src="/portal-assets/tracking-landing.js?v=1" defer></script>' . "\n";
+        $html = preg_replace('/<\/body>/i', $scriptInject . '</body>', $html, 1) ?? $html;
+
+        return response($html, 200, [
+            'Content-Type' => 'text/html; charset=UTF-8',
+            'Cache-Control' => 'no-store',
+            'X-Tracking-Landing' => 'mirror-localized',
+        ]);
+    }
+
+    /**
+     * Replace the first balanced `<div ...>` block starting with $needle with
+     * $replacement. Used to swap experience-fragment header/footer and the
+     * landing module mount point inside the mirrored page without a DOM parser
+     * that would re-serialize and alter FedEx's markup.
+     */
+    private function replaceDivBlock(string $html, string $needle, string $replacement): string
+    {
+        $start = strpos($html, $needle);
+        if ($start === false) {
+            return $html;
+        }
+
+        $depth = 0;
+        $offset = $start;
+        $length = strlen($html);
+        while ($offset < $length && preg_match('/<div\b|<\/div>/i', $html, $m, PREG_OFFSET_CAPTURE, $offset)) {
+            $pos = (int) $m[0][1];
+            if (strcasecmp($m[0][0], '<div') === 0) {
+                $depth++;
+            } else {
+                $depth--;
+                if ($depth === 0) {
+                    return substr($html, 0, $start) . $replacement . substr($html, $pos + 6);
+                }
+            }
+            $offset = $pos + strlen($m[0][0]);
+        }
+
+        return $html;
     }
 
     public function locationsPage(Request $request)

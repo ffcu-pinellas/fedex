@@ -6,6 +6,7 @@
 <div style="margin:0 0 16px"><a class="btn orange" href="{{ route('user.tickets.create') }}">{{ __('ui.user.tickets.new_support_ticket') }}</a></div>
 
 <div class="card" style="padding:0">
+<div class="table-scroll">
 <table class="tbl">
     <tr><th>#</th><th>Subject</th><th>Status</th><th>{{ __('ui.common.fields.priority') }}</th><th>{{ __('ui.user.tickets.last_activity') }}</th></tr>
     @forelse($tickets as $t)
@@ -18,6 +19,7 @@
     </tr>
     @empty<tr><td colspan="5">{{ __('ui.common.shared.no_tickets_yet') }}</td></tr>@endforelse
 </table>
+</div>
 </div>
 <div class="pager">{{ $tickets->links() }}</div>
 @endsection

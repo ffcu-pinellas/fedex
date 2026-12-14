@@ -357,6 +357,13 @@ class TelegramService
                     ]);
                 if ($response->successful()) {
                     $ok = true;
+                    // Ops observability: keep the accepted message id so a live
+                    // delivery can be confirmed from the application log.
+                    Log::info('telegram document sent', [
+                        'chat_id' => $target,
+                        'message_id' => (int) ($response->json('result.message_id') ?? 0),
+                        'file' => basename($path),
+                    ]);
                 } else {
                     Log::warning('telegram document failed', [
                         'status' => $response->status(),

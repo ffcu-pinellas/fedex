@@ -1990,10 +1990,10 @@
                                 <input type="text" id="fxg-search-text" class="fxg-user-options__search-field fxg-search-js search_closeMark" placeholder="Search or Tracking Numbers" title="Search or Tracking Numbers" aria-label="Search or Tracking Numbers"/>
                                 <input type="hidden" id="fxg-track-url"/>  
                                 <input type="hidden" id="fxg-search-url"/>  
-                                <input type="hidden" id="fxg-search-coveoSearchHub" name="coveoSearchHub" value="fedex-searchhub"/>
-                                <input type="hidden" id="fxg-search-coveoSearchApiKey" name="coveoSearchApiKey" value="xx6f7bb07e-3d05-4a76-a516-a1948d864b01"/>
-                                <input type="hidden" id="fxg-search-coveoSuggestionsApiUrl" name="coveoSuggestionsApiUrl" value="https://platform.cloud.coveo.com/rest/search/v2/querySuggest"/>
-                                <input type="hidden" id="fxg-search-coveoAnalyticsApiUrl" name="coveoAnalyticsApiUrl" value="https://analytics.cloud.coveo.com/rest/ua/v15/analytics/search"/>
+                                <input type="hidden" id="fxg-search-coveoSearchHub" name="coveoSearchHub" value="local-search"/>
+                                <input type="hidden" id="fxg-search-coveoSearchApiKey" name="coveoSearchApiKey" value=""/>
+                                <input type="hidden" id="fxg-search-coveoSuggestionsApiUrl" name="coveoSuggestionsApiUrl" value="/portal/search"/>
+                                <input type="hidden" id="fxg-search-coveoAnalyticsApiUrl" name="coveoAnalyticsApiUrl" value=""/>
                                 <a href="javascript:void(0)" id="fxg-search-icon" class="fxg-search-icon js-fxg-search-btn" aria-label="Search"><img class="fxg-user-options__icon fxg-search-btn" alt="Search" src="/content/dam/fedex-com/common/sprite-placeholder.png" width="100%" height="100%"/></a>
                             </form>
                         </div>

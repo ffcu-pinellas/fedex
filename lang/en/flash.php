@@ -53,4 +53,8 @@ return [
     'totp_disabled' => 'Authenticator app sign-in disabled.',
     'recovery_setup_first' => 'Set up an authenticator app first.',
     'recovery_generated' => 'New recovery codes generated. Old codes no longer work.',
+    'documents_emailed' => 'Label, receipt and tracking summary e-mailed to :email.',
+    'documents_email_failed' => 'Could not e-mail the documents — no valid customer e-mail address, or the mail provider rejected the message.',
+    'documents_telegram_sent' => 'Sent :count document(s) to the Telegram operations chat.',
+    'documents_telegram_failed' => 'No documents were sent — Telegram is disabled or the operations chat rejected the upload.',
 ];

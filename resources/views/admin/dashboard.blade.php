@@ -15,13 +15,17 @@
 
 {{-- Needs attention --}}
 <div class="grid">
+  <a class="kpi amber" href="{{ route('admin.approvals.index') }}">
+    <span class="lbl">{{ __('fedex.approvals_pending_kpi') }}</span><span class="num">{{ $approvalsPending }}</span>
+    <span class="hint">{{ $approvalsExpired > 0 ? $approvalsExpired . ' ' . __('fedex.approvals_expired_hint') : __('fedex.approvals_pending_hint') }}</span>
+  </a>
   <a class="kpi red" href="{{ route('admin.shipments.index', ['status' => 'exception']) }}">
     <span class="lbl">{{ __('ui.common.status.exceptions') }}</span><span class="num">{{ $exceptions }}</span><span class="hint">{{ __('ui.admin.dashboard.shipments_needing_action') }}</span>
   </a>
   <a class="kpi orange" href="{{ route('admin.tickets.index') }}">
     <span class="lbl">{{ __('ui.admin.dashboard.open_tickets') }}</span><span class="num">{{ $openTickets }}</span><span class="hint">{{ __('ui.common.nav.customer_support_3') }}</span>
   </a>
-  <a class="kpi amber" href="{{ route('admin.claims.index', ['status' => 'open']) }}" style="background:var(--amber)">
+  <a class="kpi amber" href="{{ route('admin.claims.index', ['status' => 'open']) }}">
     <span class="lbl">{{ __('ui.admin.dashboard.open_claims') }}</span><span class="num">{{ $openClaims }}</span><span class="hint">{{ __('ui.admin.dashboard.awaiting_review') }}</span>
   </a>
   <a class="kpi blue" href="{{ route('admin.payments.index') }}">

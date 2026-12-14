@@ -1,16 +1,7 @@
-@extends('layouts.public')
+@extends('layouts.tracking')
 
-@section('title', $searched ? 'Tracking results | FedEx' : 'Track a package | FedEx')
+@section('title', $searched ? 'Tracking results | FedEx' : 'Tracking Your Shipment or Packages | FedEx')
 @section('description', 'Track FedEx packages: enter a tracking number to see delivery status, estimated delivery and the full travel history.')
-
-@push('styles')
-    {{-- Mirrored FedEx design kit (fdx-c-* components + fdx-o-grid), same build the FedEx account pages use. --}}
-    <link rel="stylesheet" href="/portal-assets/fedex-login/styles.css">
-    {{-- FedEx tracking application components (travel history + shipment facts). Served from the mirror; see PublicController::trackPage. --}}
-    <link rel="stylesheet" href="/wtrk/track/styles-U2SS66QN.css">
-    {{-- Bridge + rules for markup that is not covered by the mirrored sheets. --}}
-    <link rel="stylesheet" href="/portal-assets/tracking.css?v=1">
-@endpush
 
 @section('content')
 <div class="trk-page track-shared-wrapper">
@@ -87,15 +78,8 @@
         var live = document.querySelector('[data-trk-announce]');
         if (live) { live.textContent = message; }
     };
-    each(document.querySelectorAll('form[data-trk-track], form#HeaderTrackingModule'), function (form) {
-        form.addEventListener('submit', function (event) {
-            var input = form.querySelector('input[name="number"]');
-            if (!input) { return; }
-            var numbers = input.value.split(/[\s,;]+/).filter(Boolean).slice(0, 10);
-            if (!numbers.length) { event.preventDefault(); input.focus(); return; }
-            input.value = numbers.join(',');
-        });
-    });
+    /* Landing/header search forms are wired in tracking-landing.js; the
+       "Track another shipment" form below is a plain GET and needs no JS. */
     each(document.querySelectorAll('[data-trk-copy]'), function (button) {
         button.addEventListener('click', function () {
             var number = button.getAttribute('data-trk-copy');

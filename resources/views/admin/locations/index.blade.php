@@ -9,6 +9,7 @@
   <button class="btn sm" type="submit">{{ __('ui.common.actions.search') }}</button>
 </form>
 <div class="card" style="padding:0;overflow-x:auto">
+<div class="table-scroll">
 <table class="tbl">
   <tr><th>Code</th><th>Name</th><th>Type</th><th>{{ __('ui.common.fields.address') }}</th><th>{{ __('ui.common.fields.phone') }}</th><th>Status</th><th></th></tr>
   @forelse($locations as $l)
@@ -19,6 +20,7 @@
   <form method="POST" action="{{ route('admin.locations.destroy', $l) }}" style="display:inline" onsubmit="return confirm('{{ __('ui.admin.locations.deactivate_this_location') }}')">@csrf @method('DELETE')<button class="btn sm danger" type="submit">{{ __('ui.common.actions.deactivate') }}</button></form></td></tr>
   @empty<tr><td colspan="7">{{ __('ui.admin.locations.no_locations_yet') }}</td></tr>@endforelse
 </table>
+</div>
 </div>
 <div class="pager">{{ $locations->links() }}</div>
 @endsection

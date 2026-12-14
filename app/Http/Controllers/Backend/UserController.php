@@ -99,19 +99,50 @@ class UserController extends Controller
     public function show(User $user)
     {
         $user->loadCount(['shipments', 'assignedShipments', 'documents']);
-        $incoming = \App\Models\Shipment::with('service')
+
+        $incomingQuery = \App\Models\Shipment::with('service')
             ->where(fn ($w) => $w->where('recipient_email', $user->email)
                 ->orWhere(fn ($w2) => $w2->where('recipient_name', $user->name)->where('user_id', '!=', $user->id)))
-            ->where('user_id', '!=', $user->id)->latest()->take(10)->get();
+            ->where('user_id', '!=', $user->id);
+        $incoming = (clone $incomingQuery)->latest()->take(10)->get();
+
+        $ticketQuery = \App\Models\SupportTicket::where(function ($w) use ($user) {
+            $w->where('user_id', $user->id)->orWhere('email', $user->email);
+        });
+        $tickets = (clone $ticketQuery)->latest()->take(10)->get();
+        $payments = \App\Models\PaymentCapture::with('shipment')->where('user_id', $user->id)->latest()->take(10)->get();
+        $templates = $user->templates()->latest()->get();
+
+        $stats = [
+            'shipments' => (int) $user->shipments_count,
+            'active' => $user->shipments()->whereNotIn('status', ['delivered', 'cancelled', 'returned'])->count(),
+            'delivered' => $user->shipments()->where('status', 'delivered')->count(),
+            'incoming' => (clone $incomingQuery)->count(),
+            'claims_open' => \App\Models\Claim::where('user_id', $user->id)->whereIn('status', ['open', 'in_review'])->count(),
+            'tickets_open' => (clone $ticketQuery)->whereIn('status', ['open', 'in_progress'])->count(),
+            'charged' => (float) \App\Models\PaymentCapture::where('user_id', $user->id)->where('status', 'charged')->sum('amount'),
+            'templates' => $templates->count(),
+            'documents' => (int) $user->documents_count,
+        ];
+
         return view('admin.users.show', [
             'account' => $user,
             'recentShipments' => $user->shipments()->with('service')->latest()->take(10)->get(),
             'activities' => LoginActivity::where('user_id', $user->id)->latest()->take(15)->get(),
-            'audit' => AuditLog::with('user')->where('user_id', $user->id)->latest()->take(15)->get(),
+            'audit' => AuditLog::with('user')
+                ->where(function ($w) use ($user) {
+                    $w->where('user_id', $user->id)
+                        ->orWhere(fn ($w2) => $w2->where('subject_type', User::class)->where('subject_id', $user->id));
+                })
+                ->latest()->take(20)->get(),
             'passkeys' => $user->webAuthnCredentials()->get(),
-            'templates' => $user->templates()->latest()->get(),
+            'templates' => $templates,
             'incomingShipments' => $incoming,
             'userClaims' => \App\Models\Claim::where('user_id', $user->id)->latest()->take(10)->get(),
+            'userTickets' => $tickets,
+            'userPayments' => $payments,
+            'stats' => $stats,
+            'supervisors' => User::whereIn('role', ['super_admin', 'admin'])->orderBy('name')->get(),
             'services' => \App\Models\Service::orderBy('sort_order')->get(),
         ]);
     }

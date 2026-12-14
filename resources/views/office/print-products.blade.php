@@ -7,16 +7,7 @@
   <p style="color:#58595b;max-width:720px">{{ __('ui.public.office_print-products.view_the_wide_range_of_customizable_products_y') }}</p>
 
   @php
-    $cats = [
-      ['Banners, Signs & Posters', 'Fabric, indoor, outdoor & retractable banners; acrylic, metal and yard signs; mounted and photo posters.'],
-      {{ __('ui.public.office_print-products.cards_invitations_photo_gifts_greeting_holiday') }}
-      {{ __('ui.public.office_print-products.branded_merchandise_packaging_custom_apparel_p') }}
-      {{ __('ui.public.office_print-products.business_marketing_essentials_business_cards_l') }}
-      {{ __('ui.public.office_print-products.document_printing_copies_custom_documents_manu') }}
-      {{ __('ui.public.office_print-products.shipping_office_supplies_envelopes_mailers_mai') }}
-      {{ __('ui.public.office_print-products.design_ideas_templates_thousands_of_pre_made_d') }}
-      {{ __('ui.public.office_print-products.specialty_prints_blueprints_and_architecture_c') }}
-    ];
+    $cats = __('office.print_categories');
   @endphp
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;margin:22px 0">
     @foreach($cats as [$title, $desc])

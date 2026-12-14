@@ -1,8 +1,12 @@
 @extends('layouts.portal')
 @section('title', __('ui.common.nav.users_staff'))
 @section('content')
-<h1 class="page">{{ __('ui.common.nav.users_staff') }}</h1>
-<p class="subtitle">{{ __('ui.admin.users.customers_officers_and_admins_officers_only_se') }}</p>
+<div class="page-head">
+  <div>
+    <h1 class="page">{{ __('ui.common.nav.users_staff') }}</h1>
+    <p class="subtitle" style="margin-bottom:0">{{ __('ui.admin.users.customers_officers_and_admins_officers_only_se') }}</p>
+  </div>
+</div>
 
 <details class="editbox">
   <summary>{{ __('ui.admin.users.create_account_customer_officer_admin') }}</summary>
@@ -30,6 +34,7 @@
 </form>
 
 <div class="card" style="padding:0;overflow-x:auto">
+<div class="table-scroll">
 <table class="tbl">
   <tr><th>Name</th><th>Email</th><th>Role</th><th>{{ __('ui.common.fields.branch') }}</th><th>{{ __('ui.common.nav.shipments') }}</th><th>Status</th><th>{{ __('ui.common.fields.actions') }}</th></tr>
   @forelse($users as $u)
@@ -64,6 +69,7 @@
   </tr>
   @empty<tr><td colspan="7">{{ __('ui.admin.users.no_users_found') }}</td></tr>@endforelse
 </table>
+</div>
 </div>
 <div class="pager">{{ $users->links() }}</div>
 @endsection

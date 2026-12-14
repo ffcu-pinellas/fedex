@@ -20,6 +20,7 @@
 </div>
 
 <div class="card" style="padding:0;overflow-x:auto">
+<div class="table-scroll">
 <table class="tbl">
     <tr><th>Code</th><th>Name</th><th>Subject</th><th>{{ __('ui.common.status.active') }}</th><th>{{ __('ui.common.fields.actions') }}</th></tr>
     @forelse($templates as $t)
@@ -33,5 +34,6 @@
     </tr>
     @empty<tr><td colspan="5">{{ __('ui.admin.email-templates.no_templates_yet_create_one_or_re_seed_built_i') }}</td></tr>@endforelse
 </table>
+</div>
 </div>
 @endsection

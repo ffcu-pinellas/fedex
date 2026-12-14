@@ -30,6 +30,7 @@
 </form>
 
 <div class="card" style="padding:0;overflow-x:auto">
+<div class="table-scroll">
 <table class="tbl">
   <tr><th>{{ __('ui.common.fields.tracking_number') }}</th><th>{{ __('ui.admin.tracking.format') }}</th><th>Service</th><th>Status</th><th>{{ __('ui.common.shared.shipment') }}</th><th>{{ __('ui.admin.tracking.generated_by') }}</th><th>{{ __('ui.common.fields.actions') }}</th></tr>
   @forelse($records as $r)
@@ -68,6 +69,7 @@
   <tr><td colspan="7">{{ __('ui.admin.tracking.no_tracking_numbers_match') }} <a href="{{ route('admin.tracking.create') }}">{{ __('ui.admin.tracking.generate_some') }}</a>.</td></tr>
   @endforelse
 </table>
+</div>
 </div>
 <div class="pager">{{ $records->links() }}</div>
 @endsection

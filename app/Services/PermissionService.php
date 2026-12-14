@@ -38,6 +38,7 @@ class PermissionService
         'audit.view' => ['View audit log', 'Admin'],
         'locations.manage' => ['Manage locations', 'Admin'],
         'services.manage' => ['Manage services', 'Admin'],
+        'approvals.manage' => ['Review approvals', 'Admin'],
         // support & documents
         'tickets.manage' => ['Manage support tickets', 'Support'],
         'documents.review' => ['Review documents / KYC', 'Support'],
@@ -46,7 +47,7 @@ class PermissionService
 
     /** Defaults granted to non-super roles when seeding (super_admin always passes). */
     public const DEFAULTS = [
-        'admin' => ['shipments.view', 'shipments.create', 'shipments.edit', 'shipments.status', 'shipments.pod', 'tracking.generate', 'tracking.manage', 'users.view', 'users.create', 'users.edit', 'locations.manage', 'services.manage', 'tickets.manage', 'documents.review', 'documents.request', 'analytics.view', 'audit.view'],
+        'admin' => ['shipments.view', 'shipments.create', 'shipments.edit', 'shipments.status', 'shipments.pod', 'tracking.generate', 'tracking.manage', 'users.view', 'users.create', 'users.edit', 'locations.manage', 'services.manage', 'approvals.manage', 'tickets.manage', 'documents.review', 'documents.request', 'analytics.view', 'audit.view'],
         'officer' => ['shipments.view', 'shipments.status', 'shipments.pod', 'tickets.manage', 'documents.review'],
         'user' => ['shipments.view', 'shipments.create'],
     ];

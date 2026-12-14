@@ -12,6 +12,7 @@ use App\Models\ShipmentTemplate;
 use App\Models\TrackingEvent;
 use App\Services\ShipmentService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class ShipmentController extends Controller
 {
@@ -239,8 +240,52 @@ class ShipmentController extends Controller
     public function showMine(Request $request, Shipment $shipment)
     {
         abort_unless($shipment->user_id === $request->user()->id || $request->user()->isAdmin(), 403);
-        $shipment->load(['service', 'officer', 'events.scanner', 'events.location']);
-        return view('user.shipment-show', ['shipment' => $shipment]);
+        $shipment->load(['service', 'officer', 'events.scanner', 'events.location', 'holdLocation']);
+        return view('user.shipment-show', [
+            'shipment' => $shipment,
+            'locations' => Location::where('is_active', true)->orderBy('name')->get(),
+        ]);
+    }
+
+    /**
+     * Proof-of-delivery photo/signature (recommendation 2.3).
+     *
+     * Files live on the private `local` disk; access is checked per shipment
+     * (owner, admin, or the assigned officer) and never exposes the storage path.
+     * Add ?download=1 for a Content-Disposition attachment.
+     */
+    public function pod(Request $request, Shipment $shipment, string $kind)
+    {
+        $user = $request->user();
+        $allowed = $shipment->user_id === $user->id
+            || $user->isAdmin()
+            || ($user->isOfficer() && $shipment->officer_id === $user->id);
+        abort_unless($allowed, 403);
+
+        $path = $kind === 'signature' ? $shipment->pod_signature_path : $shipment->pod_photo_path;
+        abort_unless(is_string($path) && $path !== '' && Storage::disk('local')->exists($path), 404);
+
+        $disk = Storage::disk('local');
+        $mime = $disk->mimeType($path) ?: ($kind === 'signature' ? 'image/png' : 'image/jpeg');
+        // Never trust the stored extension for serving: derive a safe one from the MIME type.
+        $ext = match ($mime) {
+            'image/png' => 'png',
+            'image/webp' => 'webp',
+            'image/gif' => 'gif',
+            default => 'jpg',
+        };
+        $filename = ($kind === 'signature' ? 'signature' : 'delivery-photo') . '-' . $shipment->tracking_number . '.' . $ext;
+        $headers = [
+            'Content-Type' => $mime,
+            'Cache-Control' => 'private, max-age=300',
+            'X-Content-Type-Options' => 'nosniff',
+        ];
+
+        if ($request->boolean('download')) {
+            return $disk->download($path, $filename, $headers);
+        }
+
+        return $disk->response($path, $filename, $headers);
     }
 
     public function officerIndex(Request $request)

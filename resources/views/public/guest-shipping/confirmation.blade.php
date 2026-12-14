@@ -1,7 +1,8 @@
 {{-- Confirmation state (rendered when a guest-shipment success flash is present, e.g. after a real submit). --}}
-<div class="guest-chrome__wrapper">
+<div class="guest-chrome__wrapper guest-ship__container">
   <section class="fdx-c-card guest-confirmation" aria-labelledby="guest-confirmation-title">
     <div class="fdx-c-card__body">
+      <div class="guest-confirmation__badge" aria-hidden="true">&#10003;</div>
       <h1 class="fdx-c-heading--h1" id="guest-confirmation-title">{{ __('ui.common.shared.shipment_created') }}</h1>
       <p class="guest-confirmation__message">{{ $message ?? __('ui.public.guest-shipping-confirmation.your_guest_shipment_was_created_successfully') }}</p>
       <p class="guest-hint">{{ __('ui.public.guest-shipping-confirmation.keep_your_tracking_number_safe_you_can_use_it') }}</p>

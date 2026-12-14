@@ -17,6 +17,7 @@
 </form>
 
 <div class="card" style="padding:0;overflow-x:auto">
+<div class="table-scroll">
 <table class="tbl">
   <tr><th>{{ __('ui.common.fields.tracking') }}</th><th>Customer</th><th>Service</th><th>Route</th><th>{{ __('ui.common.fields.weight') }}</th><th>{{ __('ui.common.fields.rate') }}</th><th>Status</th><th>{{ __('ui.admin.shipments.officer') }}</th><th></th></tr>
   @forelse($shipments as $s)
@@ -35,6 +36,7 @@
   <tr><td colspan="9">{{ __('ui.admin.shipments.no_shipments_found') }}</td></tr>
   @endforelse
 </table>
+</div>
 </div>
 <div class="pager">{{ $shipments->links() }}</div>
 @endsection

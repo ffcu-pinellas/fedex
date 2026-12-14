@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Claim;
 use App\Models\PaymentCapture;
+use App\Models\PendingAction;
 use App\Models\SearchLog;
 use App\Models\Shipment;
 use App\Models\SupportTicket;
@@ -47,6 +48,11 @@ class DashboardController extends Controller
             'openTickets' => SupportTicket::where('status', 'open')->count(),
             'openClaims' => Claim::whereIn('status', ['open', 'in_review'])->count(),
             'pendingPayments' => PaymentCapture::where('status', 'pending_manual')->count(),
+            // Approvals inbox (recommendation 1.7): actionable pending vs expired-open rows.
+            'approvalsPending' => PendingAction::where('status', 'pending')
+                ->where(fn ($w) => $w->whereNull('expires_at')->orWhere('expires_at', '>', now()))->count(),
+            'approvalsExpired' => PendingAction::where('status', 'pending')
+                ->whereNotNull('expires_at')->where('expires_at', '<=', now())->count(),
             'recentClaims' => Claim::with('user')->latest()->take(5)->get(),
             'revenue' => (float) Shipment::whereNotNull('rate_amount')->sum('rate_amount'),
             'labels' => $labels,

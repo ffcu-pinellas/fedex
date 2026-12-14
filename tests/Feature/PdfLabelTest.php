@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Service;
 use App\Models\Shipment;
+use App\Models\TrackingEvent;
 use App\Services\Pdf417;
 use App\Services\PdfLabelService;
 use Illuminate\Support\Carbon;
@@ -306,5 +307,60 @@ class PdfLabelTest extends TestCase
         $this->assertStringContainsString('/F4 30.0 Tf', $content, 'FedEx wordmark must stay on Helvetica-BoldOblique');
         $this->assertStringContainsString('0.302 0.078 0.549 rg', $content, 'purple receipt band unchanged');
         $this->assertStringContainsString('Shipping Receipt', $content);
+    }
+
+    /** Shipment with a pre-set event timeline so the summary PDF renders offline. */
+    private function summaryShipment(): Shipment
+    {
+        $shipment = $this->shipment();
+        $shipment->setRelation('events', collect([
+            new TrackingEvent([
+                'type' => 'label_created', 'city' => 'Hershey', 'state' => 'PA', 'country' => 'US',
+                'remark_visible' => 'Shipping label created.',
+                'event_at' => Carbon::parse('2026-12-09 08:00:00'),
+            ]),
+            new TrackingEvent([
+                'type' => 'picked_up', 'city' => 'Hershey', 'state' => 'PA', 'country' => 'US', 'facility_code' => 'MDTA',
+                'remark_visible' => 'Picked up from the sender.',
+                'event_at' => Carbon::parse('2026-12-09 17:30:00'),
+            ]),
+            new TrackingEvent([
+                'type' => 'in_transit', 'city' => 'Newark', 'state' => 'NJ', 'country' => 'US', 'facility_code' => 'EWR',
+                'remark_visible' => 'Departed the FedEx facility — in transit to the destination.',
+                'event_at' => Carbon::parse('2026-12-10 02:15:00'),
+            ]),
+        ]));
+
+        return $shipment;
+    }
+
+    public function test_tracking_summary_pdf_is_a_single_page_pdf_with_the_timeline(): void
+    {
+        $pdf = app(PdfLabelService::class)->trackingSummaryPdf($this->summaryShipment());
+
+        $this->assertStringStartsWith('%PDF-1.4', $pdf);
+        $this->assertStringEndsWith('%%EOF', $pdf);
+        $this->assertStringContainsString('/Type /Catalog', $pdf);
+        $this->assertStringContainsString('/Type /Pages /Kids [3 0 R] /Count 1', $pdf, 'tracking summary must stay one page');
+        $this->assertSame(1, substr_count($pdf, '/Type /Page '), 'exactly one /Type /Page object');
+        $this->assertStringContainsString('/MediaBox [0 0 612 792]', $pdf);
+        $this->assertStringContainsString('/Contents 8 0 R', $pdf);
+        $this->assertStringContainsString("trailer\n<< /Size ", $pdf);
+
+        $content = $this->content($pdf);
+        $this->assertStringContainsString('Tracking Summary', $content);
+        $this->assertStringContainsString('Shipment history', $content);
+        $this->assertStringContainsString('newest first', $content);
+        $this->assertStringContainsString('TRACKING NUMBER', $content);
+        $this->assertStringContainsString('386429328406', $content);
+        $this->assertStringContainsString('FedEx Priority Overnight', $content);
+        $this->assertStringContainsString('Label Created', $content);
+        $this->assertStringContainsString('Picked Up', $content);
+        $this->assertStringContainsString('Newark', $content);
+        $this->assertStringContainsString('Departed the FedEx facility', $content);
+        $this->assertStringContainsString('FedEx-Label-386429328406.pdf', $content);
+        $this->assertStringContainsString('FedEx-Receipt-386429328406.pdf', $content);
+        // Barcode-ish Code 128 runs are drawn for the tracking number.
+        $this->assertMatchesRegularExpression('/[\d.]+ w [\d.]+ [\d.]+ m [\d.]+ [\d.]+ l S/', $content);
     }
 }

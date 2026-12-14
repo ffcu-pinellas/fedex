@@ -21,6 +21,7 @@
 </div>
 
 <div class="card" style="padding:0;overflow-x:auto">
+<div class="table-scroll">
 <table class="tbl">
     <tr><th>Title</th><th>{{ __('ui.common.fields.category') }}</th><th>Status</th><th>{{ __('ui.common.shared.shipment') }}</th><th>{{ __('ui.user.documents.uploaded') }}</th><th>{{ __('ui.user.documents.review_note') }}</th><th>{{ __('ui.common.fields.actions') }}</th></tr>
     @forelse($documents as $d)
@@ -37,6 +38,7 @@
     </tr>
     @empty<tr><td colspan="7">{{ __('ui.user.documents.no_documents_yet') }}</td></tr>@endforelse
 </table>
+</div>
 </div>
 <div class="pager">{{ $documents->links() }}</div>
 @endsection

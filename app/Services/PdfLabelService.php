@@ -577,6 +577,148 @@ class PdfLabelService
     }
 
     /**
+     * One-page "Tracking Summary" sheet: header, tracking number + Code 128
+     * text, service/status/route/recipient, the full event timeline and the
+     * printable label/receipt references.
+     *
+     * The page is US Letter like the label/receipt and is intentionally kept to
+     * a single page: when a shipment has more events than fit, the newest events
+     * are printed and the remainder is summarised as a count.
+     */
+    public function trackingSummaryPdf(Shipment $s): string
+    {
+        $s->loadMissing(['service', 'events']);
+        $this->ops = [];
+
+        // --- purple header band (same wordmark treatment as the receipt) ------
+        $this->fillRect(0, 736, 612, 56, '0.302 0.078 0.549 rg');
+        $this->ops[] = '1 1 1 rg';
+        $this->text('F4', 30, 36, 754, 'FedEx', 100);
+        $this->text('F2', 11, 150, 752, 'Express', 100);
+        $this->text('F1', 12, 430, 752, 'Tracking Summary', 100);
+        $this->ops[] = '0 0 0 rg';
+        $this->text('F1', 8, 36, 730, 'Generated ' . now()->format('M j, Y g:i A') . ' · one-page shipment history', 100);
+
+        // --- tracking number + barcode ---------------------------------------
+        $tracking = (string) $s->tracking_number;
+        $this->text('F1', 9, 36, 706, 'TRACKING NUMBER', 100);
+        $this->text('F2', 18, 36, 684, $tracking !== '' ? $tracking : '—', 100);
+        $this->code128Fit($tracking !== '' ? $tracking : '0', 36, 668, 400, 44);
+        $this->text('F6', 12, 36, 612, $tracking, 100);
+
+        // --- key facts (full width, one row per fact) ------------------------
+        $recipient = trim(
+            (string) $s->recipient_name
+            . ' — ' . trim((string) $s->recipient_address . ', ' . (string) $s->recipient_city . ' ' . (string) $s->recipient_state . ' ' . (string) $s->recipient_postal)
+            . ' ' . strtoupper((string) ($s->recipient_country ?: 'US'))
+        );
+        $sender = trim(
+            (string) $s->sender_name
+            . ' — ' . trim((string) $s->sender_city . ' ' . (string) $s->sender_state . ' ' . (string) $s->sender_postal)
+            . ' ' . strtoupper((string) ($s->sender_country ?: 'US'))
+        );
+        $dims = array_filter([$s->length_cm, $s->width_cm, $s->height_cm], fn ($v) => $v !== null && $v !== '');
+        $package = ($s->weight_kg !== null ? $s->weight_kg . ' kg (' . number_format(((float) $s->weight_kg) * 2.20462, 2) . ' lb)' : '—')
+            . ' · ' . ($s->packages ?: 1) . ' package(s)'
+            . ($dims !== [] ? ' · ' . implode(' × ', $dims) . ' cm' : '');
+        $customer = $s->isGuest()
+            ? 'Guest' . (($s->guest_email ?: $s->sender_email) ? ' (' . ($s->guest_email ?: $s->sender_email) . ')' : '')
+            : trim((string) ($s->user?->name ?? 'Account') . ' (' . (string) ($s->user?->email ?? '—') . ')');
+
+        $rows = [
+            ['Service', (string) (($s->service->name ?? '—') . ' · ' . ($s->statusLabel() ?? ''))],
+            ['Route', $s->routeSummary() . ' · est. delivery ' . ($s->estimated_delivery_at?->format('M j, Y') ?? '—')],
+            ['Recipient', $recipient !== '' ? $recipient : '—'],
+            ['Sender', $sender !== '' ? $sender : '—'],
+            ['Package', $package],
+            ['Declared value', ($s->declared_value !== null ? '$' . number_format((float) $s->declared_value, 2) : '—')
+                . ' · contents: ' . trim((string) ($s->contents_detail ?: $s->contents_type ?: 'not specified'))],
+            ['Customer', $customer . ' · ship date ' . ($s->created_at?->format('M j, Y g:i A') ?? '—')],
+        ];
+
+        $y = 592;
+        foreach ($rows as [$label, $value]) {
+            $this->text('F2', 9, 36, $y, $label . ':', 100);
+            $this->text('F1', 9, 120, $y, $this->clip($value, 96), 100);
+            $y -= 15;
+        }
+
+        // --- event timeline ---------------------------------------------------
+        $y -= 8;
+        $this->rule(36, $y, 540);
+        $y -= 16;
+        $this->text('F2', 12, 36, $y, 'Shipment history (newest first)', 100);
+        $y -= 18;
+
+        // Column x positions + widths (points).
+        $cols = [
+            ['x' => 36, 'w' => 92],   // type
+            ['x' => 132, 'w' => 84],  // date
+            ['x' => 220, 'w' => 118], // location
+            ['x' => 342, 'w' => 234], // remark
+        ];
+        $this->text('F2', 8, $cols[0]['x'], $y, 'TYPE', 100);
+        $this->text('F2', 8, $cols[1]['x'], $y, 'DATE', 100);
+        $this->text('F2', 8, $cols[2]['x'], $y, 'LOCATION', 100);
+        $this->text('F2', 8, $cols[3]['x'], $y, 'REMARK', 100);
+        $y -= 4;
+        $this->rule(36, $y, 540);
+        $y -= 12;
+
+        $events = $s->events;
+        $omitted = 0;
+        if ($events->isEmpty()) {
+            $this->text('F1', 9, 36, $y, 'No tracking events recorded yet.', 100);
+        } else {
+            $ordered = array_reverse($events->all());
+            foreach ($ordered as $i => $event) {
+                $remark = trim((string) $event->remark_visible);
+                $location = trim($event->locationLabel());
+                $typeLines = $this->wrap($event->typeLabel(), 20);
+                $locLines = $this->wrap($location, 25);
+                $remarkLines = $this->wrap($remark, 44);
+                $height = 4 + 10 * max(1, count($typeLines), count($locLines), count($remarkLines));
+                if ($y - $height < 78) {
+                    $omitted = count($ordered) - $i;
+                    break;
+                }
+                $this->text('F1', 8, $cols[0]['x'], $y, $typeLines[0] ?? '', 100);
+                $this->text('F1', 8, $cols[1]['x'], $y, $event->event_at?->format('Y-m-d H:i') ?? '—', 100);
+                $this->text('F1', 8, $cols[2]['x'], $y, $locLines[0] ?? '', 100);
+                $this->text('F1', 8, $cols[3]['x'], $y, $remarkLines[0] ?? '', 100);
+                $line = 1;
+                // Continuation lines for wrapped type/location/remark.
+                for ($line = 1; $line < max(1, count($typeLines), count($locLines), count($remarkLines)); $line++) {
+                    if (isset($typeLines[$line])) {
+                        $this->text('F1', 8, $cols[0]['x'], $y - 10 * $line, $typeLines[$line], 100);
+                    }
+                    if (isset($locLines[$line])) {
+                        $this->text('F1', 8, $cols[2]['x'], $y - 10 * $line, $locLines[$line], 100);
+                    }
+                    if (isset($remarkLines[$line])) {
+                        $this->text('F1', 8, $cols[3]['x'], $y - 10 * $line, $remarkLines[$line], 100);
+                    }
+                }
+                $y -= $height;
+            }
+            if ($omitted > 0) {
+                $this->text('F1', 8, 36, $y, '… ' . $omitted . ' earlier event(s) not shown — see the portal tracking page.', 100);
+            }
+        }
+
+        // --- printable label / receipt reference (fixed footer) --------------
+        $this->rule(36, 70, 540);
+        $this->text('F2', 8, 36, 58, 'Printable documents for this shipment:', 100);
+        $this->text('F1', 8, 36, 46, 'Label: FedEx-Label-' . $tracking . '.pdf  ·  Receipt: FedEx-Receipt-' . $tracking . '.pdf  ·  Summary: FedEx-Tracking-Summary-' . $tracking . '.pdf', 100);
+        $downloads = $s->getKey()
+            ? 'Download: ' . url('/portal/shipments/' . $s->getKey() . '/label.pdf') . '  ·  ' . url('/portal/shipments/' . $s->getKey() . '/receipt.pdf')
+            : 'Download: available from the admin shipment page (label + receipt).';
+        $this->text('F1', 7, 36, 32, $downloads, 100);
+
+        return $this->buildPdf(implode("\n", $this->ops));
+    }
+
+    /**
      * Exact FedEx Express logo bitmaps (DeviceGray, extracted from the sample label PDF)
      * plus the generated PDF417 2-D raster.
      */

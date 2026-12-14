@@ -2,6 +2,10 @@
     $user = auth()->user();
     $unread = $user->notifications()->whereNull('read_at')->count();
     $currentLocale = session('locale', $user->preferred_locale ?? 'en');
+    $pendingApprovals = $user->isAdmin()
+        ? \App\Models\PendingAction::where('status', 'pending')
+            ->where(fn ($w) => $w->whereNull('expires_at')->orWhere('expires_at', '>', now()))->count()
+        : 0;
 @endphp
 <!DOCTYPE html>
 <html lang="{{ $currentLocale === 'es' ? 'es-US' : 'en-US' }}" data-portal="1">
@@ -15,7 +19,7 @@
 <link rel="stylesheet" href="/etc.clientlibs/fedex-core/clientlibs/clientlib-base.min.81173de555f45f9b186c5af14b5e3442.css">
 <link rel="stylesheet" href="/etc.clientlibs/fedex-core/clientlibs/clientlib-base-aem.min.9ced7f1ab0330d5b64423b5131368f70.css">
 <link rel="stylesheet" href="/etc.clientlibs/fedex-core/clientlibs/clientlib-dependencies.min.6ef67b4a2125cd92e76e16eabe89393c.css">
-<link rel="stylesheet" href="/portal-assets/portal.css?v=4">
+<link rel="stylesheet" href="/portal-assets/portal.css?v=5">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/portal-assets/fedex-logo.png" type="image/png">
 <link rel="apple-touch-icon" href="/portal-assets/fedex-logo.png">
@@ -56,6 +60,9 @@
     @if($user->isAdmin())
       <div class="side-title">{{ __('portal.admin_section') }}</div>
       <a href="{{ route('admin.dashboard') }}" class="{{ request()->routeIs('admin.dashboard') ? 'active' : '' }}">{{ __('fedex.dashboard') ?? 'Dashboard' }}</a>
+      <a href="{{ route('admin.approvals.index') }}" class="{{ request()->is('portal/admin/approvals*') ? 'active' : '' }}">
+        <span>{{ __('fedex.approvals') }}</span>@if($pendingApprovals > 0)<span class="nav-count" aria-label="{{ $pendingApprovals }} {{ __('fedex.approvals_pending') }}">{{ $pendingApprovals }}</span>@endif
+      </a>
       <a href="{{ route('admin.tracking.index') }}" class="{{ request()->is('portal/admin/tracking-numbers*') ? 'active' : '' }}">{{ __('fedex.tracking_numbers') ?? 'Tracking numbers' }}</a>
       <a href="{{ route('admin.shipments.index') }}" class="{{ request()->is('portal/admin/shipments*') ? 'active' : '' }}">{{ __('fedex.shipments') ?? 'Shipments' }}</a>
       <a href="{{ route('admin.locations.index') }}" class="{{ request()->is('portal/admin/locations*') ? 'active' : '' }}">{{ __('fedex.locations') ?? 'Locations' }}</a>
@@ -130,7 +137,7 @@
 
 @include('layouts.partials.fedex-footer-bottom')
 
-<script src="/portal-assets/portal.js?v=3" defer></script>
+<script src="/portal-assets/portal.js?v=4" defer></script>
 @stack('scripts')
 <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});}</script>
 </body>

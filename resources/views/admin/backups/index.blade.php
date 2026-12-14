@@ -11,6 +11,7 @@
 </form>
 
 <div class="card" style="padding:0;overflow-x:auto">
+<div class="table-scroll">
 <table class="tbl">
     <tr><th>{{ __('ui.common.fields.file') }}</th><th>{{ __('ui.common.fields.size') }}</th><th>{{ __('ui.common.fields.created') }}</th><th>Action</th></tr>
     @forelse($backups as $b)
@@ -22,5 +23,6 @@
     </tr>
     @empty<tr><td colspan="4">{{ __('ui.admin.backups.no_backups_yet') }}</td></tr>@endforelse
 </table>
+</div>
 </div>
 @endsection

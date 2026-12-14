@@ -21,12 +21,14 @@
     @if($result['valid'])
       @if($result['record'])
         @php $r = $result['record']; @endphp
-        <table class="tbl">
+        <div class="table-scroll">
+<table class="tbl">
           <tr><th>{{ __('ui.admin.tracking.system_status') }}</th><td><b>{{ ucfirst($r->status) }}</b>@if($r->invalid_reason) — {{ $r->invalid_reason }} ({{ $r->invalidated_at?->format('M j, Y g:i A') }})@endif</td></tr>
           <tr><th>{{ __('ui.common.shared.shipment') }}</th><td>@if($r->shipment)<a href="{{ route('admin.shipments.show', $r->shipment) }}">{{ $r->shipment->tracking_number }}</a> — {{ $r->shipment->statusLabel() }} ({{ $r->shipment->routeSummary() }})@else Not assigned to a shipment yet.@endif</td></tr>
           <tr><th>{{ __('ui.admin.tracking.generated_by') }}</th><td>{{ $r->generator->name ?? '—' }} · {{ $r->created_at->format('M j, Y') }}</td></tr>
           <tr><th>{{ __('ui.admin.tracking.public_tracking') }}</th><td><a href="/portal/track?number={{ urlencode($r->number) }}">{{ __('ui.admin.tracking.open_customer_tracking_page') }}</a></td></tr>
         </table>
+</div>
       @else
         <div class="flash-err">{{ __('ui.admin.tracking.check_digit_is_genuine_but_this_number_was') }} <b>{{ __('ui.admin.tracking.not_generated_by_our_system') }}</b> {{ __('ui.admin.tracking.not_in_database') }}</div>
       @endif

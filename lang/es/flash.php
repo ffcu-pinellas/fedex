@@ -53,4 +53,8 @@ return [
     'totp_disabled' => 'Inicio de sesión con aplicación de autenticación desactivado.',
     'recovery_setup_first' => 'Primero configura una aplicación de autenticación.',
     'recovery_generated' => 'Nuevos códigos de recuperación generados. Los antiguos ya no funcionan.',
+    'documents_emailed' => 'Etiqueta, recibo y resumen de seguimiento enviados por correo a :email.',
+    'documents_email_failed' => 'No se pudieron enviar los documentos por correo — no hay un correo válido del cliente o el proveedor de correo rechazó el mensaje.',
+    'documents_telegram_sent' => 'Se enviaron :count documento(s) al chat de operaciones de Telegram.',
+    'documents_telegram_failed' => 'No se envió ningún documento — Telegram está desactivado o el chat de operaciones rechazó la subida.',
 ];

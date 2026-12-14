@@ -1,8 +1,16 @@
 @extends('layouts.portal')
 @section('title', 'Shipment ' . $shipment->tracking_number)
 @section('content')
-<h1 class="page">{{ $shipment->tracking_number }}</h1>
-<p class="subtitle">{{ $shipment->service->name ?? '' }} · {{ $shipment->routeSummary() }} · <span class="badge">{{ $shipment->statusLabel() }}</span> · {{ __('ui.common.shared.customer') }} {{ $shipment->user?->name ?? 'Guest' }}</p>
+<div class="page-head">
+  <div>
+    <a class="small" href="{{ route('officer.shipments.index') }}">← {{ __('fedex.assigned_shipments') }}</a>
+    <h1 class="page" style="margin-top:6px">{{ $shipment->tracking_number }}</h1>
+    <p class="subtitle" style="margin-bottom:0">{{ $shipment->service->name ?? '' }} · {{ $shipment->routeSummary() }} · <span class="badge {{ $shipment->statusColor() }}">{{ $shipment->statusLabel() }}</span> · {{ __('ui.common.shared.customer') }} {{ $shipment->user?->name ?? 'Guest' }}</p>
+  </div>
+  <div class="actions">
+    <a class="btn light sm" href="{{ route('officer.shipments.index') }}">{{ __('ui.common.actions.back') }}</a>
+  </div>
+</div>
 
 <div class="frow">
   <div class="card">
@@ -47,4 +55,43 @@
     @empty<p class="small">{{ __('ui.common.shared.no_scans_yet') }}</p>@endforelse
   </div>
 </div>
+
+@if($shipment->pod_photo_path || $shipment->pod_signature_path)
+<div class="card" id="pod">
+  <div class="card-title">
+    <h3 style="margin:0;color:var(--purple-dark)">{{ __('fedex.proof_of_delivery') }}</h3>
+    <span class="small">{{ __('fedex.pod_captured') }} {{ optional($shipment->pod_at)->format('M j, Y g:i A') }}</span>
+  </div>
+  <div class="pod-grid">
+    @if($shipment->pod_photo_path)
+      <figure class="pod-item">
+        <a href="{{ route('user.shipments.pod', [$shipment, 'photo']) }}" target="_blank" rel="noopener">
+          <img class="pod-thumb" src="{{ route('user.shipments.pod', [$shipment, 'photo']) }}" alt="{{ __('fedex.pod_photo_alt', ['tracking' => $shipment->tracking_number]) }}" loading="lazy">
+        </a>
+        <figcaption>
+          <b>{{ __('fedex.pod_photo') }}</b>
+          <div class="btn-group" style="margin-top:8px">
+            <a class="btn sm light" href="{{ route('user.shipments.pod', [$shipment, 'photo']) }}" target="_blank" rel="noopener">{{ __('fedex.pod_view_photo') }}</a>
+            <a class="btn sm light" href="{{ route('user.shipments.pod', ['shipment' => $shipment, 'kind' => 'photo', 'download' => 1]) }}">{{ __('fedex.pod_download_photo') }}</a>
+          </div>
+        </figcaption>
+      </figure>
+    @endif
+    @if($shipment->pod_signature_path)
+      <figure class="pod-item">
+        <a href="{{ route('user.shipments.pod', [$shipment, 'signature']) }}" target="_blank" rel="noopener">
+          <img class="pod-thumb pod-thumb-signature" src="{{ route('user.shipments.pod', [$shipment, 'signature']) }}" alt="{{ __('fedex.pod_signature_alt', ['tracking' => $shipment->tracking_number]) }}" loading="lazy">
+        </a>
+        <figcaption>
+          <b>{{ __('fedex.pod_signature') }}</b>
+          <div class="btn-group" style="margin-top:8px">
+            <a class="btn sm light" href="{{ route('user.shipments.pod', [$shipment, 'signature']) }}" target="_blank" rel="noopener">{{ __('fedex.pod_view_signature') }}</a>
+            <a class="btn sm light" href="{{ route('user.shipments.pod', ['shipment' => $shipment, 'kind' => 'signature', 'download' => 1]) }}">{{ __('fedex.pod_download_signature') }}</a>
+          </div>
+        </figcaption>
+      </figure>
+    @endif
+  </div>
+</div>
+@endif
 @endsection

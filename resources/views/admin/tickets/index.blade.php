@@ -9,6 +9,7 @@
   </select><button class="btn sm" type="submit">{{ __('ui.common.actions.filter') }}</button>
 </form>
 <div class="card" style="padding:0;overflow-x:auto">
+<div class="table-scroll">
 <table class="tbl">
   <tr><th>#</th><th>From</th><th>Subject</th><th>{{ __('ui.common.fields.priority') }}</th><th>Status</th><th>{{ __('ui.common.status.assigned') }}</th><th>{{ __('ui.common.fields.when') }}</th></tr>
   @forelse($tickets as $t)
@@ -19,6 +20,7 @@
   <td>{{ $t->assignee->name ?? __('ui.admin.shipments.unassigned') }}</td><td>{{ $t->created_at->format('M j, g:i A') }}</td></tr>
   @empty<tr><td colspan="7">{{ __('ui.common.shared.no_tickets_yet') }}</td></tr>@endforelse
 </table>
+</div>
 </div>
 <div class="pager">{{ $tickets->links() }}</div>
 @endsection

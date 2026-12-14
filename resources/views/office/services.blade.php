@@ -7,16 +7,7 @@
   <p style="color:#58595b;max-width:720px">{{ __('ui.public.office_services.in_store_and_online_services_from_fedex_office') }}</p>
 
   @php
-    $services = [
-      {{ __('ui.public.office_services.online_notary_remote_online_notarization_for_d') }}
-      {{ __('ui.public.office_services.passport_services_passport_photos_and_guidance') }}
-      {{ __('ui.public.office_services.design_services_work_with_a_designer_on_logos') }}
-      {{ __('ui.public.office_services.print_finishing_protection_binding_laminating') }}
-      {{ __('ui.public.office_services.pack_ship_in_store_packing_services_and_fedex') }}
-      {{ __('ui.public.office_services.ship_go_drop_pre_labeled_packages_and_go_recei') }}
-      {{ __('ui.public.office_services.custom_printing_solutions_commercial_printing') }}
-      {{ __('ui.public.office_services.fedex_office_onsite_solutions_onsite_print_and') }}
-    ];
+    $services = __('office.print_services');
   @endphp
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;margin:22px 0">
     @foreach($services as [$title, $desc])

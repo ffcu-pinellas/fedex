@@ -1,67 +1,161 @@
 <!DOCTYPE html>
-<html lang="en-US">
+<html lang="{{ app()->getLocale() === 'es' ? 'es-US' : 'en-US' }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#4D148C">
-<title>@yield('title', 'Guest shipping | FedEx')</title>
+<title>@yield('title', 'Guest Shipping | FedEx')</title>
 <meta name="description" content="@yield('description', 'Ship a package as a guest with FedEx Ship Manager. No account needed.')">
 <link rel="icon" href="/shippingplus/favicon.ico" type="image/x-icon">
 <link rel="stylesheet" href="/shippingplus/styles-GTNUB4Q6.css">
-<link rel="stylesheet" href="/portal-assets/guest-shipping.css">
+<link rel="stylesheet" href="/portal-assets/guest-shipping.css?v=2">
 @stack('styles')
 </head>
 <body class="guest-chrome">
+@include('public.guest-shipping.icons')
 <a class="skip-link" href="#main">{{ __('ui.common.nav.skip_to_main_content') }}</a>
 
-<header class="guest-chrome__header">
-  <div class="guest-chrome__masthead">
-    <div class="guest-chrome__wrapper guest-chrome__masthead-row">
-      <a class="guest-chrome__logo" href="/en-us/home.html" aria-label="{{ __('ui.public.shell.fedex_home') }}">
-        <img src="/content/dam/fedex-com/logos/logo.png" alt="FedEx" width="134" height="40">
+{{-- Simplified FedEx header (the real guest-shipping page uses the purple simplified nav, not the marketing mega-menu). --}}
+<header class="guest-header">
+  <div class="guest-header__masthead">
+    <div class="guest-header__inner">
+      <a class="guest-header__logo" href="{{ route('portal.track.page') }}" aria-label="FedEx home">
+        <img src="/portal-assets/fedex-logo.png" alt="FedEx" width="88" height="25">
       </a>
-      <nav class="guest-chrome__utility" aria-label="FedEx">
-        <a href="{{ route('portal.track.page') }}">{{ __('ui.common.actions.track') }}</a>
-        <a href="{{ route('portal.locations.page') }}">{{ __('ui.common.nav.locations') }}</a>
-        <a href="{{ route('portal.support.page') }}">{{ __('ui.common.nav.support') }}</a>
-        <a class="guest-chrome__login" href="{{ route('portal.login') }}">{{ __('ui.common.actions.log_in') }}</a>
+      <nav id="guest-primary-nav" class="guest-header__nav" aria-label="FedEx">
+        <a href="{{ route('portal.ship.guest.create') }}"@if(request()->routeIs('portal.ship.guest.*')) aria-current="page"@endif>Shipping</a>
+        <a href="{{ route('portal.track.page') }}">Tracking</a>
+        <a href="{{ route('office.home') }}">Design &amp; Print</a>
+        <a href="{{ route('portal.locations.page') }}">Locations</a>
+        <a href="{{ route('portal.support.page') }}">Support</a>
       </nav>
+      <div class="guest-header__actions">
+        <a class="guest-header__signin" href="{{ route('portal.login') }}">
+          <span>Sign Up or Log In</span>
+          <svg class="fdx-c-icon guest-header__signin-icon" aria-hidden="true" focusable="false"><use href="#circle-user"></use></svg>
+        </a>
+        <button type="button" class="guest-header__icon-btn" data-guest-search-toggle aria-label="Search FedEx" aria-expanded="false" aria-controls="guest-search-panel">
+          <svg class="fdx-c-icon" aria-hidden="true" focusable="false"><use href="#loupe"></use></svg>
+        </button>
+        <button type="button" class="guest-header__icon-btn guest-header__burger" data-guest-nav-toggle aria-label="Open menu" aria-expanded="false" aria-controls="guest-primary-nav">
+          <span class="guest-burger" aria-hidden="true"><span></span><span></span><span></span></span>
+        </button>
+      </div>
     </div>
-  </div>
-  <div class="guest-chrome__subnav">
-    <div class="guest-chrome__wrapper guest-chrome__subnav-row">
-      <span class="guest-chrome__subnav-title">{{ $shipManagerTitle ?? __('ui.public.shell.guest_shipping') }}</span>
-      <a class="guest-chrome__subnav-help" href="{{ route('portal.support.page') }}">{{ __('ui.public.shell.help') }}</a>
+    <div class="guest-header__search" id="guest-search-panel" hidden>
+      <form class="guest-header__search-form" action="{{ route('portal.search.page') }}" method="GET" role="search">
+        <label class="fdx-u-visual-hidden" for="guest-site-search">Search FedEx</label>
+        <input type="search" id="guest-site-search" name="q" placeholder="Search" autocomplete="off">
+        <button type="submit" class="guest-header__search-submit">Search</button>
+        <button type="button" class="guest-header__search-close" data-guest-search-close aria-label="Close search">
+          <svg class="fdx-c-icon" aria-hidden="true" focusable="false"><use href="#status_close_small"></use></svg>
+        </button>
+      </form>
     </div>
   </div>
 </header>
 
+{{-- White "FedEx Ship Manager" sub-bar with the feedback (chat bubble) action on the right. --}}
+<div class="guest-subbar">
+  <div class="guest-subbar__inner">
+    <span class="guest-subbar__title">FedEx Ship Manager</span>
+    <button type="button" class="guest-subbar__feedback" data-guest-feedback aria-label="Feedback" title="Feedback" aria-expanded="false" aria-controls="guest-feedback-panel">
+      <svg class="fdx-c-icon" aria-hidden="true" focusable="false"><use href="#communication_and_devices_message_small"></use></svg>
+    </button>
+  </div>
+  <div class="guest-feedback" id="guest-feedback-panel" role="dialog" aria-label="Feedback" hidden>
+    <p class="guest-feedback__title">Share your feedback</p>
+    <p class="guest-feedback__text">Tell us about your experience with FedEx Ship Manager, or get help with your shipment.</p>
+    <div class="guest-feedback__actions">
+      <a class="fdx-c-button fdx-c-button--primary guest-feedback__btn" href="{{ route('portal.support.page') }}"><span class="fdx-c-button__title">Contact support</span></a>
+      <button type="button" class="fdx-c-button fdx-c-button--text" data-guest-feedback-close><span class="fdx-c-button__title">Close</span></button>
+    </div>
+  </div>
+</div>
+
 <main id="main" class="guest-chrome__main" tabindex="-1">
   <div class="guest-chrome__messages">
-    @if(session('success'))<div class="guest-flash guest-flash--ok" role="status">{{ session('success') }}</div>@endif
-    @if(session('error'))<div class="guest-flash guest-flash--err" role="alert">{{ session('error') }}</div>@endif
+    @if(session('success'))
+      <div class="guest-flash guest-flash--ok" role="status">
+        <span class="guest-flash__icon" aria-hidden="true"><svg class="fdx-c-icon" focusable="false"><use href="#status_circle_check_small"></use></svg></span>
+        <div class="guest-flash__body">{{ session('success') }}</div>
+      </div>
+    @endif
+    @if(session('error'))
+      <div class="guest-flash guest-flash--err" role="alert">
+        <span class="guest-flash__icon" aria-hidden="true"><svg class="fdx-c-icon" focusable="false"><use href="#assistance_information_small"></use></svg></span>
+        <div class="guest-flash__body">{{ session('error') }}</div>
+      </div>
+    @endif
     @if($errors->any())
       <div class="guest-flash guest-flash--err" role="alert">
-        <strong>{{ __('ui.public.shell.please_fix_the_following') }}</strong>
-        <ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+        <span class="guest-flash__icon" aria-hidden="true"><svg class="fdx-c-icon" focusable="false"><use href="#assistance_information_small"></use></svg></span>
+        <div class="guest-flash__body">
+          <strong>{{ __('ui.public.shell.please_fix_the_following') }}</strong>
+          <ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+        </div>
       </div>
     @endif
   </div>
   @yield('content')
 </main>
 
-<footer class="guest-chrome__footer">
-  <div class="guest-chrome__wrapper guest-chrome__footer-row">
-    <ul class="guest-chrome__footer-links">
-      <li><a href="{{ route('portal.support.page') }}">{{ __('ui.common.nav.customer_support_2') }}</a></li>
-      <li><a href="{{ route('portal.track.page') }}">{{ __('ui.common.nav.track_a_package') }}</a></li>
-      <li><a href="{{ route('portal.locations.page') }}">{{ __('ui.common.nav.find_a_location') }}</a></li>
-      <li><a href="{{ route('portal.register') }}">{{ __('ui.common.actions.create_an_account_2') }}</a></li>
-    </ul>
-    <p class="guest-chrome__copyright">&copy; FedEx 1995&ndash;{{ date('Y') }}. All rights reserved.</p>
+<footer class="guest-footer">
+  <div class="guest-footer__toggle-row">
+    <button type="button" class="guest-footer__toggle" data-guest-footer-toggle aria-expanded="false" aria-controls="guest-footer-content">
+      <span data-footer-toggle-label>Show more about FedEx</span>
+      <svg class="fdx-c-icon guest-footer__chevron" aria-hidden="true" focusable="false"><use href="#navigational_chevron_down_small"></use></svg>
+    </button>
+  </div>
+  <div class="guest-footer__content" id="guest-footer-content" hidden>
+    <div class="guest-footer__inner">
+      <div class="guest-footer__cols">
+        <div class="guest-footer__col">
+          <h2 class="guest-footer__heading">Our Company</h2>
+          <ul>
+            <li><a href="{{ route('portal.support.page') }}">About FedEx</a></li>
+            <li><a href="{{ route('portal.locations.page') }}">FedEx locations</a></li>
+            <li><a href="{{ route('portal.track.page') }}">Track a package</a></li>
+          </ul>
+        </div>
+        <div class="guest-footer__col">
+          <h2 class="guest-footer__heading">Shipping</h2>
+          <ul>
+            <li><a href="{{ route('portal.ship.guest.create') }}">Create a shipment</a></li>
+            <li><a href="{{ route('portal.track.page') }}">Tracking</a></li>
+            <li><a href="{{ route('portal.locations.page') }}">Find a location</a></li>
+          </ul>
+        </div>
+        <div class="guest-footer__col">
+          <h2 class="guest-footer__heading">Support</h2>
+          <ul>
+            <li><a href="{{ route('portal.support.page') }}">Customer Support</a></li>
+            <li><a href="{{ route('portal.search.page') }}">Search FedEx</a></li>
+            <li><a href="{{ route('portal.register') }}">Create an account</a></li>
+          </ul>
+        </div>
+        <div class="guest-footer__col">
+          <h2 class="guest-footer__heading">Account</h2>
+          <ul>
+            <li><a href="{{ route('portal.login') }}">Log in</a></li>
+            <li><a href="{{ route('portal.register') }}">Sign up</a></li>
+            <li><a href="{{ route('portal.ship.guest.create') }}">Guest shipping</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="guest-footer__bottom">
+        <p class="guest-footer__copyright">&copy; FedEx 1995&ndash;{{ date('Y') }}. All rights reserved.</p>
+        <ul class="guest-footer__legal">
+          <li><a href="{{ route('portal.support.page') }}">Customer Support</a></li>
+          <li><a href="{{ route('portal.track.page') }}">Track a package</a></li>
+          <li><a href="{{ route('portal.locations.page') }}">Find a location</a></li>
+        </ul>
+      </div>
+    </div>
   </div>
 </footer>
 
+<script src="/portal-assets/guest-shipping.js?v=2" defer></script>
 @stack('scripts')
 </body>
 </html>

@@ -1,11 +1,22 @@
 @extends('layouts.portal')
 @section('title', __('ui.common.nav.telegram_setup'))
 @section('content')
+<div class="page-head">
+  <div>
+    <h1 class="page">{{ __('ui.common.nav.telegram_setup') }}</h1>
+    <p class="subtitle" style="margin-bottom:0">{{ __('fedex.telegram_setup_hint') }}</p>
+  </div>
+  <div class="actions">
+    <a class="btn light sm" href="{{ route('admin.approvals.index') }}">{{ __('fedex.approvals') }}</a>
+    <a class="btn light sm" href="{{ route('admin.settings.index') }}">{{ __('fedex.settings') }}</a>
+  </div>
+</div>
 <div class="card">
   <h2 style="margin-top:0">{{ __('ui.admin.telegram.telegram_operations_bot_setup_control') }}</h2>
   <p>{{ __('ui.admin.telegram.telegram_is') }} <b>{{ __('ui.admin.telegram.admin_officer_only') }}</b> — {{ __('ui.admin.telegram.customers_never_see_it_you_get_a_telegram_aler') }} <b>{{ __('ui.admin.telegram.every_activity') }}</b> {{ __('ui.admin.telegram.sign_ups_logins_profile_edits_shipments_create') }} <b>{{ __('ui.admin.telegram.ip_location') }}</b>{{ __('ui.admin.telegram.and_the_details_card_numbers_passwords_pins_an') }} <b>never</b> {{ __('ui.admin.telegram.sent_to_telegram') }}</p>
 
-  <table>
+  <div class="table-scroll">
+<table class="tbl">
     <tr><th>{{ __('ui.admin.telegram.bot') }}</th><td>{{ $me ? ('@' . ($me['username'] ?? 'bot') . ' — ' . ($me['first_name'] ?? '')) : 'Not reachable (check token)' }}</td></tr>
     <tr><th>{{ __('ui.admin.telegram.enabled_setting') }}</th><td>{{ $status['enabled'] ? 'On' : 'Off' }}</td></tr>
     <tr><th>{{ __('ui.admin.telegram.bot_token_set') }}</th><td>{{ $tokenSet ? 'Yes' : 'No — set telegram_bot_token in Settings' }}</td></tr>
@@ -15,6 +26,7 @@
     <tr><th>{{ __('ui.admin.telegram.every_activity_alerts') }}</th><td>{{ $activityOn ? 'On' : 'Off (turn on telegram_activity_notifications)' }}</td></tr>
     <tr><th>{{ __('ui.admin.telegram.webhook_url') }}</th><td><code>{{ $webhookUrl }}</code></td></tr>
   </table>
+</div>
 
   <h3 style="color:var(--purple-dark);margin-top:24px">{{ __('ui.admin.telegram.one_time_setup_5_minutes') }}</h3>
   <ol style="line-height:1.8">
@@ -34,7 +46,8 @@
 
   <h3 style="color:var(--purple-dark);margin-top:26px">{{ __('ui.admin.telegram.what_you_can_control_from_telegram_reply_based') }}</h3>
   <p>{{ __('ui.admin.telegram.send_these_commands_to_the_bot_for_approvals_w') }} <b>reply</b> {{ __('ui.admin.telegram.to_that_message_with') }} <code>approve</code> / <code>reject</code>. Same secure reply flow works for ticket replies and account actions.</p>
-  <table>
+  <div class="table-scroll">
+<table class="tbl">
     <tr><th><code>/help</code></th><td>{{ __('ui.admin.telegram.all_commands') }}</td></tr>
     <tr><th><code>/pending</code></th><td>{{ __('ui.admin.telegram.approvals_waiting_for_you') }}</td></tr>
     <tr><th><code>/stats</code></th><td>{{ __('ui.admin.telegram.shipments_today_revenue_open_tickets_claims') }}</td></tr>
@@ -49,11 +62,14 @@
     <tr><th><code>/claims</code> · <code>/claim CL-12</code></th><td>{{ __('ui.admin.telegram.open_claims_one_claim') }}</td></tr>
     <tr><th><code>/approveclaim CL-12</code> · <code>/rejectclaim CL-12</code></th><td>{{ __('ui.admin.telegram.decide_a_claim') }}</td></tr>
     <tr><th><code>/payments</code></th><td>{{ __('ui.admin.telegram.card_captures_waiting_for_manual_charge') }}</td></tr>
+    <tr><th><code>/newshipment</code> · <code>/createshipment</code></th><td>Create a shipment from Telegram with the step-by-step wizard (customer e-mail → service buttons → sender → recipient → package → declared value → ✅ confirm). It creates the shipment, uploads the label + receipt + tracking summary PDFs to this chat and e-mails them to the customer. <code>/cancel</code> aborts it; <code>/skip</code> skips optional fields.</td></tr>
+    <tr><th><code>/cancel</code></th><td>Abort the shipment wizard without creating anything.</td></tr>
     <tr><th><code>/staff</code></th><td>{{ __('ui.admin.telegram.who_is_clocked_in_now') }}</td></tr>
     <tr><th><code>/reply</code> {{ __('ui.admin.telegram.reply_to_a_ticket_message') }}</th><td>{{ __('ui.admin.telegram.reply_to_a_support_ticket_from_telegram') }}</td></tr>
     <tr><th><code>/backup</code></th><td>{{ __('ui.admin.telegram.create_a_database_backup') }}</td></tr>
     <tr><th><code>/pool</code></th><td>{{ __('ui.admin.telegram.tracking_number_pool_counts') }}</td></tr>
   </table>
+</div>
   <p class="small">{{ __('ui.admin.telegram.note_if_telegram_shows_your_bot_can_see_comman') }}</p>
 </div>
 @endsection

@@ -1,9 +1,86 @@
 @extends('layouts.portal')
 @section('title', 'Shipment ' . $shipment->tracking_number)
 @section('content')
-<h1 class="page">{{ $shipment->tracking_number }}</h1>
-<p class="subtitle">{{ $shipment->service->name ?? '' }} · {{ $shipment->routeSummary() }} · <span class="badge">{{ $shipment->statusLabel() }}</span>
-  <a href="/portal/track?number={{ urlencode($shipment->tracking_number) }}" target="_blank">{{ __('ui.common.shared.customer_tracking_view') }}</a></p>
+<div class="page-head">
+  <div>
+    <a class="small" href="{{ route('admin.shipments.index') }}">← {{ __('ui.common.nav.shipments') }}</a>
+    <h1 class="page" style="margin-top:6px">{{ $shipment->tracking_number }}</h1>
+    <p class="subtitle" style="margin-bottom:0">{{ $shipment->service->name ?? '' }} · {{ $shipment->routeSummary() }} · <span class="badge {{ $shipment->statusColor() }}">{{ $shipment->statusLabel() }}</span></p>
+  </div>
+  <div class="actions">
+    <a class="btn light sm" href="/portal/track?number={{ urlencode($shipment->tracking_number) }}" target="_blank" rel="noopener">{{ __('ui.common.shared.customer_tracking_view') }}</a>
+    <a class="btn light sm" href="{{ route('admin.shipments.edit', $shipment) }}">{{ __('ui.admin.shipments.edit_shipment') }}</a>
+  </div>
+</div>
+
+<div class="card" id="documents" style="border:2px solid var(--purple-dark)">
+  <h3 style="margin-top:0;color:var(--purple-dark)">Documents</h3>
+  <p class="small" style="margin-top:-6px">Shipping label, receipt and one-page tracking summary for {{ $shipment->tracking_number }} — download or deliver them.</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <a class="btn sm orange" href="{{ route('admin.shipments.documents.label', $shipment) }}">Download label PDF</a>
+    <a class="btn sm orange" href="{{ route('admin.shipments.documents.receipt', $shipment) }}">Download receipt PDF</a>
+    <a class="btn sm orange" href="{{ route('admin.shipments.documents.summary', $shipment) }}">Download tracking-summary PDF</a>
+  </div>
+  <div class="frow" style="margin-top:16px">
+    <div>
+      <h4 style="margin:0 0 6px;color:var(--purple-dark)">E-mail both PDFs to the customer</h4>
+      <p class="small" style="margin:0 0 6px">Label + receipt + tracking summary are attached. Leave blank to use the shipment owner / guest e-mail.</p>
+      <form method="POST" action="{{ route('admin.shipments.documents.email', $shipment) }}">
+        @csrf
+        <label class="f">Recipient e-mail</label>
+        <input type="email" name="email" value="{{ $shipment->user?->email ?? $shipment->guest_email ?? $shipment->sender_email }}" placeholder="customer@example.com">
+        <button class="btn sm" style="margin-top:8px" type="submit">Email both PDFs</button>
+      </form>
+    </div>
+    <div>
+      <h4 style="margin:0 0 6px;color:var(--purple-dark)">Send both PDFs to the Telegram ops chat</h4>
+      <p class="small" style="margin:0 0 6px">Uploads label, receipt and tracking summary to the configured operations chat(s), captioned with the tracking number.</p>
+      <form method="POST" action="{{ route('admin.shipments.documents.telegram', $shipment) }}">
+        @csrf
+        <button class="btn sm" type="submit">Send both PDFs to Telegram ops chat</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+@if($shipment->pod_photo_path || $shipment->pod_signature_path)
+<div class="card" id="pod">
+  <div class="card-title">
+    <h3 style="margin:0;color:var(--purple-dark)">{{ __('fedex.proof_of_delivery') }}</h3>
+    <span class="small">{{ __('fedex.pod_captured') }} {{ optional($shipment->pod_at)->format('M j, Y g:i A') }} {{ __('fedex.by') }} {{ $shipment->podBy?->name ?? __('fedex.our_team') }}</span>
+  </div>
+  <div class="pod-grid">
+    @if($shipment->pod_photo_path)
+      <figure class="pod-item">
+        <a href="{{ route('user.shipments.pod', [$shipment, 'photo']) }}" target="_blank" rel="noopener">
+          <img class="pod-thumb" src="{{ route('user.shipments.pod', [$shipment, 'photo']) }}" alt="{{ __('fedex.pod_photo_alt', ['tracking' => $shipment->tracking_number]) }}" loading="lazy">
+        </a>
+        <figcaption>
+          <b>{{ __('fedex.pod_photo') }}</b>
+          <div class="btn-group" style="margin-top:8px">
+            <a class="btn sm light" href="{{ route('user.shipments.pod', [$shipment, 'photo']) }}" target="_blank" rel="noopener">{{ __('fedex.pod_view_photo') }}</a>
+            <a class="btn sm light" href="{{ route('user.shipments.pod', ['shipment' => $shipment, 'kind' => 'photo', 'download' => 1]) }}">{{ __('fedex.pod_download_photo') }}</a>
+          </div>
+        </figcaption>
+      </figure>
+    @endif
+    @if($shipment->pod_signature_path)
+      <figure class="pod-item">
+        <a href="{{ route('user.shipments.pod', [$shipment, 'signature']) }}" target="_blank" rel="noopener">
+          <img class="pod-thumb pod-thumb-signature" src="{{ route('user.shipments.pod', [$shipment, 'signature']) }}" alt="{{ __('fedex.pod_signature_alt', ['tracking' => $shipment->tracking_number]) }}" loading="lazy">
+        </a>
+        <figcaption>
+          <b>{{ __('fedex.pod_signature') }}</b>
+          <div class="btn-group" style="margin-top:8px">
+            <a class="btn sm light" href="{{ route('user.shipments.pod', [$shipment, 'signature']) }}" target="_blank" rel="noopener">{{ __('fedex.pod_view_signature') }}</a>
+            <a class="btn sm light" href="{{ route('user.shipments.pod', ['shipment' => $shipment, 'kind' => 'signature', 'download' => 1]) }}">{{ __('fedex.pod_download_signature') }}</a>
+          </div>
+        </figcaption>
+      </figure>
+    @endif
+  </div>
+</div>
+@endif
 
 <div class="frow">
   <div class="card">

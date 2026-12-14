@@ -30,8 +30,13 @@ class NotifyService
     ) {}
 
     /**
-     * In-app notification (+ configured email/telegram fan-out).
+     * In-app notification (+ configured email/SMS/telegram fan-out).
      * Pass $emailVars to also send the matching email template.
+     *
+     * Channel routing honours the preference matrix: a channel is used only
+     * when the channel master switch is on AND the event's own cell for that
+     * channel is on (falling back to the legacy per-event flag / default when
+     * no cell has been saved yet).
      */
     public function push(?User $user, string $type, string $title, ?string $body = null, ?int $shipmentId = null, ?string $trackingNumber = null, array $emailVars = [], array $data = []): ?UserNotification
     {
@@ -40,7 +45,7 @@ class NotifyService
         $prefKey = self::PREF_KEYS[$type] ?? null;
 
         $note = null;
-        if (($prefs['in_app'] ?? true) && ($prefKey === null || ($prefs[$prefKey] ?? true))) {
+        if ($this->allows($prefs, $prefKey, 'in_app')) {
             $note = UserNotification::create([
                 'user_id' => $user->id,
                 'type' => $type,
@@ -52,7 +57,7 @@ class NotifyService
             ]);
         }
 
-        if ($user->email && ($prefs['email'] ?? true) && ($prefKey === null || ($prefs[$prefKey] ?? true)) && $emailVars) {
+        if ($user->email && $emailVars && $this->allows($prefs, $prefKey, 'email')) {
             try {
                 $this->mailer->sendTemplate($type === 'status_changed' ? 'status_changed' : $type, $user->email, $emailVars + [
                     'name' => $user->name,
@@ -63,11 +68,42 @@ class NotifyService
             }
         }
 
+        // SMS is opt-in per event (channel switch + event cell) and needs a phone on file.
+        if ($user->phone && $this->allows($prefs, $prefKey, 'sms')) {
+            try {
+                app(SmsService::class)->send($user->phone, $title . ($body ? ' — ' . $body : ''));
+            } catch (\Throwable $e) {
+                Log::warning('notify sms failed', ['error' => $e->getMessage()]);
+            }
+        }
+
+        // Per-user Telegram preference is ops-only (not shown in the UI); kept for backwards compatibility.
         if (($prefs['telegram'] ?? false)) {
             $this->telegramEvent($type, $title . ($body ? "\n" . $body : ''));
         }
 
         return $note;
+    }
+
+    /**
+     * Is a channel allowed for this event? Channel master switch + event cell
+     * (`event_channel`), falling back to the legacy event flag when unset.
+     */
+    private function allows(array $prefs, ?string $prefKey, string $channel): bool
+    {
+        $channelOn = (bool) ($prefs[$channel] ?? in_array($channel, ['in_app', 'email'], true));
+        if (!$channelOn) {
+            return false;
+        }
+        if ($prefKey === null) {
+            return true;
+        }
+        $cell = $prefKey . '_' . $channel;
+        if (array_key_exists($cell, $prefs)) {
+            return (bool) $prefs[$cell];
+        }
+
+        return (bool) ($prefs[$prefKey] ?? true);
     }
 
     /** Notify all admins (in-app). Optionally telegram. */
@@ -139,16 +175,7 @@ class NotifyService
             }
         }
 
-        // SMS (opt-in pref + Twilio configured in Settings → Sms)
-        try {
-            if ($shipment->user_id && $shipment->user) {
-                $prefs = $shipment->user->notificationPrefs();
-                if (($prefs['sms'] ?? false) && ($prefs['delivered'] ?? true) && in_array($type, ['delivered', 'exception'], true) && $shipment->user->phone) {
-                    app(SmsService::class)->send($shipment->user->phone, $title . ' — ' . $vars['status'] . '. Track: ' . url('/portal/track?number=' . $shipment->tracking_number));
-                }
-            }
-        } catch (\Throwable) {
-        }
+        // SMS fan-out for the owner is handled inside push() (per-event preference matrix).
 
         $this->telegramEvent($type, $title . "\n" . ((string) $shipment->tracking_number) . ($body ? "\n" . $body : ''));
     }

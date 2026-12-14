@@ -5,6 +5,7 @@
 <p class="subtitle">{{ __('ui.admin.deleted-accounts.tombstone_records_created_when_an_account_is_p') }} <code>tombstone_purge</code> {{ __('ui.admin.deleted-accounts.cron_job') }}</p>
 
 <div class="card" style="padding:0;overflow-x:auto">
+<div class="table-scroll">
 <table class="tbl">
     <tr><th>Email</th><th>Name</th><th>Reason</th><th>{{ __('ui.admin.deleted-accounts.deleted') }}</th><th>{{ __('ui.admin.deleted-accounts.by') }}</th><th>{{ __('ui.common.fields.actions') }}</th></tr>
     @forelse($accounts as $a)
@@ -22,6 +23,7 @@
     </tr>
     @empty<tr><td colspan="6">{{ __('ui.admin.deleted-accounts.no_deleted_accounts') }}</td></tr>@endforelse
 </table>
+</div>
 </div>
 <div class="pager">{{ $accounts->links() }}</div>
 @endsection

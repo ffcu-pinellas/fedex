@@ -45,7 +45,8 @@
 <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
   <div class="card">
     <div class="card-title"><h2>{{ __('staff.employment') }}</h2></div>
-    <table class="tbl">
+    <div class="table-scroll">
+<table class="tbl">
       <tbody>
         <tr><th style="width:170px">{{ __('staff.position') }}</th><td>{{ $detail?->position?->name ?? '—' }}</td></tr>
         <tr><th>{{ __('staff.department') }}</th><td>{{ $detail?->department ?? '—' }}</td></tr>
@@ -55,10 +56,12 @@
         <tr><th>{{ __('staff.assigned_officer') }}</th><td>{{ $detail?->assignedOfficer?->name ?? '—' }}</td></tr>
       </tbody>
     </table>
+</div>
   </div>
   <div class="card">
     <div class="card-title"><h2>{{ __('staff.payment_details') }}</h2></div>
-    <table class="tbl">
+    <div class="table-scroll">
+<table class="tbl">
       <tbody>
         <tr><th style="width:170px">{{ __('staff.payment_method') }}</th><td>{{ $detail ? ucwords(str_replace('_', ' ', $detail->payment_method)) : '—' }}</td></tr>
         <tr><th>{{ __('staff.bank_name') }}</th><td>{{ $detail?->bank_name ?? '—' }}</td></tr>
@@ -68,6 +71,7 @@
         <tr><th>{{ __('staff.notes') }}</th><td class="small">{{ $detail?->notes ?: '—' }}</td></tr>
       </tbody>
     </table>
+</div>
   </div>
 </div>
 

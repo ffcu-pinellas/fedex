@@ -110,5 +110,103 @@
         if (!window.confirm(form.getAttribute('data-confirm'))) e.preventDefault();
       });
     });
+
+    /* ---- tabs (progressive enhancement; panels stay visible without JS) ---- */
+    document.querySelectorAll('[data-tabs]').forEach(function (group) {
+      var buttons = Array.prototype.slice.call(group.querySelectorAll('[data-tab-target]'));
+      var panels = Array.prototype.slice.call(group.querySelectorAll('[data-tab]'));
+      if (!buttons.length || !panels.length) return;
+      var names = buttons.map(function (b) { return b.getAttribute('data-tab-target'); });
+
+      function activate(name, focus) {
+        if (names.indexOf(name) === -1) name = names[0];
+        buttons.forEach(function (b) {
+          var on = b.getAttribute('data-tab-target') === name;
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-selected', on ? 'true' : 'false');
+          b.tabIndex = on ? 0 : -1;
+          if (on && focus) b.focus();
+        });
+        panels.forEach(function (p) {
+          var on = p.getAttribute('data-tab') === name;
+          p.classList.toggle('active', on);
+          p.hidden = !on;
+        });
+      }
+
+      group.classList.add('ready');
+      var hash = window.location.hash.replace(/^#/, '');
+      var initial = '';
+      if (hash.indexOf('panel-') === 0) initial = hash.slice(6);
+      else if (hash.indexOf('tab-') === 0) initial = hash.slice(4);
+      activate(initial || names[0], false);
+
+      buttons.forEach(function (b, i) {
+        b.addEventListener('click', function () {
+          var name = b.getAttribute('data-tab-target');
+          activate(name, false);
+          if (window.history && window.history.replaceState) {
+            window.history.replaceState(null, '', '#panel-' + name);
+          }
+        });
+        b.addEventListener('keydown', function (e) {
+          var next = null;
+          if (e.key === 'ArrowRight') next = (i + 1) % buttons.length;
+          else if (e.key === 'ArrowLeft') next = (i - 1 + buttons.length) % buttons.length;
+          else if (e.key === 'Home') next = 0;
+          else if (e.key === 'End') next = buttons.length - 1;
+          if (next !== null) {
+            e.preventDefault();
+            activate(buttons[next].getAttribute('data-tab-target'), true);
+          }
+        });
+      });
+
+      document.querySelectorAll('a[data-tab-link]').forEach(function (a) {
+        if (a.closest('[data-tabs]') !== group) return;
+        a.addEventListener('click', function () {
+          activate(a.getAttribute('data-tab-link'), false);
+        });
+      });
+
+      window.addEventListener('hashchange', function () {
+        var h = window.location.hash.replace(/^#/, '');
+        if (h.indexOf('panel-') === 0) activate(h.slice(6), false);
+      });
+    });
+
+    /* ---- expiry countdown (approvals inbox) ------------------------- */
+    var countdowns = document.querySelectorAll('[data-countdown][data-expires-at]');
+    if (countdowns.length) {
+      var formatLeft = function (ms) {
+        if (ms <= 0) return null;
+        var s = Math.floor(ms / 1000);
+        var d = Math.floor(s / 86400); s -= d * 86400;
+        var h = Math.floor(s / 3600); s -= h * 3600;
+        var m = Math.floor(s / 60);
+        if (d > 0) return d + 'd ' + h + 'h';
+        if (h > 0) return h + 'h ' + m + 'm';
+        return Math.max(1, m) + 'm';
+      };
+      var tickCountdowns = function () {
+        var now = Date.now();
+        countdowns.forEach(function (el) {
+          var at = Date.parse(el.getAttribute('data-expires-at'));
+          if (isNaN(at)) return;
+          var left = formatLeft(at - now);
+          var prefix = el.getAttribute('data-prefix') || '';
+          var expired = el.getAttribute('data-expired-label') || 'Expired';
+          if (left === null) {
+            el.textContent = expired;
+            el.classList.add('expired');
+          } else {
+            el.textContent = prefix + ' ' + left;
+            el.classList.remove('expired');
+          }
+        });
+      };
+      tickCountdowns();
+      setInterval(tickCountdowns, 30000);
+    }
   });
 })();

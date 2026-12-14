@@ -9,6 +9,7 @@ use App\Models\DeletedAccount;
 use App\Models\Location;
 use App\Models\PaymentCapture;
 use App\Models\PendingAction;
+use App\Models\Service;
 use App\Models\Setting;
 use App\Models\Shipment;
 use App\Models\StaffPayoutRequest;
@@ -19,6 +20,8 @@ use App\Models\TrackingNumber;
 use App\Models\User;
 use App\Services\ActivityNotifier;
 use App\Services\BackupService;
+use App\Services\ShipmentDocumentService;
+use App\Services\ShipmentService;
 use App\Services\TelegramApprovalService;
 use App\Services\TelegramService;
 use Illuminate\Database\QueryException;
@@ -97,6 +100,9 @@ class TelegramWebhookController extends Controller
         '/toggle' => 'cmdToggle',
         '/setup' => 'cmdSetup',
         '/test' => 'cmdTest',
+        '/newshipment' => 'cmdNewShipment',
+        '/createshipment' => 'cmdNewShipment',
+        '/cancel' => 'cmdCancel',
     ];
 
     /**
@@ -109,12 +115,22 @@ class TelegramWebhookController extends Controller
         'rej' => 'cbPendingLegacyReject',   // legacy rej:<id>
         'claim' => 'cbClaim',         // claim:approve:<id> / claim:reject:<id>
         'payout' => 'cbPayout',       // payout:approve:<id> / payout:reject:<id>
+        'wsvc' => 'cbWizardService',  // wsvc:<service_id|0>  (shipment wizard, step 2)
+        'wconf' => 'cbWizardConfirm', // wconf:create / wconf:cancel (shipment wizard, step 7)
     ];
+
+    /** Interactive /newshipment wizard: state TTL and step order. */
+    private const WIZARD_TTL_MINUTES = 15;
+    private const WIZARD_STEPS = ['email', 'service', 'sender', 'recipient', 'package', 'value', 'confirm'];
+
+    /** Allowed vocabulary for the wizard "contents" field (matches Shipment::contents_type). */
+    private const WIZARD_CONTENT_TYPES = ['merchandise', 'documents', 'gift', 'perishable', 'sample', 'personal_effects', 'return', 'repair', 'other'];
 
     public function __construct(
         private TelegramService $telegram,
         private TelegramApprovalService $approvals,
         private BackupService $backup,
+        private ShipmentDocumentService $documents,
     ) {}
 
     public function handle(Request $request): JsonResponse
@@ -274,6 +290,12 @@ class TelegramWebhookController extends Controller
             'from' => $actor,
             'text' => mb_substr($text, 0, 120),
         ]);
+
+        // Interactive shipment wizard owns free text (and /skip) while its state
+        // is alive; registered commands such as /cancel or /status still work.
+        if ($this->handleWizardInput($message, $chatId, $actor, $text)) {
+            return 'message:shipment_wizard';
+        }
 
         if ($this->handleReplyToApproval($message, $chatId, $actor, $text)) {
             return 'message:reply_approval';
@@ -1023,6 +1045,693 @@ class TelegramWebhookController extends Controller
     }
 
     // ------------------------------------------------------------------
+    // Shipment creation wizard (/newshipment · /createshipment · /cancel)
+    // ------------------------------------------------------------------
+
+    /**
+     * Start the interactive shipment wizard.
+     *
+     * Authorization: the webhook already enforces the chat allow-list; on top of
+     * that this requires a mapped, active staff account (admin / super_admin /
+     * officer) so the shipment is always created by a known actor. Mapping is
+     * read from the optional `telegram_actor_map` setting
+     * ("@username=staff@example.com" pairs), then a staff e-mail local part that
+     * matches the Telegram username, then the operations-chat owner (first
+     * active super admin) for single-operator installs.
+     */
+    private function cmdNewShipment(string $args, string $chatId, string $actor, string $text): string
+    {
+        $user = $this->wizardActor($actor);
+        if (! $user) {
+            return "⚠️ Shipment creation from Telegram needs a mapped staff account.\n"
+                . 'Add telegram_actor_map=@username=staff@example.com in Admin → Settings and retry, or create the shipment in Admin → Shipments.';
+        }
+
+        $restarted = $this->wizardStateFor($chatId, $actor) !== null;
+        $state = [
+            'step' => 'email',
+            'data' => [],
+            'actor' => $actor,
+            'actor_user_id' => $user->id,
+        ];
+        $this->putWizardState($chatId, $actor, $state);
+        $this->sendWizardStep($chatId, $state);
+
+        return $restarted ? '♻️ Restarted the shipment wizard.' : '';
+    }
+
+    private function cmdCancel(string $args, string $chatId, string $actor, string $text): string
+    {
+        if ($this->wizardStateFor($chatId, $actor) === null) {
+            return 'Nothing to cancel.';
+        }
+        $this->forgetWizardState($chatId, $actor);
+
+        return '❌ Shipment creation cancelled. No shipment was created.';
+    }
+
+    private function wizardKey(string $chatId, string $actor): string
+    {
+        return 'telegram_shipment_wizard:' . $chatId . ':' . md5($actor);
+    }
+
+    private function wizardStateFor(string $chatId, string $actor): ?array
+    {
+        try {
+            $state = Cache::get($this->wizardKey($chatId, $actor));
+        } catch (Throwable) {
+            return null;
+        }
+
+        return is_array($state) && isset($state['step']) ? $state : null;
+    }
+
+    private function putWizardState(string $chatId, string $actor, array $state): void
+    {
+        $state['updated_at'] = now()->toIso8601String();
+        try {
+            Cache::put($this->wizardKey($chatId, $actor), $state, now()->addMinutes(self::WIZARD_TTL_MINUTES));
+        } catch (Throwable $e) {
+            Log::warning('telegram shipment wizard cache write failed', ['error' => $this->telegram->redact($e->getMessage())]);
+        }
+    }
+
+    private function forgetWizardState(string $chatId, string $actor): void
+    {
+        try {
+            Cache::forget($this->wizardKey($chatId, $actor));
+        } catch (Throwable) {
+            // cache failures must never break the webhook.
+        }
+    }
+
+    /** Resolve the staff User behind a Telegram actor (null = not authorized). */
+    private function wizardActor(string $actor): ?User
+    {
+        $username = mb_strtolower(ltrim(trim($actor), '@'));
+
+        // 1. Explicit mapping: "username=email" pairs (also usable from env config).
+        $map = trim((string) Setting::getValue('telegram_actor_map', ''));
+        if ($map === '') {
+            $map = trim((string) (config('services.telegram.actor_map') ?: ''));
+        }
+        if ($map !== '') {
+            foreach (preg_split('/[\s,;]+/', $map) ?: [] as $pair) {
+                if (! str_contains($pair, '=')) {
+                    continue;
+                }
+                [$key, $email] = explode('=', $pair, 2);
+                if (mb_strtolower(ltrim(trim($key), '@')) === $username && $username !== '') {
+                    $user = User::where('email', mb_strtolower(trim($email)))->first();
+
+                    return ($user && $user->is_active && $user->isStaff()) ? $user : null;
+                }
+            }
+
+            return null; // mapping configured but this actor is not in it
+        }
+
+        // 2. Telegram username matches a staff e-mail local part.
+        if ($username !== '') {
+            $user = User::whereIn('role', ['super_admin', 'admin', 'officer'])
+                ->where('is_active', true)
+                ->where('email', 'like', $username . '@%')
+                ->first();
+            if ($user) {
+                return $user;
+            }
+        }
+
+        // 3. Single-operator installs: the allow-listed operations chat belongs to
+        //    the top active super admin (else the first active staff account).
+        return User::where('role', 'super_admin')->where('is_active', true)->orderBy('id')->first()
+            ?: User::where('role', 'admin')->where('is_active', true)->orderBy('id')->first()
+            ?: User::where('role', 'officer')->where('is_active', true)->orderBy('id')->first();
+    }
+
+    /** @return array<int, array<int, array{text:string, callback_data:string}>> */
+    private function wizardServiceButtons(): array
+    {
+        $buttons = [];
+        $row = [];
+        foreach (Service::where('is_active', true)->orderBy('sort_order')->orderBy('name')->get() as $service) {
+            $row[] = [
+                'text' => mb_substr(trim($service->code . ' · ' . $service->name), 0, 60),
+                'callback_data' => 'wsvc:' . $service->id,
+            ];
+            if (count($row) === 2) {
+                $buttons[] = $row;
+                $row = [];
+            }
+        }
+        if ($row !== []) {
+            $buttons[] = $row;
+        }
+        $buttons[] = [['text' => 'No service (manual)', 'callback_data' => 'wsvc:0']];
+
+        return $buttons;
+    }
+
+    private function wizardPrompt(array $state): string
+    {
+        $step = (string) ($state['step'] ?? 'email');
+        $index = array_search($step, self::WIZARD_STEPS, true);
+        $number = $index === false ? 1 : $index + 1;
+        $head = '🧾 New shipment — step ' . $number . '/' . count(self::WIZARD_STEPS) . ' · ';
+
+        return match ($step) {
+            'email' => $head . "customer e-mail\n\nSend the customer's e-mail address. Existing accounts are linked to the shipment; unknown addresses become a guest shipment that still receives the PDFs.\n\n/cancel to abort.",
+            'service' => $head . "service\n\nChoose the shipping service with the buttons below, type its code (e.g. PO) or /skip for no service.",
+            'sender' => $head . "sender\n\nFormat: Name | Phone | Address | City | State | ZIP | Country\nExample: Acme Corp | +1 901 555 0100 | 1 FedEx Pkwy | Memphis | TN | 38120 | US\nBlank optional parts are fine. /cancel to abort.",
+            'recipient' => $head . "recipient\n\nFormat: Name | Phone | Address | City | State | ZIP | Country\nExample: Joseph Mounts | +1 302 555 0142 | 131 Beaver Pond Rd | Harrington | DE | 19952 | US\nBlank optional parts are fine. /cancel to abort.",
+            'package' => $head . "package\n\nFormat: weight kg | length cm | width cm | height cm | pieces\nExample: 2.5 | 30 | 20 | 10 | 1\nWeight is required; dimensions and pieces are optional (default 1 piece).",
+            'value' => $head . "declared value & contents\n\nFormat: declared value USD | contents\nExample: 250 | Documents\n/skip to continue without a declared value.",
+            'confirm' => $this->wizardSummary($state),
+            default => $head . "customer e-mail\n\nSend the customer's e-mail address or /cancel.",
+        };
+    }
+
+    private function wizardSummary(array $state): string
+    {
+        $data = is_array($state['data'] ?? null) ? $state['data'] : [];
+        $service = ! empty($data['service_id']) ? Service::find((int) $data['service_id']) : null;
+        $from = trim(implode(', ', array_filter([
+            (string) ($data['sender_name'] ?? ''),
+            (string) ($data['sender_address'] ?? ''),
+            trim(($data['sender_city'] ?? '') . ' ' . ($data['sender_state'] ?? '') . ' ' . ($data['sender_postal'] ?? '')),
+            strtoupper((string) ($data['sender_country'] ?? 'US')),
+        ])));
+        $to = trim(implode(', ', array_filter([
+            (string) ($data['recipient_name'] ?? ''),
+            (string) ($data['recipient_address'] ?? ''),
+            trim(($data['recipient_city'] ?? '') . ' ' . ($data['recipient_state'] ?? '') . ' ' . ($data['recipient_postal'] ?? '')),
+            strtoupper((string) ($data['recipient_country'] ?? 'US')),
+        ])));
+        $dims = array_filter([$data['length_cm'] ?? null, $data['width_cm'] ?? null, $data['height_cm'] ?? null], fn ($v) => $v !== null && $v !== '');
+        $package = ($data['weight_kg'] ?? '—') . ' kg · ' . (int) ($data['packages'] ?? 1) . ' package(s)'
+            . ($dims !== [] ? ' · ' . implode(' × ', $dims) . ' cm' : '');
+        $declared = isset($data['declared_value']) && $data['declared_value'] !== null
+            ? '$' . number_format((float) $data['declared_value'], 2)
+            : '—';
+        $contents = trim((string) ($data['contents_detail'] ?? $data['contents_type'] ?? ''));
+
+        return implode("\n", [
+            '🧾 New shipment — step 7/7 · confirm',
+            '',
+            'Customer: ' . (string) ($data['email'] ?? '—') . (($data['user_id'] ?? null) ? ' (account)' : ' (guest)'),
+            'Service: ' . ($service?->name ?? 'manual / no service'),
+            'From: ' . ($from !== '' ? $from : '—'),
+            'To: ' . ($to !== '' ? $to : '—'),
+            'Package: ' . $package,
+            'Declared: ' . $declared . ($contents !== '' ? ' · contents: ' . $contents : ''),
+            '',
+            'After creation the label, receipt and tracking-summary PDFs are uploaded here and e-mailed to the customer.',
+            '',
+            'Tap ✅ Create shipment to confirm, or ❌ Cancel to discard.',
+        ]);
+    }
+
+    private function sendWizardStep(string $chatId, array $state): void
+    {
+        $step = (string) ($state['step'] ?? 'email');
+        if ($step === 'service') {
+            $this->telegram->sendWithButtons($this->wizardPrompt($state), $this->wizardServiceButtons(), $chatId);
+
+            return;
+        }
+        if ($step === 'confirm') {
+            $this->telegram->sendWithButtons($this->wizardSummary($state), [[
+                ['text' => '✅ Create shipment', 'callback_data' => 'wconf:create'],
+                ['text' => '❌ Cancel', 'callback_data' => 'wconf:cancel'],
+            ]], $chatId);
+
+            return;
+        }
+        $this->telegram->send($this->wizardPrompt($state), $chatId);
+    }
+
+    /**
+     * Consume a plain-text (or /skip) reply while the wizard is active.
+     * Returns false when the message is a different command and should be
+     * dispatched through the normal command registry.
+     */
+    private function handleWizardInput(array $message, string $chatId, string $actor, string $text): bool
+    {
+        $state = $this->wizardStateFor($chatId, $actor);
+        if ($state === null) {
+            return false;
+        }
+
+        $parsed = $this->parseCommand($text);
+        $command = $parsed[0] ?? null;
+        if ($command !== null && $command !== '/skip') {
+            return false;
+        }
+        $isSkip = $command === '/skip';
+        $input = $isSkip ? '' : trim($text);
+        $step = (string) ($state['step'] ?? 'email');
+        $data = is_array($state['data'] ?? null) ? $state['data'] : [];
+        $advance = function (string $nextStep) use (&$state, $chatId, $actor): void {
+            $state['step'] = $nextStep;
+            $this->putWizardState($chatId, $actor, $state);
+            $this->sendWizardStep($chatId, $state);
+        };
+
+        if ($step === 'email') {
+            if ($isSkip) {
+                $this->telegram->send('An e-mail address is required so the customer receives the documents. Send a valid e-mail or /cancel.', $chatId);
+
+                return true;
+            }
+            $email = mb_strtolower($input);
+            if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                $this->telegram->send("That doesn't look like an e-mail address. Please send a valid one (e.g. name@example.com) or /cancel.", $chatId);
+
+                return true;
+            }
+            $user = User::where('email', $email)->first();
+            $data['email'] = $email;
+            $data['user_id'] = $user?->id;
+            $data['customer_name'] = $user?->name;
+            if ($user) {
+                $data['sender_name'] = $data['sender_name'] ?? $user->name;
+                $data['sender_phone'] = $data['sender_phone'] ?? $user->phone;
+                $data['sender_email'] = $user->email;
+            } else {
+                $data['sender_email'] = $email;
+            }
+            $state['data'] = $data;
+            $advance('service');
+
+            return true;
+        }
+
+        if ($step === 'service') {
+            if ($isSkip || $input === '') {
+                $data['service_id'] = null;
+                $state['data'] = $data;
+                $advance('sender');
+
+                return true;
+            }
+            $service = $this->resolveWizardService($input);
+            if (! $service) {
+                $this->telegram->sendWithButtons(
+                    'I could not match "' . mb_substr($input, 0, 40) . '" to an active service. Choose one below, type a code (e.g. PO) or /skip.',
+                    $this->wizardServiceButtons(),
+                    $chatId
+                );
+
+                return true;
+            }
+            $data['service_id'] = $service->id;
+            $data['service_name'] = $service->name;
+            $state['data'] = $data;
+            $advance('sender');
+
+            return true;
+        }
+
+        if ($step === 'sender' || $step === 'recipient') {
+            if ($isSkip) {
+                $this->telegram->send(ucfirst($step) . ' name is required. Send: Name | Phone | Address | City | State | ZIP | Country', $chatId);
+
+                return true;
+            }
+            $parts = $this->wizardParts($input);
+            $name = (string) ($parts[0] ?? '');
+            if ($name === '' || mb_strlen($name) > 255) {
+                $this->telegram->send(ucfirst($step) . ' name is required. Format: Name | Phone | Address | City | State | ZIP | Country', $chatId);
+
+                return true;
+            }
+            $country = strtoupper(trim((string) ($parts[6] ?? '')));
+            if (! preg_match('/^[A-Z]{2}$/', $country)) {
+                $country = 'US';
+            }
+            $prefix = $step;
+            $data[$prefix . '_name'] = mb_substr($name, 0, 255);
+            $data[$prefix . '_phone'] = $this->wizardNullable((string) ($parts[1] ?? ''), 30) ?: ($data[$prefix . '_phone'] ?? null);
+            $data[$prefix . '_address'] = $this->wizardNullable((string) ($parts[2] ?? ''), 255);
+            $data[$prefix . '_city'] = $this->wizardNullable((string) ($parts[3] ?? ''), 100);
+            $data[$prefix . '_state'] = $this->wizardNullable((string) ($parts[4] ?? ''), 50);
+            $data[$prefix . '_postal'] = $this->wizardNullable((string) ($parts[5] ?? ''), 20);
+            $data[$prefix . '_country'] = $country;
+            $state['data'] = $data;
+            $advance($step === 'sender' ? 'recipient' : 'package');
+
+            return true;
+        }
+
+        if ($step === 'package') {
+            $parts = $this->wizardParts($input);
+            $weight = trim((string) ($parts[0] ?? ''));
+            if ($isSkip || $weight === '' || ! is_numeric($weight) || (float) $weight <= 0) {
+                $this->telegram->send('Weight is required (kg, greater than 0). Format: weight | length | width | height | pieces — e.g. 2.5 | 30 | 20 | 10 | 1', $chatId);
+
+                return true;
+            }
+            $dimensions = [];
+            foreach ([1, 2, 3] as $index) {
+                $raw = trim((string) ($parts[$index] ?? ''));
+                if ($raw === '') {
+                    $dimensions[] = null;
+                    continue;
+                }
+                if (! is_numeric($raw) || (float) $raw <= 0) {
+                    $this->telegram->send('Dimensions must be positive numbers in cm (or left blank). Format: weight | length | width | height | pieces — e.g. 2.5 | 30 | 20 | 10 | 1', $chatId);
+
+                    return true;
+                }
+                $dimensions[] = round((float) $raw, 2);
+            }
+            $pieces = (int) ($parts[4] ?? '');
+            $data['weight_kg'] = round((float) $weight, 2);
+            $data['length_cm'] = $dimensions[0] ?? null;
+            $data['width_cm'] = $dimensions[1] ?? null;
+            $data['height_cm'] = $dimensions[2] ?? null;
+            $data['packages'] = $pieces > 0 ? min($pieces, 100) : 1;
+            $state['data'] = $data;
+            $advance('value');
+
+            return true;
+        }
+
+        if ($step === 'value') {
+            if ($isSkip || $input === '') {
+                $data['declared_value'] = null;
+                $data['contents_type'] = null;
+                $data['contents_detail'] = null;
+                $state['data'] = $data;
+                $advance('confirm');
+
+                return true;
+            }
+            $parts = $this->wizardParts($input);
+            $declared = trim((string) ($parts[0] ?? ''));
+            if ($declared !== '' && (! is_numeric($declared) || (float) $declared < 0)) {
+                $this->telegram->send('Declared value must be a number (USD, 0 or more). Format: declared value | contents — e.g. 250 | Documents, or /skip.', $chatId);
+
+                return true;
+            }
+            $contents = trim(implode(' | ', array_slice($parts, 1)));
+            $data['declared_value'] = $declared === '' ? null : round((float) $declared, 2);
+            if ($contents === '') {
+                $data['contents_type'] = null;
+                $data['contents_detail'] = null;
+            } else {
+                $normalized = mb_strtolower(preg_replace('/\s+/', ' ', $contents) ?? $contents);
+                $match = null;
+                foreach (self::WIZARD_CONTENT_TYPES as $type) {
+                    if ($normalized === $type || $normalized === str_replace('_', ' ', $type)) {
+                        $match = $type;
+                        break;
+                    }
+                }
+                $data['contents_type'] = $match ?? 'other';
+                $data['contents_detail'] = ($match === null || $match === 'other') ? mb_substr($contents, 0, 255) : null;
+            }
+            $state['data'] = $data;
+            $advance('confirm');
+
+            return true;
+        }
+
+        if ($step === 'confirm') {
+            $response = mb_strtolower(trim($text));
+            if ($isSkip) {
+                $this->telegram->sendWithButtons('Tap ✅ Create shipment to create it, or ❌ Cancel to discard.', [[
+                    ['text' => '✅ Create shipment', 'callback_data' => 'wconf:create'],
+                    ['text' => '❌ Cancel', 'callback_data' => 'wconf:cancel'],
+                ]], $chatId);
+
+                return true;
+            }
+            if (in_array($response, ['create', 'confirm', 'yes', 'ok'], true)) {
+                $this->confirmWizardCreate($state, $chatId, $actor, 0);
+
+                return true;
+            }
+            if (in_array($response, ['cancel', 'no'], true)) {
+                $this->forgetWizardState($chatId, $actor);
+                $this->telegram->send('❌ Shipment creation cancelled. No shipment was created.', $chatId);
+
+                return true;
+            }
+            $this->telegram->sendWithButtons('Tap ✅ Create shipment to create it, or ❌ Cancel to discard.', [[
+                ['text' => '✅ Create shipment', 'callback_data' => 'wconf:create'],
+                ['text' => '❌ Cancel', 'callback_data' => 'wconf:cancel'],
+            ]], $chatId);
+
+            return true;
+        }
+
+        return false;
+    }
+
+    private function resolveWizardService(string $input): ?Service
+    {
+        $input = trim($input);
+        if ($input === '') {
+            return null;
+        }
+        if (ctype_digit($input)) {
+            return Service::where('is_active', true)->find((int) $input);
+        }
+        $code = strtoupper($input);
+        $service = Service::where('is_active', true)->where('code', $code)->first();
+        if ($service) {
+            return $service;
+        }
+        $service = Service::where('is_active', true)->whereRaw('LOWER(name) = ?', [mb_strtolower($input)])->first();
+
+        return $service ?: Service::where('is_active', true)->where('name', 'like', '%' . $input . '%')->first();
+    }
+
+    /** @return string[] pipe-separated fields, trimmed */
+    private function wizardParts(string $input): array
+    {
+        return array_map(fn ($part) => trim((string) $part), explode('|', $input));
+    }
+
+    private function wizardNullable(string $value, int $max): ?string
+    {
+        $value = trim((string) preg_replace('/\s+/', ' ', $value));
+        if ($value === '') {
+            return null;
+        }
+
+        return mb_substr($value, 0, $max);
+    }
+
+    private function cbWizardService(array $parts, string $chatId, int $messageId, string $callbackId, string $actor): void
+    {
+        $state = $this->wizardStateFor($chatId, $actor);
+        if ($state === null) {
+            $this->telegram->answerCallback($callbackId, 'No active shipment wizard — send /newshipment.');
+
+            return;
+        }
+        if (($state['step'] ?? '') !== 'service') {
+            $this->telegram->answerCallback($callbackId, 'Service already chosen — continue the current step.');
+
+            return;
+        }
+
+        $serviceId = (int) ($parts[1] ?? 0);
+        $service = $serviceId > 0 ? Service::where('is_active', true)->find($serviceId) : null;
+        if ($serviceId > 0 && ! $service) {
+            $this->telegram->answerCallback($callbackId, 'That service is no longer available.');
+
+            return;
+        }
+
+        $data = is_array($state['data'] ?? null) ? $state['data'] : [];
+        $data['service_id'] = $service?->id;
+        if ($service) {
+            $data['service_name'] = $service->name;
+        }
+        $state['data'] = $data;
+        $state['step'] = 'sender';
+        $this->putWizardState($chatId, $actor, $state);
+
+        $this->telegram->answerCallback($callbackId, $service ? 'Service selected: ' . $service->name : 'No service selected.');
+        $this->telegram->editMessage($chatId, $messageId, '✅ Service: ' . ($service?->name ?? 'none (manual)'), ['inline_keyboard' => []]);
+        $this->sendWizardStep($chatId, $state);
+    }
+
+    private function cbWizardConfirm(array $parts, string $chatId, int $messageId, string $callbackId, string $actor): void
+    {
+        $verb = mb_strtolower((string) ($parts[1] ?? ''));
+        $state = $this->wizardStateFor($chatId, $actor);
+        if ($state === null) {
+            $this->telegram->answerCallback($callbackId, 'This wizard expired — send /newshipment to start again.');
+
+            return;
+        }
+        if (($state['step'] ?? '') !== 'confirm') {
+            $this->telegram->answerCallback($callbackId, 'Finish the current step first.');
+
+            return;
+        }
+
+        if ($verb === 'cancel') {
+            $this->forgetWizardState($chatId, $actor);
+            $this->telegram->answerCallback($callbackId, 'Cancelled.');
+            $this->telegram->editMessage($chatId, $messageId, '❌ Shipment creation cancelled. No shipment was created.', ['inline_keyboard' => []]);
+
+            return;
+        }
+
+        $this->telegram->answerCallback($callbackId, 'Creating shipment…', true);
+        $this->telegram->editMessage($chatId, $messageId, '⏳ Creating the shipment and generating label, receipt and tracking summary…', ['inline_keyboard' => []]);
+        $this->confirmWizardCreate($state, $chatId, $actor, $messageId);
+    }
+
+    private function confirmWizardCreate(array $state, string $chatId, string $actor, int $messageId): void
+    {
+        $result = $this->createShipmentFromWizard($state, $chatId, $actor);
+
+        if ($result['ok']) {
+            // Edit the confirmation card to a short marker (best effort) and send
+            // the detailed success message as a fresh message so it is never lost
+            // if the original card was scrolled away or deleted.
+            if ($messageId > 0) {
+                $this->telegram->editMessage($chatId, $messageId, '✅ Shipment created — details in the message below.');
+            }
+            $this->telegram->send($result['message'], $chatId);
+
+            return;
+        }
+
+        if ($messageId > 0) {
+            $this->telegram->editMessage($chatId, $messageId, $result['message']);
+        } else {
+            $this->telegram->send($result['message'], $chatId);
+        }
+    }
+
+    /**
+     * Create the shipment via ShipmentService::createShipment (admin actor),
+     * audit it, push the three PDFs to Telegram and e-mail them to the customer.
+     *
+     * @return array{ok:bool, message:string, shipment?:Shipment}
+     */
+    private function createShipmentFromWizard(array $state, string $chatId, string $actor): array
+    {
+        $data = is_array($state['data'] ?? null) ? $state['data'] : [];
+        $actorUser = User::find((int) ($state['actor_user_id'] ?? 0));
+        if (! $actorUser || ! $actorUser->is_active || ! $actorUser->isStaff()) {
+            return [
+                'ok' => false,
+                'message' => '⚠️ Your linked staff account is no longer active. Update telegram_actor_map and restart with /newshipment.',
+            ];
+        }
+
+        $owner = ! empty($data['user_id']) ? User::find((int) $data['user_id']) : null;
+        $service = ! empty($data['service_id']) ? Service::where('is_active', true)->find((int) $data['service_id']) : null;
+        $isGuest = $owner === null;
+
+        $payload = [
+            'sender_name' => (string) ($data['sender_name'] ?? ''),
+            'sender_phone' => $data['sender_phone'] ?? null,
+            'sender_address' => $data['sender_address'] ?? null,
+            'sender_city' => $data['sender_city'] ?? null,
+            'sender_state' => $data['sender_state'] ?? null,
+            'sender_postal' => $data['sender_postal'] ?? null,
+            'sender_country' => $data['sender_country'] ?? 'US',
+            'sender_email' => $data['sender_email'] ?? $data['email'] ?? null,
+            'recipient_name' => (string) ($data['recipient_name'] ?? ''),
+            'recipient_phone' => $data['recipient_phone'] ?? null,
+            'recipient_address' => $data['recipient_address'] ?? null,
+            'recipient_city' => $data['recipient_city'] ?? null,
+            'recipient_state' => $data['recipient_state'] ?? null,
+            'recipient_postal' => $data['recipient_postal'] ?? null,
+            'recipient_country' => $data['recipient_country'] ?? 'US',
+            'weight_kg' => (float) ($data['weight_kg'] ?? 0),
+            'length_cm' => $data['length_cm'] ?? null,
+            'width_cm' => $data['width_cm'] ?? null,
+            'height_cm' => $data['height_cm'] ?? null,
+            'packages' => (int) ($data['packages'] ?? 1),
+            'declared_value' => $data['declared_value'] ?? null,
+            'contents_type' => $data['contents_type'] ?? null,
+            'contents_detail' => $data['contents_detail'] ?? null,
+            'notes' => 'Created from Telegram by ' . $actor,
+        ];
+        if ($isGuest) {
+            $payload['guest_name'] = $data['sender_name'] ?? $data['customer_name'] ?? null;
+            $payload['guest_email'] = $data['email'] ?? null;
+            $payload['guest_phone'] = $data['sender_phone'] ?? null;
+        }
+
+        try {
+            $shipment = ShipmentService::createShipment(
+                $payload,
+                $owner,
+                $actorUser->isOfficer() ? $actorUser : null,
+                $service,
+                $actorUser
+            );
+        } catch (Throwable $e) {
+            Log::error('telegram shipment wizard creation failed', ['error' => $this->telegram->redact($e->getMessage())]);
+
+            return [
+                'ok' => false,
+                'message' => "⚠️ The shipment could not be created — nothing was charged.\n"
+                    . 'Reason: ' . Str::limit($this->telegram->redact($e->getMessage()), 180) . "\n"
+                    . 'Tap ✅ Create shipment to retry, or /cancel.',
+            ];
+        }
+
+        AuditLog::record('shipment.created_telegram', $shipment, [
+            'tracking_number' => $shipment->tracking_number,
+            'by' => $actor,
+            'actor_user_id' => $actorUser->id,
+            'chat_id' => $chatId,
+            'customer_email' => $data['email'] ?? null,
+            'service_id' => $service?->id,
+            'guest' => $isGuest,
+        ]);
+
+        try {
+            ShipmentService::notifyCreated($shipment);
+        } catch (Throwable) {
+            // notification fan-out is best-effort by design.
+        }
+
+        $sent = 0;
+        try {
+            $sent = $this->documents->sendToTelegram($shipment, $chatId);
+        } catch (Throwable $e) {
+            Log::warning('telegram shipment documents failed', ['error' => $this->telegram->redact($e->getMessage())]);
+        }
+
+        $emailed = null;
+        try {
+            $emailed = $this->documents->emailDocuments($shipment);
+        } catch (Throwable $e) {
+            Log::warning('telegram shipment customer e-mail failed', ['error' => $this->telegram->redact($e->getMessage())]);
+        }
+
+        $this->forgetWizardState($chatId, $actor);
+
+        return [
+            'ok' => true,
+            'shipment' => $shipment,
+            'message' => implode("\n", [
+                '✅ Shipment created',
+                'Tracking number: ' . $shipment->tracking_number,
+                'Service: ' . ($service?->name ?? 'manual / no service'),
+                'Customer: ' . ($data['email'] ?? '—') . ($isGuest ? ' (guest)' : ' (account)'),
+                'Route: ' . $shipment->routeSummary(),
+                'Documents uploaded to this chat: ' . $sent . '/3',
+                'Documents e-mailed to customer: ' . ($emailed ?: 'no e-mail on file'),
+                'Admin: ' . url('/portal/admin/shipments/' . $shipment->getKey()),
+            ]),
+        ];
+    }
+
+    // ------------------------------------------------------------------
     // Reply-based approvals + card helpers
     // ------------------------------------------------------------------
 
@@ -1232,6 +1941,8 @@ class TelegramWebhookController extends Controller
             . "/search <text> · /users <email> · /suspend <email> · /activate <email>\n"
             . "/deleteuser <email> (approval) · /toggle <feature> [on|off] (approval)\n"
             . "/payments — manual card charges waiting\n"
+            . "/newshipment (or /createshipment) — create a shipment with the interactive wizard\n"
+            . "/cancel — abort the shipment wizard\n"
             . "/locations: /addlocation CODE | Name | Address | City | ST | ZIP\n"
             . "           /modellocation … · /dellocation CODE\n"
             . "/claim decisions: /approveclaim CL-12 · /rejectclaim CL-12\n"

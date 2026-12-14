@@ -1,34 +1,201 @@
-/* Guest shipping wizard — vanilla ES5, no dependencies. Step navigation + validation,
-   public rate quote (GET portal.ship.quote.public), receipt summaries, submit guard. */
+/* FedEx guest shipping — vanilla ES5, no dependencies.
+   Part 1: shared page chrome (simplified header nav/search, feedback bubble,
+   info-banner close, address-check tooltips, footer toggle, country dial prefix).
+   Part 2: 6-step wizard (validation, progress/rail state, public rate quote
+   GET /portal/api/quote-public, card formatting, guest mirrors, submit guard). */
 (function () {
   'use strict';
+
+  function $(selector, root) { return (root || document).querySelector(selector); }
+  function $$(selector, root) { return Array.prototype.slice.call((root || document).querySelectorAll(selector)); }
+
+  /* ======================================================================
+     Part 1 — page chrome (also runs on the confirmation page, no form there)
+     ====================================================================== */
+  var navToggle = $('[data-guest-nav-toggle]');
+  var primaryNav = document.getElementById('guest-primary-nav');
+  if (navToggle && primaryNav) {
+    navToggle.addEventListener('click', function () {
+      var open = !primaryNav.classList.contains('is-open');
+      primaryNav.classList.toggle('is-open', open);
+      navToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      navToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    });
+    primaryNav.addEventListener('click', function (event) {
+      if (event.target && event.target.closest && event.target.closest('a')) {
+        primaryNav.classList.remove('is-open');
+        navToggle.setAttribute('aria-expanded', 'false');
+      }
+    });
+  }
+
+  var searchToggle = $('[data-guest-search-toggle]');
+  var searchPanel = document.getElementById('guest-search-panel');
+  var searchInput = document.getElementById('guest-site-search');
+  function closeSearch() {
+    if (!searchPanel || !searchToggle) { return; }
+    searchPanel.hidden = true;
+    searchToggle.setAttribute('aria-expanded', 'false');
+  }
+  function openSearch() {
+    if (!searchPanel || !searchToggle) { return; }
+    searchPanel.hidden = false;
+    searchToggle.setAttribute('aria-expanded', 'true');
+    if (searchInput) { searchInput.focus(); }
+  }
+  if (searchToggle && searchPanel) {
+    searchToggle.addEventListener('click', function () {
+      if (searchPanel.hidden) { openSearch(); } else { closeSearch(); }
+    });
+  }
+  $$('[data-guest-search-close]').forEach(function (button) {
+    button.addEventListener('click', function () { closeSearch(); if (searchToggle) { searchToggle.focus(); } });
+  });
+
+  var feedbackToggle = $('[data-guest-feedback]');
+  var feedbackPanel = document.getElementById('guest-feedback-panel');
+  function closeFeedback() {
+    if (!feedbackPanel || !feedbackToggle) { return; }
+    feedbackPanel.hidden = true;
+    feedbackToggle.setAttribute('aria-expanded', 'false');
+  }
+  if (feedbackToggle && feedbackPanel) {
+    feedbackToggle.addEventListener('click', function (event) {
+      event.stopPropagation();
+      var open = feedbackPanel.hidden;
+      feedbackPanel.hidden = !open;
+      feedbackToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    $$('[data-guest-feedback-close]').forEach(function (button) {
+      button.addEventListener('click', function () { closeFeedback(); if (feedbackToggle) { feedbackToggle.focus(); } });
+    });
+    document.addEventListener('click', function (event) {
+      if (feedbackPanel.hidden) { return; }
+      if (feedbackPanel.contains(event.target) || feedbackToggle.contains(event.target)) { return; }
+      closeFeedback();
+    });
+  }
+
+  var bannerClose = $('[data-guest-banner-close]');
+  var infoBanner = document.getElementById('guest-info-banner');
+  if (bannerClose && infoBanner) {
+    bannerClose.addEventListener('click', function () {
+      infoBanner.hidden = true;
+      var intro = $('.guest-ship__intro');
+      if (intro && intro.scrollIntoView) { intro.scrollIntoView({ block: 'start' }); }
+    });
+  }
+
+  /* Address-check "?" tooltips */
+  function closeTooltips(except) {
+    $$('[data-tooltip-toggle]').forEach(function (toggle) {
+      var tip = document.getElementById(toggle.getAttribute('data-tooltip-toggle'));
+      if (!tip || tip === except || tip.hidden) { return; }
+      tip.hidden = true;
+      toggle.setAttribute('aria-expanded', 'false');
+    });
+  }
+  $$('[data-tooltip-toggle]').forEach(function (toggle) {
+    var tip = document.getElementById(toggle.getAttribute('data-tooltip-toggle'));
+    if (!tip) { return; }
+    toggle.addEventListener('click', function (event) {
+      event.stopPropagation();
+      var open = tip.hidden;
+      closeTooltips(tip);
+      tip.hidden = !open;
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    tip.addEventListener('click', function (event) { event.stopPropagation(); });
+  });
+  document.addEventListener('click', function (event) {
+    if (event.target && event.target.closest && event.target.closest('[data-tooltip-toggle]')) { return; }
+    closeTooltips(null);
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Escape') { return; }
+    closeTooltips(null);
+    closeFeedback();
+    closeSearch();
+    if (primaryNav && primaryNav.classList.contains('is-open')) {
+      primaryNav.classList.remove('is-open');
+      if (navToggle) { navToggle.setAttribute('aria-expanded', 'false'); navToggle.focus(); }
+    }
+  });
+
+  /* Footer "Show more about FedEx" toggle */
+  var footerToggle = $('[data-guest-footer-toggle]');
+  var footerContent = document.getElementById('guest-footer-content');
+  var footerLabel = $('[data-footer-toggle-label]');
+  if (footerToggle && footerContent) {
+    footerToggle.addEventListener('click', function () {
+      var open = footerContent.hidden;
+      footerContent.hidden = !open;
+      footerToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (footerLabel) { footerLabel.textContent = open ? 'Show less about FedEx' : 'Show more about FedEx'; }
+    });
+  }
+
+  /* Country dial prefix shown inside the phone fields (sender/recipient). */
+  var DIAL_CODES = {
+    US: '+1', CA: '+1', PR: '+1', GU: '+1', VI: '+1', MX: '+52', GB: '+44', DE: '+49', FR: '+33',
+    IT: '+39', ES: '+34', NL: '+31', BE: '+32', CH: '+41', AT: '+43', IE: '+353', PL: '+48',
+    SE: '+46', NO: '+47', DK: '+45', FI: '+358', PT: '+351', GR: '+30', CZ: '+420', HU: '+36',
+    AU: '+61', NZ: '+64', JP: '+81', KR: '+82', CN: '+86', HK: '+852', TW: '+886', SG: '+65',
+    IN: '+91', BR: '+55', AR: '+54', CL: '+56', CO: '+57', PE: '+51', ZA: '+27', AE: '+971',
+    SA: '+966', IL: '+972', TR: '+90', EG: '+20', NG: '+234', KE: '+254'
+  };
+  function syncDialPrefix(countrySelect) {
+    if (!countrySelect) { return; }
+    var key = countrySelect.name.replace('_country', '');
+    var prefix = $('[data-phone-prefix="' + key + '"]');
+    if (!prefix) { return; }
+    prefix.textContent = DIAL_CODES[countrySelect.value] || '+1';
+  }
+  $$('select[name$="_country"]').forEach(function (select) {
+    syncDialPrefix(select);
+    select.addEventListener('change', function () { syncDialPrefix(select); });
+  });
+
+  /* ======================================================================
+     Part 2 — guest-shipping wizard (only when the form is on the page)
+     ====================================================================== */
   var form = document.getElementById('guest-ship-form');
   if (!form) { return; }
-  var panels = Array.prototype.slice.call(form.querySelectorAll('[data-panel]'));
-  var progress = Array.prototype.slice.call(document.querySelectorAll('.guest-progress [data-goto]'));
-  var railItems = Array.prototype.slice.call(document.querySelectorAll('[data-rail-step]'));
-  var total = panels.length, current = parseInt(form.getAttribute('data-initial-step') || '1', 10) || 1;
+
+  var panels = $$('[data-panel]', form);
+  var progress = $$('.guest-progress [data-goto]');
+  var railItems = $$('[data-rail-step]');
+  var total = panels.length;
+  var current = parseInt(form.getAttribute('data-initial-step') || '1', 10) || 1;
   var quoteUrl = form.getAttribute('data-quote-url') || '';
   var cardCapture = form.getAttribute('data-card-capture') === '1';
-  var quote = null, quoteServiceId = '', quoteTimer = null, quoteSeq = 0;
+  var quote = null, quoteServiceId = '', quoteTimer = null, quoteSeq = 0, serviceQuotes = {}, quoteCache = {};
+  var cardNumber = null, brand = document.getElementById('guest-card-brand');
 
-  function $(s, r) { return (r || document).querySelector(s); }
-  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
-  function field(n) { return form.querySelector('[name="' + n + '"]'); }
-  function val(n) { var e = field(n); return e ? String(e.value || '').trim() : ''; }
-  function num(n) { var v = parseFloat(val(n)); return isNaN(v) ? 0 : v; }
+  function field(name) { return form.querySelector('[name="' + name + '"]'); }
+  function val(name) { var el = field(name); return el ? String(el.value || '').trim() : ''; }
+  function num(name) { var v = parseFloat(val(name)); return isNaN(v) ? 0 : v; }
   function chosenService() { return form.querySelector('input[name="service_id"]:checked'); }
-  function groupOf(e) { return e && e.closest ? e.closest('.fdx-c-form-group') : null; }
+  function groupOf(el) { return el && el.closest ? el.closest('.fdx-c-form-group') : null; }
+
   function setError(name, message) {
     var el = field(name), box = form.querySelector('[data-error-for="' + name + '"]'), group = groupOf(el);
     if (group) { group.classList.add('fdx-c-form-group--is-invalid'); }
     if (el) { el.setAttribute('aria-invalid', 'true'); }
+    if (name === 'service_id') {
+      var list = $('.guest-service-list', form);
+      if (list) { list.classList.add('is-invalid'); }
+    }
     if (box) { box.textContent = message; box.hidden = false; }
   }
   function clearError(name) {
     var el = field(name), box = form.querySelector('[data-error-for="' + name + '"]'), group = groupOf(el);
     if (group) { group.classList.remove('fdx-c-form-group--is-invalid'); }
     if (el) { el.removeAttribute('aria-invalid'); }
+    if (name === 'service_id') {
+      var list = $('.guest-service-list', form);
+      if (list) { list.classList.remove('is-invalid'); }
+    }
     if (box) { box.hidden = true; box.textContent = ''; }
   }
   function syncFloat(el) {
@@ -37,15 +204,148 @@
       group.classList.toggle('fdx-c-form-group--has-value', String(el.value || '').trim() !== '');
     }
   }
-  function showStep(step, moveFocus) {
-    current = Math.min(total, Math.max(1, parseInt(step, 10) || 1));
-    panels.forEach(function (panel) { panel.hidden = parseInt(panel.getAttribute('data-panel'), 10) !== current; });
+
+  /* ----- summaries (rail + review) ----- */
+  function joinParts(parts) {
+    return parts.filter(function (part) { return part !== '' && part !== null && typeof part !== 'undefined'; }).join(', ');
+  }
+  function shortAddress(prefix) {
+    var locality = [val(prefix + '_city'), val(prefix + '_state'), val(prefix + '_postal')].filter(Boolean).join(' ');
+    return joinParts([
+      val(prefix + '_name'), val(prefix + '_company'), val(prefix + '_address'),
+      val(prefix + '_address2'), val(prefix + '_address3'), locality, val(prefix + '_country')
+    ]);
+  }
+  function packageSummary() {
+    var bits = [], contents = field('contents_type');
+    if (val('weight_kg')) { bits.push(val('weight_kg') + ' kg'); }
+    if (val('packages')) { bits.push(val('packages') + ' package' + (num('packages') === 1 ? '' : 's')); }
+    if (val('length_cm') && val('width_cm') && val('height_cm')) {
+      bits.push(val('length_cm') + ' \u00d7 ' + val('width_cm') + ' \u00d7 ' + val('height_cm') + ' cm');
+    }
+    if (contents && contents.selectedIndex >= 0 && contents.value) { bits.push(contents.options[contents.selectedIndex].textContent.trim()); }
+    if (num('declared_value') > 0) { bits.push('Declared value $' + val('declared_value')); }
+    return bits.join(' \u00b7 ');
+  }
+  function serviceSummary() {
+    var chosen = chosenService();
+    if (!chosen) { return ''; }
+    var bits = [chosen.getAttribute('data-service-name') || 'Selected service'];
+    if (quote && quoteServiceId === chosen.value) {
+      bits.push(quote.formatted);
+      if (quote.estimated_days) { bits.push('~' + quote.estimated_days + ' business day' + (parseInt(quote.estimated_days, 10) === 1 ? '' : 's')); }
+    }
+    return bits.join(' \u00b7 ');
+  }
+  function optionsSummary() {
+    var bits = [];
+    if (num('insurance_amount') > 0) { bits.push('Insurance $' + val('insurance_amount')); }
+    if (num('cod_amount') > 0) { bits.push('COD $' + val('cod_amount')); }
+    if (val('delivery_instructions')) { bits.push('Delivery instructions: ' + val('delivery_instructions')); }
+    if (val('billing_ref_po')) { bits.push('PO ' + val('billing_ref_po')); }
+    if (val('notes')) { bits.push('Notes added'); }
+    return bits.join(' \u00b7 ');
+  }
+  var REVIEW_FALLBACK = { sender: 'Not provided yet', recipient: 'Not provided yet', package: 'Not provided yet', service: 'Not selected yet', options: 'No options selected' };
+  function updateSummaries() {
+    var values = { sender: shortAddress('sender'), recipient: shortAddress('recipient'), package: packageSummary(), service: serviceSummary(), options: optionsSummary() };
+    /* The rail only fills in steps that have been reached (the captured initial
+       state shows titles only, no "Not provided yet" placeholders). */
+    var railVisible = { sender: current >= 1, recipient: current >= 2, package: current >= 3, service: current >= 4, options: current >= 5 };
+    Object.keys(values).forEach(function (key) {
+      $$('[data-rail-summary="' + key + '"]', form).forEach(function (el) { el.textContent = railVisible[key] ? values[key] : ''; });
+      $$('[data-review="' + key + '"]', form).forEach(function (el) { el.textContent = values[key] || REVIEW_FALLBACK[key] || ''; });
+    });
+    var reviewRate = document.getElementById('guest-review-rate');
+    if (reviewRate) { reviewRate.textContent = quote ? quote.formatted : '\u2014'; }
+  }
+
+  /* ----- public rate quote (all services cached by inputs + service_id) ----- */
+  function updatePriceLabels(radios) {
+    radios.forEach(function (radio) {
+      var price = form.querySelector('[data-price-for="' + radio.value + '"]');
+      if (!price) { return; }
+      var q = serviceQuotes[radio.value];
+      price.textContent = q && q.formatted ? q.formatted : '';
+    });
+  }
+  function applyQuote() {
+    var chosen = chosenService();
+    quote = chosen ? (serviceQuotes[chosen.value] || null) : null;
+    quoteServiceId = chosen ? chosen.value : '';
+    var box = document.getElementById('guest-rate'), hint = document.getElementById('guest-rate-hint');
+    if (box) { box.hidden = !quote; }
+    if (hint) { hint.hidden = !!quote; }
+    if (quote && box) {
+      var amount = document.getElementById('guest-rate-amount');
+      var service = document.getElementById('guest-rate-service');
+      var eta = document.getElementById('guest-rate-eta');
+      if (amount) { amount.textContent = quote.formatted; }
+      if (service) { service.textContent = quote.service; }
+      if (eta) { eta.textContent = quote.estimated_days ? ' \u00b7 ~' + quote.estimated_days + ' business day' + (parseInt(quote.estimated_days, 10) === 1 ? '' : 's') : ''; }
+    }
+    updateSummaries();
+  }
+  function quoteParams(serviceId) {
+    var params = new URLSearchParams({
+      service_id: serviceId,
+      weight_kg: val('weight_kg'),
+      packages: val('packages') || '1',
+      insurance_amount: val('insurance_amount') || '0'
+    });
+    ['length_cm', 'width_cm', 'height_cm'].forEach(function (key) { if (val(key) !== '') { params.set(key, val(key)); } });
+    return params;
+  }
+  function refreshQuote() {
+    var radios = $$('input[name="service_id"]', form);
+    if (!quoteUrl || current < 4 || !radios.length || num('weight_kg') <= 0) {
+      serviceQuotes = {};
+      updatePriceLabels(radios);
+      applyQuote();
+      return;
+    }
+    var seq = ++quoteSeq;
+    var pending = radios.filter(function (radio) {
+      var key = radio.value + '|' + quoteParams(radio.value).toString();
+      if (quoteCache[key]) { serviceQuotes[radio.value] = quoteCache[key]; return false; }
+      return true;
+    });
+    var results = {};
+    var finished = function () {
+      if (seq !== quoteSeq) { return; }
+      serviceQuotes = results;
+      radios.forEach(function (radio) {
+        var key = radio.value + '|' + quoteParams(radio.value).toString();
+        if (quoteCache[key]) { serviceQuotes[radio.value] = quoteCache[key]; }
+      });
+      updatePriceLabels(radios);
+      applyQuote();
+    };
+    if (!pending.length) { finished(); return; }
+    Promise.all(pending.map(function (radio) {
+      var params = quoteParams(radio.value);
+      var key = radio.value + '|' + params.toString();
+      return fetch(quoteUrl + '?' + params.toString(), { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+        .then(function (response) { return response.ok ? response.json() : null; })
+        .then(function (json) {
+          if (json && json.formatted) { quoteCache[key] = json; results[radio.value] = json; }
+        })
+        .catch(function () { /* keep the price blank for this service */ });
+    })).then(finished);
+  }
+  function scheduleQuote() {
+    clearTimeout(quoteTimer);
+    quoteTimer = setTimeout(function () { if (current >= 4) { refreshQuote(); } }, 400);
+  }
+
+  /* ----- step navigation ----- */
+  function setProgressState() {
     progress.forEach(function (button) {
       var index = parseInt(button.getAttribute('data-goto'), 10), active = index === current;
       button.classList.toggle('fdx-c-progress__indicators__button--active', active);
-      button.classList.toggle('guest-progress__button--done', index < current);
       if (active) { button.setAttribute('aria-current', 'step'); } else { button.removeAttribute('aria-current'); }
       button.disabled = index > current;
+      if (button.disabled) { button.setAttribute('disabled', 'disabled'); } else { button.removeAttribute('disabled'); }
     });
     railItems.forEach(function (item) {
       var index = parseInt(item.getAttribute('data-rail-step'), 10), isCurrent = index === current;
@@ -53,12 +353,27 @@
       item.classList.toggle('fdx-c-card-steps__item--incomplete-step', !isCurrent);
       item.classList.toggle('guest-rail__item--done', index < current);
     });
+  }
+  function showStep(step, moveFocus) {
+    current = Math.min(total, Math.max(1, parseInt(step, 10) || 1));
+    panels.forEach(function (panel) { panel.hidden = parseInt(panel.getAttribute('data-panel'), 10) !== current; });
+    setProgressState();
+    syncServiceCards();
     updateSummaries();
     if (current >= 4) { refreshQuote(); }
     if (moveFocus) {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
     }
   }
+  function focusFirstError(panel) {
+    if (!panel) { return; }
+    var group = panel.querySelector('.fdx-c-form-group--is-invalid');
+    var target = group ? group.querySelector('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), select, textarea') : null;
+    if (!target) { target = panel.querySelector('[aria-invalid="true"]'); }
+    if (target && target.focus) { target.focus(); }
+  }
+
+  /* ----- validation ----- */
   function luhnOk(digits) {
     var sum = 0, alternate = false;
     for (var i = digits.length - 1; i >= 0; i--) {
@@ -67,9 +382,11 @@
       if (alternate) { digit *= 2; if (digit > 9) { digit -= 9; } }
       sum += digit; alternate = !alternate;
     }
-    return sum % 10 === 0;  }
+    return sum % 10 === 0;
+  }
   function validateCard() {
-    var ok = true, first = null, number = field('card_number'), expiry = field('card_exp'), cvc = field('card_cvc'), cardName = field('card_name');
+    var ok = true, first = null;
+    var number = field('card_number'), expiry = field('card_exp'), cvc = field('card_cvc'), cardName = field('card_name');
     function fail(name, message, el) { setError(name, message); ok = false; first = first || el; }
     if (!number || !expiry || !cvc || !cardName) { return true; }
     var digits = String(number.value || '').replace(/\D/g, '');
@@ -79,9 +396,11 @@
     else {
       var end = new Date(2000 + parseInt(match[2], 10), parseInt(match[1], 10), 0, 23, 59, 59);
       if (end < new Date()) { fail('card_exp', 'This card has expired.', expiry); } else { clearError('card_exp'); }
-    }    if (String(cvc.value || '').replace(/\D/g, '').length < 3) { fail('card_cvc', 'Enter the 3-digit security code.', cvc); } else { clearError('card_cvc'); }
+    }
+    if (String(cvc.value || '').replace(/\D/g, '').length < 3) { fail('card_cvc', 'Enter the 3-digit security code.', cvc); } else { clearError('card_cvc'); }
     if (!String(cardName.value || '').trim()) { fail('card_name', 'Enter the name on the card.', cardName); } else { clearError('card_name'); }
-    if (!ok && first) { first.focus(); } return ok;
+    if (!ok && first && first.offsetParent !== null) { first.focus(); }
+    return ok;
   }
   function validatePanel(step) {
     var panel = panels[step - 1];
@@ -89,9 +408,24 @@
     var ok = true, first = null;
     $$('[required]', panel).forEach(function (el) {
       if (el.type === 'radio' || el.type === 'checkbox' || el.disabled) { return; }
-      if (!String(el.value || '').trim()) { setError(el.name, 'This field is required.'); ok = false; first = first || el; return; }
-      if (el.type === 'email' && el.validity && !el.validity.valid) { setError(el.name, 'Enter a valid email address.'); ok = false; first = first || el; return; }
+      var value = String(el.value || '').trim();
+      if (!value) {
+        setError(el.name, el.type === 'file' ? 'Please choose a file.' : 'This field is required.');
+        ok = false; first = first || el; return;
+      }
+      if (el.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+        setError(el.name, 'Enter a valid email address.'); ok = false; first = first || el; return;
+      }
+      if (el.type === 'number' && el.getAttribute('min') !== null && !isNaN(parseFloat(value)) && parseFloat(value) < parseFloat(el.getAttribute('min'))) {
+        setError(el.name, 'Enter a value of ' + el.getAttribute('min') + ' or more.'); ok = false; first = first || el; return;
+      }
       clearError(el.name);
+    });
+    $$('input[type="email"]', panel).forEach(function (el) {
+      var value = String(el.value || '').trim();
+      if (value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+        setError(el.name, 'Enter a valid email address.'); ok = false; first = first || el;
+      }
     });
     if (step === 3) {
       var type = field('contents_type'), detail = field('contents_detail');
@@ -99,119 +433,93 @@
         if (!String(detail.value || '').trim()) { setError('contents_detail', 'Please describe the contents of your package.'); ok = false; first = first || detail; }
         else { clearError('contents_detail'); }
       }
+      var photoEl = field('package_photo'), photoFile = photoEl && photoEl.files && photoEl.files[0];
+      if (photoFile) {
+        if (photoFile.size > 8 * 1024 * 1024) {
+          setError('package_photo', 'That image is larger than 8 MB. Please choose a smaller file.'); ok = false; first = first || photoEl;
+        } else if (!/^image\//.test(photoFile.type || '')) {
+          setError('package_photo', 'Please choose a JPG or PNG image.'); ok = false; first = first || photoEl;
+        } else {
+          clearError('package_photo');
+        }
+      }
     }
-    if (step === 4 && !chosenService()) { setError('service_id', 'Please choose a service.'); ok = false; first = first || form.querySelector('input[name="service_id"]'); }
-    else if (step === 4) { clearError('service_id'); }
+    if (step === 4) {
+      if (!chosenService()) { setError('service_id', 'Please choose a service.'); ok = false; first = first || form.querySelector('input[name="service_id"]'); }
+      else { clearError('service_id'); }
+    }
     if (step === 6 && cardCapture && !validateCard()) { ok = false; }
-    if (!ok && first) { first.focus(); } return ok;
-  }  function shortAddress(prefix) {
-    var locality = [val(prefix + '_city'), val(prefix + '_state'), val(prefix + '_postal')].filter(Boolean).join(' ');
-    return [val(prefix + '_name'), val(prefix + '_address'), locality, val(prefix + '_country')].filter(Boolean).join(', ') || 'Not provided yet';
+    if (!ok && first && first.offsetParent !== null) { first.focus(); }
+    return ok;
   }
-  function packageSummary() {
-    var bits = [], contents = field('contents_type');
-    if (val('weight_kg')) { bits.push(val('weight_kg') + ' kg'); }
-    if (val('packages')) { bits.push(val('packages') + ' package(s)'); }
-    if (val('length_cm') && val('width_cm') && val('height_cm')) { bits.push(val('length_cm') + ' \u00d7 ' + val('width_cm') + ' \u00d7 ' + val('height_cm') + ' cm'); }
-    if (contents && contents.selectedIndex >= 0) { bits.push(contents.options[contents.selectedIndex].textContent.trim()); }
-    return bits.join(' \u00b7 ') || 'Not provided yet';
-  }
-  function serviceSummary() {
-    var chosen = chosenService();
-    if (!chosen) { return 'Not selected yet'; }
-    var bits = [chosen.getAttribute('data-service-name') || 'Selected service'];
-    if (quote && quoteServiceId === chosen.value) {
-      bits.push(quote.formatted);
-      if (quote.estimated_days) { bits.push('~' + quote.estimated_days + ' business day(s)'); }
-    } else if (chosen.getAttribute('data-service-days')) { bits.push('~' + chosen.getAttribute('data-service-days') + ' business day(s)'); }
-    return bits.join(' \u00b7 ');
-  }  function optionsSummary() {
-    var bits = [];
-    if (num('insurance_amount') > 0) { bits.push('Insurance $' + val('insurance_amount')); }
-    if (num('cod_amount') > 0) { bits.push('COD $' + val('cod_amount')); }
-    if (val('delivery_instructions')) { bits.push('Instructions: ' + val('delivery_instructions')); }
-    return bits.join(' \u00b7 ') || 'No options selected';
-  }
-  function updateSummaries() {
-    var values = { sender: shortAddress('sender'), recipient: shortAddress('recipient'), package: packageSummary(), service: serviceSummary(), options: optionsSummary() };
-    Object.keys(values).forEach(function (key) {
-      $$('[data-rail-summary="' + key + '"]').forEach(function (el) { el.textContent = values[key]; });
-      $$('[data-review="' + key + '"]').forEach(function (el) { el.textContent = values[key]; });
-    });
-    var reviewRate = document.getElementById('guest-review-rate');
-    if (reviewRate) { reviewRate.textContent = quote ? quote.formatted : '\u2014'; }
-  }  function setRate(json, serviceId) {
-    quote = json || null; quoteServiceId = json ? serviceId : '';
-    var box = document.getElementById('guest-rate'), hint = document.getElementById('guest-rate-hint');
-    if (box) { box.hidden = !json; }
-    if (hint) { hint.hidden = !!json; }
-    $$('.guest-service-card__price').forEach(function (el) { el.textContent = ''; });
-    if (json && box) {
-      document.getElementById('guest-rate-amount').textContent = json.formatted;
-      document.getElementById('guest-rate-service').textContent = json.service;
-      document.getElementById('guest-rate-eta').textContent = json.estimated_days ? ' \u00b7 ~' + json.estimated_days + ' business day(s)' : '';
-      var price = document.querySelector('[data-price-for="' + serviceId + '"]');
-      if (price) { price.textContent = json.formatted; }
-    }
-    updateSummaries();
-  }
-  function refreshQuote() {
-    var chosen = chosenService(), weight = num('weight_kg');
-    if (!quoteUrl || !chosen || weight <= 0) { setRate(null); return; }
-    var params = new URLSearchParams({ service_id: chosen.value, weight_kg: String(weight), packages: val('packages') || '1', insurance_amount: val('insurance_amount') || '0' });
-    ['length_cm', 'width_cm', 'height_cm'].forEach(function (key) { if (val(key) !== '') { params.set(key, val(key)); } });
-    var seq = ++quoteSeq, serviceId = chosen.value;
-    fetch(quoteUrl + '?' + params.toString(), { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
-      .then(function (response) { return response.ok ? response.json() : null; })
-      .then(function (json) { if (seq === quoteSeq) { setRate(json && json.formatted ? json : null, serviceId); } })
-      .catch(function () { if (seq === quoteSeq) { setRate(null); } });
+
+  /* ----- conditional fields / checkboxes ----- */
+  function syncContentsOther() {
+    var select = field('contents_type'), detail = field('contents_detail');
+    if (!select || !detail) { return; }
+    var wrap = detail.closest('[data-field]') || detail.closest('.guest-field');
+    var show = select.value === 'other';
+    if (wrap) { wrap.hidden = !show; }
+    if (show) { detail.setAttribute('required', 'required'); detail.setAttribute('aria-required', 'true'); }
+    else { detail.removeAttribute('required'); detail.removeAttribute('aria-required'); clearError('contents_detail'); }
   }
   function syncServiceCards() {
     $$('.guest-service-card', form).forEach(function (card) {
-      card.classList.toggle('is-selected', !!(card.querySelector('input[type="radio"]') || {}).checked);
+      var radio = card.querySelector('input[type="radio"]');
+      card.classList.toggle('is-selected', !!(radio && radio.checked));
     });
   }
-  function syncContentsOther() {
-    var wrap = document.getElementById('contents-other'), select = field('contents_type'), detail = field('contents_detail');
-    if (!wrap || !select || !detail) { return; }
-    wrap.hidden = select.value !== 'other';
-    if (wrap.hidden) { detail.removeAttribute('required'); clearError('contents_detail'); } else { detail.setAttribute('required', 'required'); }
+  var altBilling = field('use_alt_billing'), altNote = document.getElementById('alt-billing-note');
+  if (altBilling && altNote) {
+    var syncAlt = function () {
+      altNote.hidden = !altBilling.checked;
+      altBilling.setAttribute('aria-expanded', altBilling.checked ? 'true' : 'false');
+    };
+    altBilling.addEventListener('change', syncAlt);
+    syncAlt();
   }
-  form.addEventListener('input', function (event) {
-    var el = event.target;
-    if (!el || !el.name) { return; }
-    syncFloat(el); updateSummaries();
-    if (['weight_kg', 'packages', 'length_cm', 'width_cm', 'height_cm', 'insurance_amount'].indexOf(el.name) !== -1) { clearTimeout(quoteTimer); quoteTimer = setTimeout(refreshQuote, 400); }
-  });
-  form.addEventListener('change', function (event) {
-    var el = event.target;
-    if (!el || !el.name) { return; }
-    syncFloat(el); updateSummaries();
-    if (el.name === 'service_id') { syncServiceCards(); refreshQuote(); }
-    if (['weight_kg', 'packages', 'length_cm', 'width_cm', 'height_cm', 'insurance_amount'].indexOf(el.name) !== -1) { refreshQuote(); }
-    if (el.name === 'contents_type') { syncContentsOther(); }
-  });
-  $$('[data-next]', form).forEach(function (button) {
-    button.addEventListener('click', function () { if (validatePanel(current)) { showStep(parseInt(button.getAttribute('data-next'), 10), true); } });
-  });
-  $$('[data-back]', form).forEach(function (button) {
-    button.addEventListener('click', function () { showStep(parseInt(button.getAttribute('data-back'), 10), true); });
-  });
-  progress.forEach(function (button) {
-    button.addEventListener('click', function () { if (!button.disabled) { showStep(parseInt(button.getAttribute('data-goto'), 10), true); } });
-  });
-  $$('[data-address-check]', form).forEach(function (button) {
-    button.addEventListener('click', function () {
-      var step = parseInt(button.getAttribute('data-address-check'), 10), result = $('[data-check-result="' + step + '"]'), valid = validatePanel(step);
-      if (result) { result.textContent = valid ? 'Address check complete \u2014 address verified.' : 'Address incomplete \u2014 complete the required fields above.'; result.classList.toggle('is-error', !valid); }
+
+  /* ----- package photo preview ----- */
+  var photoInput = field('package_photo'), photoPreview = document.getElementById('package-photo-preview');
+  if (photoInput && photoPreview) {
+    var photoUrl = null;
+    photoInput.addEventListener('change', function () {
+      if (photoUrl) { URL.revokeObjectURL(photoUrl); photoUrl = null; }
+      photoPreview.hidden = true;
+      photoPreview.removeAttribute('src');
+      clearError('package_photo');
+      var file = photoInput.files && photoInput.files[0];
+      if (!file) { return; }
+      if (file.size > 8 * 1024 * 1024) {
+        setError('package_photo', 'That image is larger than 8 MB. Please choose a smaller file.');
+        return;
+      }
+      if (!/^image\//.test(file.type || '')) {
+        setError('package_photo', 'Please choose a JPG or PNG image.');
+        return;
+      }
+      photoUrl = URL.createObjectURL(file);
+      photoPreview.src = photoUrl;
+      photoPreview.hidden = false;
     });
-  });
-  var cardNumber = field('card_number'), cardExp = field('card_exp'), cardCvc = field('card_cvc'), brand = document.getElementById('guest-card-brand');
+  }
+
+  /* ----- card input formatting + brand ----- */
+  function detectBrand(digits) {
+    if (/^4/.test(digits)) { return 'Visa'; }
+    if (/^(5[1-5]|2[2-7])/.test(digits)) { return 'Mastercard'; }
+    if (/^3[47]/.test(digits)) { return 'American Express'; }
+    if (/^(6011|65|64[4-9])/.test(digits)) { return 'Discover'; }
+    if (/^3(0[0-5]|[68])/.test(digits)) { return 'Diners Club'; }
+    return '';
+  }
+  cardNumber = field('card_number');
+  var cardExp = field('card_exp'), cardCvc = field('card_cvc');
   if (cardCapture && cardNumber) {
     cardNumber.addEventListener('input', function () {
       var digits = cardNumber.value.replace(/\D/g, '').slice(0, 19);
       cardNumber.value = digits.replace(/(\d{4})(?=\d)/g, '$1 ');
-      if (brand) { brand.textContent = /^4/.test(digits) ? 'Visa' : /^(5[1-5]|2[2-7])/.test(digits) ? 'Mastercard' : /^3[47]/.test(digits) ? 'American Express' : /^6/.test(digits) ? 'Discover' : ''; }
+      if (brand) { brand.textContent = detectBrand(digits); }
     });
     if (cardExp) {
       cardExp.addEventListener('input', function () {
@@ -220,20 +528,82 @@
       });
     }
     if (cardCvc) { cardCvc.addEventListener('input', function () { cardCvc.value = cardCvc.value.replace(/\D/g, '').slice(0, 4); }); }
-  }  form.addEventListener('submit', function (event) {
+    if (brand && cardNumber.value) { brand.textContent = detectBrand(cardNumber.value.replace(/\D/g, '')); }
+  }
+
+  /* ----- events ----- */
+  form.addEventListener('input', function (event) {
+    var el = event.target;
+    if (!el || !el.name) { return; }
+    syncFloat(el);
+    if (el.type !== 'file') { clearError(el.name); }
+    updateSummaries();
+    if (['sender_name', 'sender_email', 'sender_phone'].indexOf(el.name) !== -1) { syncGuestMirrors(); }
+    if (['weight_kg', 'packages', 'length_cm', 'width_cm', 'height_cm', 'insurance_amount'].indexOf(el.name) !== -1) { scheduleQuote(); }
+  });
+  form.addEventListener('change', function (event) {
+    var el = event.target;
+    if (!el || !el.name) { return; }
+    syncFloat(el);
+    if (el.type !== 'file') { clearError(el.name); }
+    updateSummaries();
+    if (el.name === 'service_id') { syncServiceCards(); applyQuote(); }
+    if (el.name === 'contents_type') { syncContentsOther(); }
+    if (['weight_kg', 'packages', 'length_cm', 'width_cm', 'height_cm', 'insurance_amount'].indexOf(el.name) !== -1) { refreshQuote(); }
+  });
+  $$('[data-next]', form).forEach(function (button) {
+    button.addEventListener('click', function () {
+      var next = parseInt(button.getAttribute('data-next'), 10);
+      if (validatePanel(current)) { showStep(next, true); }
+    });
+  });
+  $$('[data-back]', form).forEach(function (button) {
+    button.addEventListener('click', function () { showStep(parseInt(button.getAttribute('data-back'), 10), true); });
+  });
+  progress.forEach(function (button) {
+    button.addEventListener('click', function () {
+      var target = parseInt(button.getAttribute('data-goto'), 10);
+      if (target <= current || validatePanel(current)) { showStep(target, true); }
+    });
+  });
+  $$('[data-address-check]', form).forEach(function (button) {
+    button.addEventListener('click', function () {
+      var step = parseInt(button.getAttribute('data-address-check'), 10);
+      var result = form.querySelector('[data-check-result="' + step + '"]');
+      var wrap = button.closest('[data-address-check-wrap]');
+      var valid = validatePanel(step);
+      if (result) {
+        result.textContent = valid
+          ? (wrap && wrap.getAttribute('data-msg-verified') ? wrap.getAttribute('data-msg-verified') : 'Address check complete \u2014 address verified.')
+          : (wrap && wrap.getAttribute('data-msg-incomplete') ? wrap.getAttribute('data-msg-incomplete') : 'Address incomplete \u2014 please complete the required fields above.');
+        result.classList.toggle('is-error', !valid);
+      }
+    });
+  });
+
+  function syncGuestMirrors() {
+    var mirrors = { guest_name: 'sender_name', guest_email: 'sender_email', guest_phone: 'sender_phone' };
+    Object.keys(mirrors).forEach(function (guestField) {
+      var hidden = field(guestField);
+      if (hidden) { hidden.value = val(mirrors[guestField]); }
+    });
+  }
+
+  form.addEventListener('submit', function (event) {
     if (current < total) {
       event.preventDefault();
       if (validatePanel(current)) { showStep(current + 1, true); }
       return;
     }
     for (var step = 1; step <= total; step++) {
-      if (!validatePanel(step)) { event.preventDefault(); showStep(step, true); return; }
+      if (!validatePanel(step)) {
+        event.preventDefault();
+        showStep(step, true);
+        focusFirstError(panels[step - 1]);
+        return;
+      }
     }
-    var mirrors = { guest_name: 'sender_name', guest_email: 'sender_email', guest_phone: 'sender_phone' };
-    Object.keys(mirrors).forEach(function (guestField) {
-      var hidden = field(guestField);
-      if (hidden) { hidden.value = val(mirrors[guestField]); }
-    });
+    syncGuestMirrors();
     var submit = document.getElementById('guest-submit');
     if (submit) {
       submit.disabled = true;
@@ -242,8 +612,23 @@
       if (title) { title.textContent = 'Processing\u2026'; }
     }
   });
+
+  /* ----- init ----- */
   $$('input, select, textarea', form).forEach(function (el) { syncFloat(el); });
-  syncServiceCards();
   syncContentsOther();
+  syncServiceCards();
+  syncGuestMirrors();
+  var serverErrorsRaw = form.getAttribute('data-server-errors') || '';
+  if (serverErrorsRaw) {
+    try {
+      var serverErrors = JSON.parse(serverErrorsRaw);
+      var mirrored = { guest_name: 'sender_name', guest_email: 'sender_email', guest_phone: 'sender_phone' };
+      Object.keys(serverErrors).forEach(function (name) {
+        var target = mirrored[name] || name;
+        var messages = serverErrors[name];
+        if (messages && messages.length) { setError(target, messages[0]); }
+      });
+    } catch (e) { /* ignore malformed error payload */ }
+  }
   showStep(current, false);
 })();

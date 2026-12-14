@@ -19,6 +19,7 @@
 </div>
 
 <div class="card" style="padding:0;overflow-x:auto">
+<div class="table-scroll">
 <table class="tbl">
     <tr><th>{{ __('ui.staff.officer.document') }}</th><th>Customer</th><th>Status</th><th>{{ __('ui.common.shared.shipment') }}</th><th>{{ __('ui.common.fields.visibility') }}</th><th>{{ __('ui.staff.officer.review') }}</th></tr>
     @forelse($documents as $d)
@@ -45,6 +46,7 @@
     </tr>
     @empty<tr><td colspan="6">{{ __('ui.staff.officer.no_documents') }}</td></tr>@endforelse
 </table>
+</div>
 </div>
 <div class="pager">{{ $documents->links() }}</div>
 @endsection

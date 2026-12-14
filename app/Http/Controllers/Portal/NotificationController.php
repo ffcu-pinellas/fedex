@@ -5,13 +5,23 @@ namespace App\Http\Controllers\Portal;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\UserNotification;
+use App\Services\SmsService;
 use Illuminate\Http\Request;
 
 class NotificationController extends Controller
 {
-    private const PREF_KEYS = [
-        'in_app', 'email', 'telegram',
-        'shipment_created', 'status_change', 'out_for_delivery', 'delivered', 'exception', 'ticket_reply', 'pod_uploaded',
+    /** Channel master switches. Telegram is ops-only, so it is not user-managed (hidden in the UI). */
+    private const CHANNEL_KEYS = ['in_app', 'email', 'sms'];
+
+    /** Event groups shown in the preference matrix. */
+    public const EVENT_KEYS = [
+        'shipment_created',
+        'status_change',
+        'out_for_delivery',
+        'delivered',
+        'exception',
+        'pod_uploaded',
+        'ticket_reply',
     ];
 
     public function index(Request $request)
@@ -21,6 +31,9 @@ class NotificationController extends Controller
             'notifications' => $user->notifications()->paginate(20),
             'prefs' => $user->notificationPrefs(),
             'unread' => $user->notifications()->whereNull('read_at')->count(),
+            'channelKeys' => self::CHANNEL_KEYS,
+            'eventKeys' => self::EVENT_KEYS,
+            'smsConfigured' => app(SmsService::class)->enabled(),
         ]);
     }
 
@@ -37,15 +50,47 @@ class NotificationController extends Controller
         return back()->with('success', 'All notifications marked read.');
     }
 
+    /**
+     * Save the preference matrix: one boolean per event × channel (keys like
+     * `delivered_email`). The channel master switches (`in_app`, `email`, `sms`)
+     * are derived as "any event enabled on that channel" so the matrix is the
+     * single source of truth. The legacy row flag (`delivered`) is kept in sync
+     * for older code paths. `telegram` is preserved untouched because per-user
+     * Telegram delivery is not supported (alerts go to the operations chat), so
+     * the UI hides that column instead of showing a no-op toggle.
+     */
     public function prefs(Request $request)
     {
-        $data = $request->validate(['prefs' => ['nullable', 'array']]);
-        $prefs = $request->user()->notificationPrefs();
-        foreach (self::PREF_KEYS as $key) {
-            $prefs[$key] = $request->boolean('prefs.' . $key);
+        $request->validate(['prefs' => ['nullable', 'array']]);
+
+        $user = $request->user();
+        $prefs = $user->notificationPrefs();
+
+        foreach (self::EVENT_KEYS as $event) {
+            $any = false;
+            foreach (self::CHANNEL_KEYS as $channel) {
+                $cell = $event . '_' . $channel;
+                $prefs[$cell] = $request->boolean('prefs.' . $cell);
+                $any = $any || $prefs[$cell];
+            }
+            // Backwards-compatible row flag (used when a per-cell key is absent).
+            $prefs[$event] = $any;
         }
-        $request->user()->forceFill(['notification_prefs' => $prefs])->save();
-        AuditLog::record('notification_prefs.updated', $request->user());
-        return back()->with('success', 'Notification preferences saved.');
+
+        foreach (self::CHANNEL_KEYS as $channel) {
+            $enabled = false;
+            foreach (self::EVENT_KEYS as $event) {
+                $enabled = $enabled || (bool) ($prefs[$event . '_' . $channel] ?? false);
+            }
+            $prefs[$channel] = $enabled;
+        }
+
+        // Ops-only Telegram preference: never overwrite from this form.
+        $prefs['telegram'] = (bool) ($prefs['telegram'] ?? false);
+
+        $user->forceFill(['notification_prefs' => $prefs])->save();
+        AuditLog::record('notification_prefs.updated', $user);
+
+        return back()->with('success', __('fedex.notify_saved'));
     }
 }

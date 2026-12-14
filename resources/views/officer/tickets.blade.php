@@ -5,6 +5,7 @@
 <p class="subtitle">{{ __('ui.staff.officer.assigned_and_unassigned_conversations_replies') }}</p>
 
 <div class="card" style="padding:0;overflow-x:auto">
+<div class="table-scroll">
 <table class="tbl">
     <tr><th>#</th><th>Customer</th><th>Subject</th><th>Status</th><th>{{ __('ui.common.fields.priority') }}</th><th>{{ __('ui.common.fields.assignee') }}</th><th>{{ __('ui.common.fields.updated') }}</th></tr>
     @forelse($tickets as $t)
@@ -19,6 +20,7 @@
     </tr>
     @empty<tr><td colspan="7">{{ __('ui.staff.officer.no_tickets') }}</td></tr>@endforelse
 </table>
+</div>
 </div>
 <div class="pager">{{ $tickets->links() }}</div>
 @endsection

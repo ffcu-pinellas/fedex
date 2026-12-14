@@ -3,6 +3,7 @@
 @section('content')
 <h1 class="page">{{ $shipment ? __('ui.admin.shipments.edit_shipment') : __('ui.common.actions.create_shipment') }}</h1>
 <p class="subtitle">@if($shipment) {{ __('ui.common.fields.tracking') }} <b>{{ $shipment->tracking_number }}</b>@else {{ __('ui.admin.shipments.a_tracking_number_is_auto_assigned_from_the_se') }}@endif</p>
+<p class="small">After saving, the shipment page has a <b>Documents</b> panel: download the label, receipt and tracking-summary PDFs, e-mail them to the customer, or send them to the Telegram operations chat.</p>
 
 <form method="POST" action="{{ $shipment ? route('admin.shipments.update', $shipment) : route('admin.shipments.store') }}">
   @csrf

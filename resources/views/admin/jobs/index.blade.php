@@ -1,8 +1,12 @@
 @extends('layouts.portal')
 @section('title', __('ui.common.nav.scheduled_jobs_cron'))
 @section('content')
-<h1 class="page">{{ __('ui.common.nav.scheduled_jobs_cron') }}</h1>
-<p class="subtitle">{{ __('ui.admin.jobs.due_jobs_run_when_the_external_scheduler_hits') }} <code>GET /cron/trigger?secret=…</code> {{ __('ui.admin.jobs.render_cron_github_action_server_cron_mail_que') }}</p>
+<div class="page-head">
+  <div>
+    <h1 class="page">{{ __('ui.common.nav.scheduled_jobs_cron') }}</h1>
+    <p class="subtitle" style="margin-bottom:0">{{ __('ui.admin.jobs.due_jobs_run_when_the_external_scheduler_hits') }} <code>GET /cron/trigger?secret=…</code> {{ __('ui.admin.jobs.render_cron_github_action_server_cron_mail_que') }}</p>
+  </div>
+</div>
 
 <details class="editbox">
     <summary>{{ __('ui.admin.jobs.add_scheduled_job') }}</summary>
@@ -23,6 +27,7 @@
 </details>
 
 <div class="card" style="padding:0;overflow-x:auto">
+<div class="table-scroll">
 <table class="tbl">
     <tr><th>{{ __('ui.admin.jobs.job') }}</th><th>{{ __('ui.common.fields.handler') }}</th><th>{{ __('ui.admin.jobs.every') }}</th><th>{{ __('ui.admin.jobs.last_run') }}</th><th>Status</th><th>{{ __('ui.common.fields.actions') }}</th></tr>
     @forelse($jobs as $job)
@@ -51,14 +56,17 @@
     @empty<tr><td colspan="6">{{ __('ui.admin.jobs.no_jobs') }}</td></tr>@endforelse
 </table>
 </div>
+</div>
 
 <div class="card">
     <h2 style="margin-top:0">{{ __('ui.admin.jobs.recent_cron_log') }}</h2>
-    <table>
+    <div class="table-scroll">
+<table class="tbl">
         <tr><th>{{ __('ui.common.fields.when') }}</th><th>{{ __('ui.admin.jobs.job') }}</th><th>Status</th><th>{{ __('ui.common.fields.output') }}</th><th>ms</th></tr>
         @forelse($logs as $log)
         <tr><td>{{ $log->created_at->format('Y-m-d H:i') }}</td><td>{{ $log->job_name }}</td><td>{{ $log->status }}</td><td>{{ Str::limit((string) $log->output, 140) }}</td><td>{{ $log->duration_ms }}</td></tr>
         @empty<tr><td colspan="5">{{ __('ui.admin.jobs.no_runs_yet') }}</td></tr>@endforelse
     </table>
+</div>
 </div>
 @endsection

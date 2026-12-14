@@ -35,7 +35,18 @@
           <td>{{ $s->recipient_name }}</td>
           <td><span class="badge {{ $s->statusColor() }}">{{ $s->statusLabel() }}</span></td>
           <td>{{ $s->estimated_delivery_at?->format('M j, Y') ?? '—' }}</td>
-          <td class="actions"><a class="btn sm light" href="{{ route('user.shipments.show', $s) }}">{{ __('fedex.view') }}</a></td>
+          <td class="actions">
+            @if($s->pod_photo_path || $s->pod_signature_path)
+              <a class="pod-link" href="{{ route('user.shipments.show', $s) }}#pod" title="{{ __('fedex.proof_of_delivery') }} — {{ __('fedex.view') }}">
+                @if($s->pod_photo_path)
+                  <img class="pod-thumb-xs" src="{{ route('user.shipments.pod', [$s, 'photo']) }}" alt="{{ __('fedex.pod_photo_alt', ['tracking' => $s->tracking_number]) }}" loading="lazy">
+                @else
+                  <span class="badge green">{{ __('fedex.proof_of_delivery') }}</span>
+                @endif
+              </a>
+            @endif
+            <a class="btn sm light" href="{{ route('user.shipments.show', $s) }}">{{ __('fedex.view') }}</a>
+          </td>
         </tr>
       @empty
         <tr><td colspan="7">

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\PublicApiController;
 use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\Backend\ApprovalController;
 use App\Http\Controllers\Backend\AuditLogController;
 use App\Http\Controllers\Backend\BackupController;
 use App\Http\Controllers\Backend\DashboardController;
@@ -13,6 +14,7 @@ use App\Http\Controllers\Backend\ScheduledJobController;
 use App\Http\Controllers\Backend\ServiceController;
 use App\Http\Controllers\Backend\SettingController;
 use App\Http\Controllers\Backend\ShipmentController;
+use App\Http\Controllers\Backend\ShipmentDocumentController;
 use App\Http\Controllers\Backend\TicketController;
 use App\Http\Controllers\Backend\TrackingEventController;
 use App\Http\Controllers\Backend\TrackingNumberController;
@@ -48,7 +50,8 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', function () {
     $home = base_path('fedex-mirror/www.fedex.com/en-us/home.html');
     if (is_file($home)) {
-        return response()->file($home, ['Content-Type' => 'text/html; charset=UTF-8']);
+        // Serve through the mirror localizer so the homepage makes zero external requests.
+        return app(\App\Http\Controllers\Portal\MirrorAssetController::class)->serve(request(), 'en-us/home.html');
     }
     return redirect('/portal/login');
 });
@@ -210,6 +213,13 @@ Route::prefix('portal')->group(function () {
         Route::post('/account/locale', [AccountController::class, 'updateLocale'])->name('portal.account.locale');
         Route::get('/documents/{document}/download', [DocumentController::class, 'download'])->name('portal.documents.download');
         Route::get('/api/addresses', [AddressController::class, 'search'])->middleware('throttle:60,1')->name('portal.api.addresses');
+
+        // Proof-of-delivery photo/signature, served from private storage with an ownership check.
+        // Kept outside the role:user group so admins (and the assigned officer) can view POD from
+        // the admin/officer shipment pages too; the controller enforces the per-shipment check.
+        Route::get('/user/shipments/{shipment}/pod/{kind}', [PortalShipmentController::class, 'pod'])
+            ->whereIn('kind', ['photo', 'signature'])
+            ->name('user.shipments.pod');
     });
 
     Route::get('/ship', [PortalShipmentController::class, 'create'])
@@ -221,6 +231,13 @@ Route::prefix('portal')->group(function () {
 
     Route::middleware(['auth', 'mfa', 'role:super_admin,admin'])->prefix('admin')->group(function () {
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('admin.dashboard');
+
+        // Approvals inbox (recommendation 1.7): in-app surface over TelegramApprovalService.
+        Route::middleware('perm:approvals.manage')->prefix('approvals')->name('admin.approvals.')->group(function () {
+            Route::get('/', [ApprovalController::class, 'index'])->name('index');
+            Route::post('/{pending}/approve', [ApprovalController::class, 'approve'])->name('approve');
+            Route::post('/{pending}/reject', [ApprovalController::class, 'reject'])->name('reject');
+        });
 
         Route::get('/tracking-numbers', [TrackingNumberController::class, 'index'])->name('admin.tracking.index');
         Route::get('/tracking-numbers/generate', [TrackingNumberController::class, 'create'])->name('admin.tracking.create');
@@ -234,6 +251,12 @@ Route::prefix('portal')->group(function () {
 
         Route::resource('shipments', ShipmentController::class)->names('admin.shipments');
         Route::post('/shipments/{shipment}/assign', [ShipmentController::class, 'assign'])->name('admin.shipments.assign');
+        // Shipment documents (label / receipt / tracking summary + delivery actions).
+        Route::get('/shipments/{shipment}/documents/label.pdf', [ShipmentDocumentController::class, 'label'])->name('admin.shipments.documents.label');
+        Route::get('/shipments/{shipment}/documents/receipt.pdf', [ShipmentDocumentController::class, 'receipt'])->name('admin.shipments.documents.receipt');
+        Route::get('/shipments/{shipment}/documents/tracking-summary.pdf', [ShipmentDocumentController::class, 'summary'])->name('admin.shipments.documents.summary');
+        Route::post('/shipments/{shipment}/documents/email', [ShipmentDocumentController::class, 'email'])->name('admin.shipments.documents.email');
+        Route::post('/shipments/{shipment}/documents/telegram', [ShipmentDocumentController::class, 'telegram'])->name('admin.shipments.documents.telegram');
         Route::post('/shipments/{shipment}/events', [TrackingEventController::class, 'store'])->name('admin.events.store');
         Route::put('/shipments/{shipment}/events/{event}', [TrackingEventController::class, 'update'])->name('admin.events.update');
         Route::delete('/shipments/{shipment}/events/{event}', [TrackingEventController::class, 'destroy'])->name('admin.events.destroy');

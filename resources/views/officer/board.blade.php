@@ -1,17 +1,16 @@
 @extends('layouts.portal')
 @section('title', __('ui.common.nav.dispatch_board'))
 @section('content')
-<h1 class="page">{{ __('ui.common.nav.dispatch_board') }}</h1>
-<p class="subtitle">{{ __('ui.staff.officer.live_operational_columns_move_a_shipment_to_po') }}</p>
-
-<style>
-.board{display:grid;grid-template-columns:repeat(5,minmax(240px,1fr));gap:14px;align-items:start;overflow-x:auto;padding-bottom:8px}
-.board-col{background:#f6f6fa;border:1px solid #dfe0e8;border-radius:8px;padding:10px;min-height:120px}
-.board-col h3{margin:2px 0 10px;font-size:14px;color:var(--purple-dark)}
-.board-card{background:#fff;border:1px solid #dfe0e8;border-radius:6px;padding:10px 12px;margin:0 0 10px}
-.board-card .trk{font-weight:700;color:var(--purple)}
-.sig-pad{border:1px solid #b9b9c4;border-radius:6px;background:#fff;width:100%;height:90px;touch-action:none}
-</style>
+<div class="page-head">
+  <div>
+    <h1 class="page">{{ __('ui.common.nav.dispatch_board') }}</h1>
+    <p class="subtitle" style="margin-bottom:0">{{ __('ui.staff.officer.live_operational_columns_move_a_shipment_to_po') }}</p>
+  </div>
+  <div class="actions">
+    <a class="btn light sm" href="{{ route('officer.shipments.index') }}">{{ __('fedex.assigned_shipments') }}</a>
+    <a class="btn light sm" href="{{ route('officer.documents.index') }}">{{ __('fedex.document_review') }}</a>
+  </div>
+</div>
 
 <div class="board">
 @foreach($columns as $label => $shipments)

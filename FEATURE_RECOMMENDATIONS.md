@@ -144,3 +144,46 @@ Move to database/Redis sessions for real revocation, add session versioning, dev
 **60 days:** rates/surcharges engine; claims financial ledger; roster/scheduling; chat channels + Telegram bridge; staff timesheets/paystubs; performance indexes + retention jobs; real error pages + monitoring.
 
 **90 days:** multi-piece shipping + address validation; PWA push notifications; white-label settings; ES e-mail templates + mirror chrome; direct-deposit/ACH export; advanced reporting (revenue by service/route/customer, claims aging, staff utilisation).
+
+---
+
+## 7. Delivered in this pass — portal polish slice (2026-12-14)
+
+**Scope:** Admin / User / Officer portals only. Public tracking, guest-ship, Telegram webhook/controller, `resources/views/staff/*`, `AdminStaffController` and `lang/en|es/ui.php` were not modified. New copy lives in `lang/{en,es}/fedex.php` (388 keys each, EN/ES parity verified). Everything below is implemented and covered by `tests/Feature/PortalPolishTest.php` plus a live crawl.
+
+### 1.7 Approval centre — delivered (in-app Approvals inbox)
+- New **Admin → Approvals** inbox: `GET /portal/admin/approvals` (`admin.approvals.index`) with status tabs (Pending · Expired · Approved · Rejected · All) and counts, action-type filter, search across ID/action/subject/requester/payload, pagination, requester, linked record, safe payload summary (secrets/card data stripped like the Telegram cards), live expiry countdown (JS + server fallback) and per-row **Approve** / **Reject** (optional reason prompt).
+- Approve/Reject call `TelegramApprovalService::execute()/reject()` — `lockForUpdate`, status re-check, idempotent handlers, audit (`telegram_pending_executed` / `telegram_pending_rejected`). Decisions are echoed in plain text to the Telegram ops chat in the existing `Action #N approved by X.` shape (the original approval card is edited in place when present). Expired rows cannot be approved and are closed with a reason.
+- Sidebar **Approvals** link with live pending badge; admin dashboard **Approvals pending** KPI (with expired warning) linking to the inbox; `DashboardController` counts.
+- New `approvals.manage` permission (catalogue + admin default + migration `2026_12_14_200002_add_approvals_permission`) guards the routes alongside `role:super_admin,admin`. `PendingAction` gained display helpers (action label, requester, safe payload summary, status/expiry labels/colour).
+- Tests: list/filter, approve-once + replay refusal + audit, reject + reason, expired refusal, role/perm guards, dashboard KPI.
+
+### 1.2 Customer 360 — delivered (tabbed console)
+- `admin/users/show` rebuilt as **Customer 360** with tabs: Account & profile · Delivery preferences · Incoming shipments · Templates · Claims & tickets · Payments · Sign-in security · Activity & audit; at-a-glance stat strip; `.card` sections; explicit save buttons; responsive tables; keyboard/hash-friendly tabs.
+- Every previous management action preserved and re-homed: profile edit (name/phone/role/branch/supervisor), suspend/activate, reset password, force logout, impersonate, delivery prefs/standing instructions/vacation/locale/remote-sign default, staff details, template add/delete, admin sign-in security actions, permanent delete (typed email + reason, permission-gated and hidden for self), claims, sign-in history, audit trail.
+- New data surfaced: payments, support tickets, active/delivered/incoming/claim/ticket/charged counts, audit rows where the account is the subject, supervisors list for the edit form. Duplicated legacy inline-styled blocks (Account / Security / Recent shipments) removed; danger zone moved to a red confirmed card; `super_admin` target guards shown in the UI.
+- Backlog: KYC/verification state and address-book panels (rest of 1.2); address book remains its own module.
+
+### 2.3 Proof of delivery — delivered
+- Authenticated `GET /portal/user/shipments/{shipment}/pod/{photo|signature}` (`user.shipments.pod`; `?download=1` for attachment) served from the private `local` disk with per-shipment ownership checks (owner, admin, assigned officer; everyone else 403; missing file 404), MIME-derived safe extension, `nosniff` and `Cache-Control: private`.
+- Thumbnails + view/download links on `user/shipment-show`; POD thumbnail/link on `user/shipments`; POD cards added to admin and officer shipment pages. **Dispute this delivery** deep-links to the claim form prefilled with the tracking number.
+- Tests: owner 200 (photo/signature/download), other customer 403, unassigned officer 403, assigned officer + admin 200, missing 404, page/list rendering.
+
+### 2.2 Delivery management actions — partial (coherent "Request a delivery change" panel)
+- `user/shipment-show` now has one **Request a delivery change** panel (deep-linked from the page-head action): delivery instructions + remote signature release (per shipment), hold at a FedEx location with picker, and an explicit reschedule/hold note with a support CTA. Closed shipments show a "changes no longer available" notice instead of dead forms.
+- Backlog: deliver to neighbour, leave at location, pickup-at-FedEx-Office selection, hold-until date picker, eligibility rules by status, officer approval flow.
+
+### 2.1 Notification centre — delivered (per-event channel matrix)
+- `user/notifications` rebuilt: activity list plus an event × channel matrix (**In-app / Email / SMS** × Shipment created, Status changes, Out for delivery, Delivered, Delivery exceptions, Proof of delivery, Support replies), category guide, SMS + quiet hints, SMS-not-configured note. No Telegram column: per-user Telegram delivery is not supported (alerts go to the ops chat), so a note explains that instead of showing a no-op toggle.
+- Backend: `NotificationController::prefs` saves per-event-per-channel cells (`delivered_email`, …), derives channel master switches from the matrix, keeps legacy event flags in sync, and preserves the ops-only `telegram` pref untouched. `NotifyService` routes in-app/email/SMS per cell (`event_channel`) with legacy fallback; SMS fan-out moved into `push()` so every opted-in event works and no double-send remains.
+- Fixed toggles: `sms` was missing from the saved pref keys (silent no-op) and the hidden Telegram toggle was being reset on every save.
+- Backlog: quiet hours, digest option, one-click unsubscribe tokens, claim/payment event groups.
+
+### Global portal polish + mobile QA — delivered (this pass)
+- `portal.css`: tabs, stat strip, approvals inbox, status pills, POD gallery/thumbnails, preference matrix, check-row helpers, danger card, `.kpi.amber`, sidebar nav-count, method-row/inline-form overflow fixes; ≤640 rules for scrollable tabs, 2-col stat strip, 1-col POD, full-width reject form, compact matrix, `.table-scroll` in `.card.flush`, full-width page-head actions; ≤420 button wrapping. Existing classes preserved.
+- `portal.js`: progressive-enhancement tabs (hash deep links, arrow/Home/End keys, stat-card `data-tab-link`), live expiry countdown; drawer, table wrapping, flash roles/dismiss and confirm logic retained — the mobile drawer works from every portal page via the shared layout.
+- Tables: every admin/user/officer/portal table now has `class="tbl"` and a server-rendered `.table-scroll` wrapper (19 views wrapped, plus Jobs log, Telegram setup and Security tables styled). No unwrapped or unstyled portal tables remain.
+- Page headers/actions: Approvals nav + dashboard KPI; Audit Log export moved into `.page-head`; Scheduled Jobs, Users and Telegram Setup got `.page-head`; Telegram Setup links to Approvals/Settings; admin shipment show + officer shipment show got `.page-head` and POD cards; officer board inline `<style>` moved into the design system and got `.page-head`; Sign-in security rebuilt with h1 + page-head, styled method rows, labelled PIN form and wrapped device table.
+- **Not finished / left as backlog:** a few secondary admin pages keep their original `h1 + subtitle` structure without a `.page-head` wrapper (backups, deleted accounts, email templates, locations, services, settings, permissions, tickets, tracking, staff console) — their tables are wrapped/styled, headers unchanged; all `resources/views/staff/*` and `AdminStaffController` intentionally untouched; all other recommendations above remain backlog.
+
+**Verification (this pass):** `php -l` clean on changed PHP; `php artisan view:cache` OK; full `php vendor/bin/phpunit` → **107 tests, 1998 assertions, OK** (15 new tests); live HTTP checks with fresh admin/user/officer/other-customer logins → Approvals 200, approve #3 + reject #4 executed via the shared service (rows done/rejected, replay refused, expired refused, audit written; test rows + audit + Telegram fixture cleaned up), POD 200 for owner + 403 for another customer, Customer 360 200, notification prefs 302 + persisted, 57-page crawl all 200; mobile CSS grep: no un-overridden fixed widths ≥100 px, `.filters`/`.reject-form` reset at ≤640, media queries at 420/640/820/900/1024/1200.
