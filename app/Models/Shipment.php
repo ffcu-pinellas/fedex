@@ -28,7 +28,7 @@ class Shipment extends Model
         'recipient_name', 'recipient_company', 'recipient_address', 'recipient_address2', 'recipient_address3', 'recipient_city', 'recipient_state', 'recipient_postal', 'recipient_country', 'recipient_phone', 'recipient_phone_ext', 'recipient_email', 'recipient_tax_id', 'recipient_residential',
         'weight_kg', 'length_cm', 'width_cm', 'height_cm', 'packages', 'declared_value', 'cod_amount',
         'rate_amount', 'estimated_delivery_at', 'picked_up_at', 'delivered_at', 'notes',
-        'guest_name', 'guest_email', 'guest_phone', 'pod_photo_path', 'pod_signature_path', 'pod_by', 'pod_at',
+        'guest_name', 'guest_email', 'guest_phone', 'pod_photo_path', 'pod_signature_path', 'pod_location', 'pod_by', 'pod_at',
         'hold_location_id', 'delivery_instructions', 'remote_sign', 'contents_type',
         'billing_ref_po', 'billing_ref_dept', 'billing_ref_invoice', 'insurance_amount', 'hold_reason', 'package_photo_path', 'contents_detail',
     ];
@@ -63,6 +63,27 @@ class Shipment extends Model
     public function holdLocation() { return $this->belongsTo(Location::class, 'hold_location_id'); }
     public function podBy() { return $this->belongsTo(User::class, 'pod_by'); }
     public function documents() { return $this->hasMany(Document::class); }
+    public function deliveryChanges() { return $this->hasMany(DeliveryChangeRequest::class)->latest(); }
+
+    /**
+     * Human-readable "Signed by" for the delivery proof.
+     *
+     * pod_by now stores the signer's name; legacy rows stored a staff user id.
+     * Falls back to the linked user's name for numeric ids and to null when no
+     * proof has been captured.
+     */
+    public function podSignerName(): ?string
+    {
+        $raw = $this->pod_by;
+        if ($raw === null || $raw === '') {
+            return $this->podBy?->name;
+        }
+        if (is_numeric($raw)) {
+            return $this->podBy?->name ?? (string) $raw;
+        }
+
+        return (string) $raw;
+    }
 
     public function isGuest(): bool { return $this->user_id === null; }
     public function contactEmail(): ?string { return $this->recipient_email ?: $this->guest_email ?: $this->sender_email; }

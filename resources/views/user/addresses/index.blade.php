@@ -53,4 +53,8 @@
     @empty<p>{{ __('ui.user.addresses.no_saved_addresses_yet') }}</p>@endforelse
 </div>
 <div class="pager">{{ $addresses->links() }}</div>
+
+<div class="claim-help-wrap">
+  @includeIf('partials.support-help', ['context' => 'address_book'])
+</div>
 @endsection

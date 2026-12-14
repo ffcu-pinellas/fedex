@@ -4,13 +4,12 @@
   function textOf(el) { return (el && el.textContent || '').trim().toLowerCase(); }
   function go(url) { window.location.href = url; }
   function trackUrl(v) { return '/portal/track?number=' + encodeURIComponent(v); }
-  var SHIP_TOOLS = '/en-us/shipping/ship-manager/login.html';
   var GUEST_SHIP = '/portal/ship/guest';
-  var AUTH_SHIP = '/portal/ship';
+  var SHIP_CREATE = '/portal/ship/create';
+  var SHIP_OPTIONS = '/en-us/shipping/ship-manager/login.html';
 
-  // Session probe (v7): logged-in users skip the Ship Manager tools/login
-  // interstitial and go straight to the authenticated ship flow; guests are
-  // offered SHIP AS A GUEST from the tools page.
+  // Session probe (v7): lets the scraped ship-options page send signed-in
+  // customers to the account wizard and guests to sign-in / guest shipping.
   var sessionState = null;
   try {
     fetch('/portal/api/session', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
@@ -19,17 +18,16 @@
       .catch(function () { /* unknown → treat as guest */ });
   } catch (e) { /* fetch unavailable */ }
   function isAuthed() { return !!(sessionState && sessionState.authenticated); }
-  function dashPath() { return (sessionState && sessionState.dashboard) || '/portal/ship'; }
-  function guestOrAuthShip() { return isAuthed() ? AUTH_SHIP : GUEST_SHIP; }
+  function dashPath() { return (sessionState && sessionState.dashboard) || '/portal/account'; }
 
   (function pathRedirects() {
     var p = window.location.pathname;
     if (/open-account\.html$/.test(p)) { window.location.replace('/register'); return; }
     if (/\/apps\/shipadmin(\/|$)/.test(p)) { window.location.replace('/portal/admin/dashboard'); }
     if (/^\/fdmenrollment(\/|$)/.test(p)) { window.location.replace('/register'); return; }
-    // NOTE: /en-us/shipping/ship-manager/login.html is the FedEx Ship Manager
-    // tools page itself — it must display as-is. Guests are only asked to
-    // sign in when they choose an authenticated action (Create a Shipment).
+    // NOTE: /en-us/shipping/ship-manager/login.html is FedEx's scraped
+    // "Create a shipment" options page; it displays as-is and its three CTAs
+    // are wired to the app below.
   })();
 
   document.addEventListener('submit', function (e) {
@@ -70,8 +68,6 @@
   document.addEventListener('click', function (e) {
     var t = e.target;
     function closest(sel) { return t.closest ? t.closest(sel) : null; }
-    var onToolsPage = /ship-manager\/login/.test(window.location.pathname);
-    var shipAction = onToolsPage ? AUTH_SHIP : (isAuthed() ? AUTH_SHIP : SHIP_TOOLS);
 
     var searchIcon = closest('#fxg-search-icon, .js-fxg-search-btn');
     if (searchIcon) {
@@ -105,8 +101,8 @@
     var cube = closest('[data-analytics]');
     if (cube) {
       var a = (cube.getAttribute('data-analytics') || '');
-      if (/RATE & Ship/i.test(a)) { e.preventDefault(); e.stopPropagation(); go(isAuthed() ? AUTH_SHIP : SHIP_TOOLS); return; }
-      if (/hdr\|Shipping/i.test(a)) { e.preventDefault(); e.stopPropagation(); go(shipAction); return; }
+      // Hero "Rate & Ship" cube: FedEx's scraped "Create a shipment" options page.
+      if (/RATE & Ship/i.test(a)) { e.preventDefault(); e.stopPropagation(); go(SHIP_OPTIONS); return; }
       if (/hero\|cube\|TRACK/i.test(a)) {
         var inp = document.querySelector('input[name="trackingNumber"]');
         if (inp && inp.value.trim()) { e.preventDefault(); go(trackUrl(inp.value.trim())); return; }
@@ -120,17 +116,26 @@
       var href = a2.getAttribute('href') || '';
       var txt = textOf(a2);
       var aria = (a2.getAttribute('aria-label') || '').toLowerCase();
+      var onShipOptions = /\/en-us\/shipping\/ship-manager\/login\.html$/.test(window.location.pathname);
+
+      // Functional app actions that keep their own routes.
       if (/^\/secure-login/.test(href)) { e.preventDefault(); go('/secure-login/en-us'); return; }
       if (/open-account/.test(href)) { e.preventDefault(); go('/register'); return; }
-      if (/ship-manager\/login/.test(href)) { e.preventDefault(); go(isAuthed() ? AUTH_SHIP : SHIP_TOOLS); return; }
-      // Ship Manager tools-page actions (v7, session-aware)
-      if (txt === 'log in to ship' || aria === 'log in to ship') { e.preventDefault(); go(AUTH_SHIP); return; }
-      if (txt === 'ship as a guest' || aria === 'ship as a guest' || /shippingplus/.test(href)) { e.preventDefault(); go(guestOrAuthShip()); return; }
+      // Guest shipping CTA: always the guest wizard, even when signed in.
+      if (txt === 'ship as a guest' || aria === 'ship as a guest' || /^\/shippingplus(\/|$)/.test(href)) {
+        e.preventDefault(); go(GUEST_SHIP); return;
+      }
+      // Scraped FedEx "Create a shipment" options page CTAs.
+      if (onShipOptions && (txt === 'log in to ship' || aria === 'log in to ship' || txt === 'ship with a fedex account' || aria === 'ship with a fedex account')) {
+        e.preventDefault(); go(isAuthed() ? SHIP_CREATE : '/portal/login'); return;
+      }
+      if (onShipOptions && (txt === 'create an account' || aria === 'create an account')) {
+        e.preventDefault(); go('/portal/register'); return;
+      }
+      // Scraped FedEx pages navigate normally: never hijack /en-us, /es-us or
+      // /www.office.fedex.com anchors (header/footer links point straight at them).
+      if (/^\/(en-us|es-us)\//.test(href) || /^\/www\.office\.fedex\.com\//.test(href)) { return; }
       if (txt === 'sign up / log in' || txt === 'sign up or log in') { if (isAuthed()) { e.preventDefault(); go(dashPath()); return; } }
-      if (txt === 'create a shipment' || txt === 'start shipping now' || aria === 'create a shipment' || aria === 'start shipping now') { e.preventDefault(); go(shipAction); return; }
-      if (/shipping rates/.test(txt) || /shipping rates/.test(aria)) { e.preventDefault(); go(shipAction); return; }
-      if (/\/online\/rating\.html/.test(href)) { e.preventDefault(); go(SHIP_TOOLS); return; }
-      if (/drop-off-package/.test(href) || txt === 'find a location' || txt === 'locations') { e.preventDefault(); go('/portal/locations'); return; }
       if (/virtual assistant|ask fedex/.test(txt) || /live.?chat/i.test(txt)) { e.preventDefault(); e.stopPropagation(); openSupport(); return; }
     }
 
@@ -229,7 +234,7 @@
       return;
     }
     if (intent === 'rate') {
-      addMsg('You can get rates and create a shipment here: <a href="/portal/ship">Rates &amp; Ship</a>. You will be asked to sign in or register first so we can save your shipment.', 'bot');
+      addMsg('You can get rates and create a shipment here: <a href="/en-us/shipping/ship-manager/login.html">Create a shipment</a>.', 'bot');
       return;
     }
     if (intent === 'location') {
@@ -239,11 +244,11 @@
         .then(function (list) {
           typing.remove();
           if (list && list.length) {
-            addMsg(list.slice(0, 5).map(function (l) { return '<b>' + l.name + '</b> — ' + l.city; }).join('<br>') + '<br><a href="/portal/locations">See all locations</a>', 'bot');
+            addMsg(list.slice(0, 5).map(function (l) { return '<b>' + l.name + '</b> — ' + l.city; }).join('<br>') + '<br><a href="/en-us/shipping/hold-at-location.html">See all locations</a>', 'bot');
           } else {
-            addMsg('<a href="/portal/locations">See all locations</a>', 'bot');
+            addMsg('<a href="/en-us/shipping/hold-at-location.html">See all locations</a>', 'bot');
           }
-        }).catch(function () { typing.remove(); addMsg('<a href="/portal/locations">See all locations</a>', 'bot'); });
+        }).catch(function () { typing.remove(); addMsg('<a href="/en-us/shipping/hold-at-location.html">See all locations</a>', 'bot'); });
       return;
     }
     if (intent === 'support') {
@@ -377,27 +382,79 @@
   }
 })();
 
-// --- Header link rewiring (FedEx Office / Advanced Tracking / Locations / Claims) ---
+// --- Header/footer link routing for the captured FedEx chrome ---------------
+// The crawled pages (and the shared FedEx header/footer partials) still carry
+// FedEx/open-redirect hrefs from the crawl. Normalise ONLY header/footer links
+// to the agreed destinations: informational items go to the exact scraped
+// FedEx pages, while account actions go to our app pages. This rewrites href
+// attributes only - it never intercepts clicks, so /en-us/... and
+// /www.office.fedex.com/... anchors navigate normally.
 (function () {
-  var LINKS = {
-    'explore print, products & design': '/office/print-products',
-    'explore print, product & design': '/office/print-products',
-    'browse services': '/office/services',
-    'visit new marketplace': '/office',
-    'marketplace': '/office',
+  var TARGETS = {
+    'fedex logo': '/',
+    'create a shipment': '/en-us/shipping/ship-manager/login.html',
+    'shipping rates & delivery times': '/en-us/shipping.html',
+    'schedule & manage pickups': '/en-us/shipping/schedule-manage-pickups.html',
+    'packing & shipping supplies': '/en-us/shipping/packing.html',
+    'international shipping guide': '/en-us/shipping/international.html',
+    'freight': '/en-us/shipping/freight.html',
+    'manage a return': '/en-us/shipping/returns.html',
+    'all shipping services': '/en-us/shipping.html',
     'advanced shipment tracking': '/en-us/tracking/advanced.html',
+    'manage your delivery': '/en-us/delivery-manager.html',
+    'all tracking services': '/en-us/tracking.html',
+    'track': '/en-us/tracking.html',
+    'track a package': '/en-us/tracking.html',
+    'explore print, products & design': '/www.office.fedex.com/index.html',
+    'explore print, product & design': '/www.office.fedex.com/index.html',
+    'browse services': '/www.office.fedex.com/default/index.html',
+    'visit new marketplace': '/www.office.fedex.com/index.html',
     'drop off a package': '/en-us/shipping/drop-off-package.html',
-    'find a location': '/portal/locations',
-    'file a claim': '/portal/claims',
-    'manage your delivery': '/portal/account',
-    'all tracking services': '/portal/track',
-    'all shipping services': '/portal/ship'
+    'find a location': '/en-us/shipping/hold-at-location.html',
+    'small business center': '/en-us/small-business.html',
+    'fedex service guide': '/en-us/service-guide.html',
+    'shipping service guide': '/en-us/service-guide.html',
+    'account management tools': '/en-us/manage-account.html',
+    'frequently asked questions': '/en-us/customer-support/faqs.html',
+    'file a claim': '/en-us/customer-support/claims.html',
+    'billing & invoicing': '/en-us/billing-online.html',
+    'billing and invoicing': '/en-us/billing-online.html',
+    'contact customer support': '/en-us/customer-support.html',
+    'customer support': '/en-us/customer-support.html',
+    'sign up / log in': '/portal/login',
+    'my profile': '/portal/account',
+    'administrative tools': '/portal/admin',
+    'email preferences': '/portal/notifications',
+    'address book': '/portal/user/addresses',
+    'view & pay bill': '/portal/billing',
+    'reporting': '/portal/billing',
+    'open an account': '/portal/register',
+    'about fedex': '/en-us/about.html',
+    'our portfolio': '/en-us/about/company-structure.html',
+    'corporate responsibility': '/en-us/about/corporate-social-responsibility.html',
+    'contact us': '/en-us/customer-support.html',
+    'fedex compatible': '/en-us/compatible.html',
+    'fedex logistics': '/en-us/logistics.html',
+    'terms of use': '/en-us/terms-of-use.html',
+    'privacy & security': '/en-us/trust-center.html',
+    'ad choices': '/en-us/trust-center/privacy.html#section7',
+    'site map': '/en-us/sitemap.html',
+    'newsletter signup': '/en-us/email.html',
+    'english': '/'
   };
+  // Only the FedEx chrome is corrected; app content buttons keep their routes.
+  var CHROME = 'header.fxg-header a[href], .fxg-nav a[href], footer.fxg-footer a[href], .fdx-sjson-c-footer__bottom__wrapper a[href]';
+  function norm(s) { return (s || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
   function fix() {
-    document.querySelectorAll('a[href]').forEach(function (a) {
-      var label = (a.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
-      var target = LINKS[label];
-      if (target && a.getAttribute('href') !== target) a.setAttribute('href', target);
+    document.querySelectorAll(CHROME).forEach(function (a) {
+      // The sign-in dropdown toggle is a JS hook, not a navigation link.
+      if (a.id === 'fxg-dropdown-signIn') return;
+      var key = norm(a.getAttribute('aria-label'));
+      var target = TARGETS[key];
+      if (!target) target = TARGETS[norm(a.textContent)];
+      if (!target && /fxg-header__logo_wrapper/.test(a.className || '')) target = '/';
+      if (!target) return;
+      if (a.getAttribute('href') !== target) a.setAttribute('href', target);
     });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fix);

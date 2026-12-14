@@ -1,19 +1,64 @@
 @extends('layouts.portal')
 @section('title', __('ui.admin.dashboard.admin_dashboard'))
 @section('content')
-<div class="page-head">
-  <div>
-    <h1 class="page">{{ __('ui.admin.dashboard.operations_dashboard') }}</h1>
-    <p class="subtitle" style="margin-bottom:0">{{ __('ui.admin.dashboard.shipments_revenue_people_and_support_at_a_glan') }}</p>
+<div class="dash-hero dash-hero--admin">
+  <div class="dash-hero__main">
+    <span class="dash-eyebrow">{{ __('fedex.officer') ?? 'Operations' }} · {{ now()->format('l, F j') }}</span>
+    <h1>{{ __('ui.admin.dashboard.operations_dashboard') }}</h1>
+    <p>{{ __('ui.admin.dashboard.shipments_revenue_people_and_support_at_a_glan') }}</p>
+    <div class="dash-hero__actions">
+      <a class="btn orange" href="{{ route('admin.shipments.create') }}">{{ __('ui.admin.dashboard.new_shipment') }}</a>
+      <a class="btn light" href="{{ route('admin.approvals.index') }}">{{ __('fedex.approvals') ?? 'Approvals' }}{{ $approvalsPending > 0 ? ' (' . $approvalsPending . ')' : '' }}</a>
+      <a class="btn light" href="/portal/admin/delivery-changes">Delivery changes</a>
+      <a class="btn light" href="{{ route('admin.tracking.create') }}">{{ __('ui.admin.dashboard.generate_tracking') }}</a>
+    </div>
   </div>
-  <div class="actions">
-    <a class="btn orange" href="{{ route('admin.shipments.create') }}">{{ __('ui.admin.dashboard.new_shipment') }}</a>
-    <a class="btn light" href="{{ route('admin.tracking.create') }}">{{ __('ui.admin.dashboard.generate_tracking') }}</a>
-    <a class="btn light" href="{{ route('admin.claims.index') }}">{{ __('ui.admin.dashboard.claims_queue') }}</a>
+  <div class="dash-hero__card">
+    <b>Operations shortcuts</b>
+    <p>Invoices, delivery requests, tracking notifications and backups — all in one place.</p>
+    <a href="/portal/admin/billing">Billing &amp; invoices →</a>
   </div>
 </div>
 
-{{-- Needs attention --}}
+<div class="dash-quicklinks" aria-label="Admin shortcuts">
+  <a href="/portal/admin/delivery-changes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v8H3z"/><path d="M14 10h4l3 3v2h-7z"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>Delivery changes</a>
+  <a href="/portal/admin/billing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>Invoices &amp; statements</a>
+  <a href="/portal/admin/tracking-notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 10-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>Tracking notifications</a>
+  <a href="{{ route('admin.backups.index') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7c0-2 3.6-3 8-3s8 1 8 3-3.6 3-8 3-8-1-8-3z"/><path d="M4 7v10c0 2 3.6 3 8 3s8-1 8-3V7"/></svg>Backups &amp; restore</a>
+  <a href="{{ route('admin.staff.index') }}">{{ __('staff.admin_title') }}</a>
+  <a href="{{ route('admin.settings.index') }}">{{ __('fedex.settings') ?? 'Settings' }}</a>
+  <a href="{{ route('admin.audit.index') }}">{{ __('fedex.audit_log') ?? 'Audit log' }}</a>
+</div>
+
+<h2 class="dash-section-title">Needs attention</h2>
+<div class="dash-attention">
+  <a class="dash-attention__item {{ $approvalsPending > 0 ? 'dash-attention__item--warn' : 'dash-attention__item--ok' }}" href="{{ route('admin.approvals.index') }}">
+    <span>Approvals waiting</span>
+    <span class="dash-attention__count {{ $approvalsPending > 0 ? 'dash-attention__count--warn' : 'dash-attention__count--ok' }}">{{ $approvalsPending }}</span>
+  </a>
+  <a class="dash-attention__item {{ $exceptions > 0 ? 'dash-attention__item--danger' : 'dash-attention__item--ok' }}" href="{{ route('admin.shipments.index', ['status' => 'exception']) }}">
+    <span>Shipment exceptions</span>
+    <span class="dash-attention__count {{ $exceptions > 0 ? 'dash-attention__count--danger' : 'dash-attention__count--ok' }}">{{ $exceptions }}</span>
+  </a>
+  <a class="dash-attention__item {{ $openClaims > 0 ? 'dash-attention__item--warn' : 'dash-attention__item--ok' }}" href="{{ route('admin.claims.index', ['status' => 'open']) }}">
+    <span>Open claims</span>
+    <span class="dash-attention__count {{ $openClaims > 0 ? 'dash-attention__count--warn' : 'dash-attention__count--ok' }}">{{ $openClaims }}</span>
+  </a>
+  <a class="dash-attention__item {{ $pendingPayments > 0 ? 'dash-attention__item--warn' : 'dash-attention__item--ok' }}" href="{{ route('admin.payments.index') }}">
+    <span>Payments to review</span>
+    <span class="dash-attention__count {{ $pendingPayments > 0 ? 'dash-attention__count--warn' : 'dash-attention__count--ok' }}">{{ $pendingPayments }}</span>
+  </a>
+  <a class="dash-attention__item {{ $stuckShipments->count() > 0 ? 'dash-attention__item--danger' : 'dash-attention__item--ok' }}" href="{{ route('admin.shipments.index') }}">
+    <span>Stuck in transit &gt; 48h</span>
+    <span class="dash-attention__count {{ $stuckShipments->count() > 0 ? 'dash-attention__count--danger' : 'dash-attention__count--ok' }}">{{ $stuckShipments->count() }}</span>
+  </a>
+  <a class="dash-attention__item {{ $openTickets > 0 ? 'dash-attention__item--warn' : 'dash-attention__item--ok' }}" href="{{ route('admin.tickets.index') }}">
+    <span>Open support tickets</span>
+    <span class="dash-attention__count {{ $openTickets > 0 ? 'dash-attention__count--warn' : 'dash-attention__count--ok' }}">{{ $openTickets }}</span>
+  </a>
+</div>
+
+<h2 class="dash-section-title">Headline metrics</h2>
 <div class="grid">
   <a class="kpi amber" href="{{ route('admin.approvals.index') }}">
     <span class="lbl">{{ __('fedex.approvals_pending_kpi') }}</span><span class="num">{{ $approvalsPending }}</span>

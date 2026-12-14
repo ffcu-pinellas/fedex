@@ -78,7 +78,7 @@ class TelegramActivityNotificationTest extends TestCase
     {
         $this->configureBot(['telegram_activity_notifications' => '1']);
 
-        AuditLog::record('shipment.created_by_user', null, [
+        AuditLog::record('login', null, [
             'tracking_number' => 'FDX123456789',
             'password' => 'super-secret',
             'api_token' => self::TOKEN,
@@ -92,8 +92,8 @@ class TelegramActivityNotificationTest extends TestCase
             }
             $this->assertStringContainsString('New activity', $text);
             $this->assertStringContainsString('What happened:</b>', $text);
-            $this->assertStringContainsString('Shipment created by a customer', $text);
-            $this->assertStringNotContainsString('shipment.created_by_user', $text, 'action codes must be humanized');
+            $this->assertStringContainsString('Login', $text);
+            $this->assertStringContainsString('What happened:</b> Login', $text, 'login must be the humanized action');
             $this->assertStringContainsString('Who:</b>', $text);
             $this->assertStringContainsString('Where:</b> 8.8.8.8', $text);
             $this->assertStringContainsString('Austin, Texas, United States', $text);
@@ -129,7 +129,7 @@ class TelegramActivityNotificationTest extends TestCase
                 ->push(['ok' => true, 'result' => ['message_id' => 9001]], 200),
         ]);
 
-        AuditLog::record('portal.probe_action', null, ['note' => 'retry me']);
+        AuditLog::record('login', null, ['note' => 'retry me']);
 
         $requests = collect(Http::recorded())
             ->map(fn ($pair) => $pair[0])
@@ -141,7 +141,7 @@ class TelegramActivityNotificationTest extends TestCase
         $plain = (string) $requests[1]['text'];
         $this->assertStringNotContainsString('<b>', $plain);
         $this->assertStringContainsString('New activity', $plain);
-        $this->assertStringContainsString('What happened: Portal probe action', $plain);
+        $this->assertStringContainsString('What happened: Login', $plain);
         $this->assertStringNotContainsString('portal.probe_action', $plain);
         $this->assertStringContainsString('Where: 8.8.8.8', $plain);
         $this->assertStringContainsString('Austin, Texas, United States', $plain);

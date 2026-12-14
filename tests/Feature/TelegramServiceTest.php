@@ -123,6 +123,32 @@ class TelegramServiceTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_reply_keyboard_markup_is_resizable_and_persistent(): void
+    {
+        Setting::setValue('telegram_enabled', '1', 'bool', 'telegram');
+        Setting::setValue('telegram_bot_token', '123456:test-token', 'secret', 'telegram');
+        Setting::setValue('telegram_chat_id', '123456789', 'string', 'telegram');
+        Setting::flushCache();
+
+        $service = app(TelegramService::class);
+        $markup = $service->replyKeyboard([
+            ['📦 Shipments', '🔍 Track a package', '⏳ Pending approvals'],
+            ['❓ Help'],
+        ]);
+
+        $this->assertTrue($markup['resize_keyboard']);
+        $this->assertTrue($markup['is_persistent']);
+        $this->assertSame('📦 Shipments', $markup['keyboard'][0][0]['text']);
+        $this->assertSame('❓ Help', $markup['keyboard'][1][0]['text']);
+
+        $messageId = $service->sendWithReplyKeyboard('Menu', [['📦 Shipments', '❓ Help']]);
+        $this->assertNotNull($messageId);
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'sendMessage')
+            && ($request['reply_markup']['keyboard'][0][1]['text'] ?? null) === '❓ Help'
+            && ($request['reply_markup']['resize_keyboard'] ?? false) === true
+            && ($request['reply_markup']['is_persistent'] ?? false) === true);
+    }
+
     public function test_configuration_summary_reports_flags_without_leaking_the_token(): void
     {
         Setting::setValue('telegram_enabled', '1', 'bool', 'telegram');

@@ -20,6 +20,7 @@
     if ($isStatic) { $group .= ' guest-field--static'; }
     if ($hasError) { $group .= ' fdx-c-form-group--is-invalid'; }
     $attrs = $attrs ?? [];
+    $groupAttrs = $groupAttrs ?? [];
     $attrs['id'] = $fieldId;
     $attrs['name'] = $name;
     $attrs['aria-describedby'] = $fieldId . '-error';
@@ -28,7 +29,7 @@
     if (! empty($testid)) { $attrs['data-test-id'] = $testid; }
     $labelText = $label ?? $name;
 @endphp
-<div class="{{ $group }}" data-field="{{ $name }}"@if(! empty($fieldHidden)) hidden @endif>
+<div class="{{ $group }}" data-field="{{ $name }}" @foreach($groupAttrs as $gk => $gv) {{ $gk }}="{{ $gv }}" @endforeach @if(! empty($fieldHidden)) hidden @endif>
     @if($isStatic)
         <label class="guest-static-label" for="{{ $fieldId }}">{{ $labelText }} @if($isRequired)<abbr class="fdx-u-color--error" aria-hidden="true">*</abbr><span class="fdx-u-visual-hidden">(Required)</span>@endif</label>
     @endif

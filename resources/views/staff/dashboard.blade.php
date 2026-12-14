@@ -6,17 +6,36 @@
   $weekHours = intdiv($weekSeconds, 3600) . 'h ' . intdiv($weekSeconds % 3600, 60) . 'm';
   $paySchedule = ucfirst(str_replace('_', ' ', $detail->pay_schedule ?? 'biweekly'));
 @endphp
-<div class="page-head">
-  <div>
-    <span class="eyebrow">{{ __('fedex.staff_portal') }}</span>
-    <h1 class="page">{{ __('staff.dashboard_title') }}</h1>
-    <p class="subtitle" style="margin-bottom:0">
-      {{ $user->name }}@if($detail?->position) · {{ $detail->position->name }}@endif @if($detail?->department) · {{ $detail->department }}@endif
+<div class="dash-hero dash-hero--staff">
+  <div class="dash-hero__main">
+    <span class="dash-eyebrow">{{ __('fedex.staff_portal') }} · {{ now()->format('l, F j') }}</span>
+    <h1>Welcome back, {{ $user->name }}</h1>
+    <p>
+      @if($detail?->position){{ $detail->position->name }}@endif @if($detail?->department) · {{ $detail->department }}@endif
+      @if($detail?->pay_schedule) · Paid {{ str_replace('_', ' ', $detail->pay_schedule) }}@endif
+      @if($unread > 0) · <b>{{ $unread }} unread message{{ $unread === 1 ? '' : 's' }}</b>@endif
     </p>
+    <div class="dash-hero__actions">
+      <a class="btn orange" href="{{ route('staff.courier') }}">{{ __('staff.nav_courier') }}</a>
+      <a class="btn light" href="{{ route('staff.chat') }}">Team chat{{ $unread > 0 ? ' (' . $unread . ')' : '' }}</a>
+      <a class="btn light" href="{{ route('staff.timesheet') }}">{{ __('staff.view_timesheet') ?? 'Timesheet' }}</a>
+    </div>
   </div>
-  <div class="actions">
-    <a class="btn orange" href="{{ route('staff.courier') }}">{{ __('staff.nav_courier') }}</a>
+  <div class="dash-hero__card">
+    <b>{{ $open ? __('staff.clocked_in') : __('staff.not_clocked_in') }}</b>
+    <p>{{ $open ? __('staff.clocked_in_since', ['time' => $open->clock_in->format('g:i A')]) : __('staff.clock_hint') }}</p>
+    <a href="{{ route('staff.payouts') }}">View payouts &amp; balance →</a>
   </div>
+</div>
+<div class="dash-quicklinks" aria-label="Staff shortcuts">
+  <a href="{{ route('staff.tasks') }}">My tasks</a>
+  <a href="{{ route('staff.chat') }}">Team chat</a>
+  <a href="{{ route('staff.ledger') }}">Ledger</a>
+  <a href="{{ route('staff.payouts') }}">Payouts</a>
+  <a href="{{ route('staff.timesheet') }}">Timesheet</a>
+  <a href="{{ route('staff.team') }}">Team</a>
+  <a href="{{ route('staff.profile') }}">Profile</a>
+  <a href="{{ route('staff.courier') }}">Courier mode</a>
 </div>
 @include('staff._nav')
 

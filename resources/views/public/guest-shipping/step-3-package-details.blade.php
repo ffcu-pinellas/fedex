@@ -26,13 +26,15 @@
         @include('public.guest-shipping.field', ['name' => 'contents_detail', 'label' => __('ui.public.guest_shipping.please_describe_the_contents'), 'value' => $v('contents_detail'), 'required' => $v('contents_type', 'merchandise') === 'other', 'fieldHidden' => $v('contents_type', 'merchandise') !== 'other', 'testid' => 'contents-detail', 'attrs' => ['maxlength' => '255']])
       </div>
 
-      <h4 class="guest-form-section__title">{{ __('ui.public.guest_shipping.package_photo_optional') }}</h4>
+      @php $photoError = $errors->first('package_photos') ?: $errors->first('package_photos.*') ?: $errors->first('package_photo'); @endphp
+      <h4 class="guest-form-section__title">{{ __('ship.form.package_photos') }}</h4>
       <div class="guest-upload-wrap">
-        <label class="guest-static-label" for="package_photo">{{ __('ui.public.guest_shipping.upload_a_photo_of_your_package') }}</label>
-        <input type="file" class="guest-upload" id="package_photo" name="package_photo" accept="image/*" aria-describedby="photo-help"@if($errors->has('package_photo')) aria-invalid="true"@endif>
-        <p class="guest-hint" id="photo-help">{{ __('ui.common.shared.jpg_or_png_helps_our_team_verify_packing_befor') }}</p>
-        <p class="guest-field__error" data-error-for="package_photo" role="alert"@if(! $errors->has('package_photo')) hidden @endif>{{ $errors->first('package_photo') }}</p>
-        <img id="package-photo-preview" class="guest-upload-preview" alt="{{ __('ui.public.guest_shipping.package_photo_preview') }}" hidden>
+        <label class="guest-static-label" for="package_photos">{{ __('ui.public.guest_shipping.upload_a_photo_of_your_package') }}</label>
+        {{-- Up to 3 optional photos. capture="environment" opens the rear camera on phones. --}}
+        <input type="file" class="guest-upload" id="package_photos" name="package_photos[]" accept="image/jpeg,image/png,image/webp" capture="environment" multiple aria-describedby="photo-help"@if($photoError) aria-invalid="true"@endif>
+        <p class="guest-hint" id="photo-help">{{ __('ship.form.package_photos_hint') }}</p>
+        <p class="guest-field__error" data-error-for="package_photos" role="alert"@if(! $photoError) hidden @endif>{{ $photoError }}</p>
+        <div id="package-photo-previews" class="guest-upload-previews" hidden></div>
       </div>
     </fieldset>
   </div>

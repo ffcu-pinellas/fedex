@@ -159,6 +159,10 @@ class ShipmentDocumentService
             . ' (PDF).</p><p>Track this shipment: <a href="' . e(url('/portal/track?number=' . $shipment->tracking_number)) . '">'
             . e((string) $shipment->tracking_number) . '</a></p>';
 
+        // Wrap the full message in the shared FedEx e-mail layout before it is
+        // handed to the Mailable (which also checks the marker, so no double wrap).
+        $body = $mailer->branded($body, $subject);
+
         $log = EmailLog::create([
             'template_code' => 'shipment_documents',
             'recipient' => $recipient,
@@ -166,6 +170,11 @@ class ShipmentDocumentService
             'status' => 'queued',
             'token' => Str::random(48),
         ]);
+        try {
+            $log->forceFill(['body_html' => $body])->save();
+        } catch (\Throwable) {
+            // body_html column missing on an old install: still send the documents.
+        }
 
         try {
             Mail::to($recipient)->send(new ShipmentDocumentsMail($subject, $body, $documents));

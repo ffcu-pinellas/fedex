@@ -86,8 +86,10 @@ class OfficerBoardController extends Controller
             'signature' => ['nullable', 'string'],
             'received_by' => ['nullable', 'string', 'max:120'],
         ]);
+        // pod_by stores the human-readable signer ("Signed by"); use the name
+        // captured on the door step, falling back to the capturing staff member.
         $updates = [
-            'pod_by' => $request->user()->id,
+            'pod_by' => !empty($data['received_by']) ? $data['received_by'] : $request->user()->name,
             'pod_at' => now(),
         ];
         if ($request->hasFile('photo')) {

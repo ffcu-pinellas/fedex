@@ -10,17 +10,17 @@
             </ul>
             <ul class="fdx-sjson-c-footer__bottom__list">
                 <li class="fdx-sjson-c-footer__bottom__list__item">
-                    <a href="/portal/info/sitemap" target="_self"
+                    <a href="/en-us/sitemap.html" target="_self"
                        class="fdx-sjson-c-footer__bottom__list__item__link default"
                        data-analytics="ftr|link|Site Map">Site Map</a>
                 </li>
                 <li class="fdx-sjson-c-footer__bottom__list__item">
-                    <a href="{{ url('/en-us/trust-center/privacy.html') }}" target="_self"
+                    <a href="/en-us/trust-center/privacy.html" target="_self"
                        class="fdx-sjson-c-footer__bottom__list__item__link default"
                        data-analytics="ftr|link|Your Privacy Choices">Your Privacy Choices</a>
                 </li>
                 <li class="fdx-sjson-c-footer__bottom__list__item">
-                    <a href="{{ url('/en-us/terms-of-use.html') }}" target="_self"
+                    <a href="/en-us/terms-of-use.html" target="_self"
                        class="fdx-sjson-c-footer__bottom__list__item__link default"
                        data-analytics="ftr|link|Terms of Use">Terms of Use</a>
                 </li>

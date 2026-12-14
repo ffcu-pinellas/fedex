@@ -66,10 +66,26 @@
     <tr><th><code>/cancel</code></th><td>Abort the shipment wizard without creating anything.</td></tr>
     <tr><th><code>/staff</code></th><td>{{ __('ui.admin.telegram.who_is_clocked_in_now') }}</td></tr>
     <tr><th><code>/reply</code> {{ __('ui.admin.telegram.reply_to_a_ticket_message') }}</th><td>{{ __('ui.admin.telegram.reply_to_a_support_ticket_from_telegram') }}</td></tr>
-    <tr><th><code>/backup</code></th><td>{{ __('ui.admin.telegram.create_a_database_backup') }}</td></tr>
+    <tr><th><code>/backup</code></th><td>Send an <b>encrypted</b> backup archive only. The decryption password stays on Admin → Backups and is never posted in chat; plain database dumps are never sent by the bot.</td></tr>
+    <tr><th><code>/ops</code></th><td>Short summary plus buttons for /status, /health, /stats, /backup, /setup and /delivery.</td></tr>
     <tr><th><code>/pool</code></th><td>{{ __('ui.admin.telegram.tracking_number_pool_counts') }}</td></tr>
   </table>
 </div>
+
+  <h3 style="color:var(--purple-dark);margin-top:26px">Menu &amp; status updates</h3>
+  <p class="small" style="margin-bottom:10px">The bot keeps a reply keyboard under the chat. Tapping a button runs the matching command — emoji, spacing and letter case are ignored, so the menu works without typing a slash.</p>
+  <div class="table-scroll">
+<table class="tbl">
+    <tr><th>Menu layout</th><td><code>📦 Shipments</code> · <code>🔍 Track a package</code> · <code>⏳ Pending approvals</code><br><code>📝 Claims</code> · <code>💳 Payments</code> · <code>👥 Users</code><br><code>📍 Locations</code> · <code>🚚 Delivery changes</code> · <code>🛠 Ops</code><br><code>❓ Help</code></td></tr>
+    <tr><th><code>/menu</code></th><td>Send the menu buttons again. The same keyboard rides along with <code>/start</code> and <code>/help</code>.</td></tr>
+    <tr><th><code>/shipments</code></th><td>The 10 newest shipments, each with <b>open</b> and <b>✏️ Change status</b> buttons.</td></tr>
+    <tr><th><code>/shipment &lt;tracking&gt;</code></th><td>Full shipment details with <b>✏️ Change status</b> (pick from the status buttons) and <b>🔄 Refresh</b>. A bare tracking number in chat works like <code>/track &lt;number&gt;</code>.</td></tr>
+    <tr><th><code>status &lt;tracking&gt; &lt;status&gt;</code></th><td>Change a status from chat, e.g. <code>status 281397569145 delivered</code>, <code>mark 281397569145 delivered</code> or <code>delivered 281397569145</code>. <code>status &lt;tracking&gt;</code> shows the status buttons; replying to a shipment message with a status also works. Valid keys: <?php echo e(implode(', ', array_keys(\App\Models\Shipment::STATUSES))); ?>. Each change sets <code>delivered_at</code> / <code>picked_up_at</code> where relevant, adds a tracking event ("Status updated to … via Telegram") and writes a <code>shipment.status_telegram</code> audit entry.</td></tr>
+    <tr><th><code>/delivery</code> · <code>/delivery &lt;id&gt;</code></th><td>Pending delivery change requests with <b>✅ Approve</b> / <b>❌ Decline</b> buttons, or one request in detail. If the delivery-change feature is not deployed yet, the bot replies plainly and points to Admin → Delivery changes.</td></tr>
+    <tr><th><code>/backup</code></th><td>Encrypted archive only, sent via the document upload with the caption “🔐 Encrypted backup attached. The decryption password is on Admin → Backups and is never sent in chat.” No plaintext SQL dump path remains in the bot.</td></tr>
+    <tr><th><code>/ops</code></th><td>Buttons for /status, /health, /stats, /backup, /setup and /delivery.</td></tr>
+  </table>
+  </div>
 
   <h3 style="color:var(--purple-dark);margin-top:26px">Commands</h3>
   <p class="small" style="margin-bottom:10px">The same groups the bot shows in <code>/help</code>, in plain English. Ids and numbers come from alerts or <code>/pending</code>; <code>/help</code> works anytime.</p>
@@ -78,11 +94,11 @@
     <tr><th>Quick checks</th><td><code>/status</code> (bot and today at a glance) · <code>/health</code> (database, cache, storage) · <code>/stats</code> (shipments, tickets, exceptions, tracking pool) · <code>/pool</code> (tracking numbers left)</td></tr>
     <tr><th>Approvals</th><td><code>/pending</code> lists what is waiting and sends a card for each item · <code>/approve &lt;id&gt;</code> · <code>/reject &lt;id&gt; [reason]</code>. Tap ✅ Approve or ❌ Reject on the card, reply <code>approve</code> / <code>reject</code> to it, or send <code>approve 12</code>.</td></tr>
     <tr><th>Claims</th><td><code>/claims</code> (open claims with buttons) · <code>/claim CL-&lt;id&gt;</code> (one claim in detail) · <code>/approveclaim CL-&lt;id&gt;</code> · <code>/rejectclaim CL-&lt;id&gt;</code></td></tr>
-    <tr><th>Shipments</th><td><code>/newshipment</code> (step-by-step: customer e-mail → service → sender → recipient → package → value → confirm; <code>/cancel</code> stops it any time) · <code>/shipment &lt;tracking&gt;</code> · <code>/track &lt;tracking&gt;</code> · <code>/search &lt;text&gt;</code></td></tr>
+    <tr><th>Shipments</th><td><code>/newshipment</code> (step-by-step: customer e-mail → service → sender → recipient → package → value → confirm; <code>/cancel</code> stops it any time) · <code>/shipments</code> (10 newest, with buttons) · <code>/shipment &lt;tracking&gt;</code> (with status buttons) · <code>status &lt;tracking&gt; &lt;status&gt;</code> · <code>/track &lt;tracking&gt;</code> · <code>/search &lt;text&gt;</code></td></tr>
     <tr><th>People</th><td><code>/users &lt;email&gt;</code> · <code>/suspend &lt;email&gt;</code> · <code>/activate &lt;email&gt;</code> · <code>/deleteuser &lt;email&gt;</code> (asks for approval)</td></tr>
     <tr><th>Payments &amp; staff</th><td><code>/payments</code> (card payments waiting for a manual charge) · <code>/staff</code> (who is clocked in and pending payouts)</td></tr>
     <tr><th>Locations</th><td><code>/locations</code> · <code>/addlocation CODE | Name | Address | City | ST | ZIP</code> · <code>/modellocation CODE | Name | Address | City | ST | ZIP</code> · <code>/dellocation CODE</code></td></tr>
-    <tr><th>Ops</th><td><code>/backup</code> · <code>/broadcast &lt;text&gt;</code> · <code>/reply &lt;ticket_id&gt; &lt;text&gt;</code> · <code>/toggle &lt;feature&gt; [on|off]</code> (asks for approval) · <code>/setup</code> · <code>/test</code></td></tr>
+    <tr><th>Ops</th><td><code>/ops</code> (menu buttons) · <code>/delivery</code> (delivery changes) · <code>/backup</code> (encrypted only) · <code>/broadcast &lt;text&gt;</code> · <code>/reply &lt;ticket_id&gt; &lt;text&gt;</code> · <code>/toggle &lt;feature&gt; [on|off]</code> (asks for approval) · <code>/setup</code> · <code>/test</code></td></tr>
     <tr><th>Tips</th><td>Tap the buttons on approval cards; reply <code>approve</code> / <code>reject</code> to a card; <code>/cancel</code> stops wizards; <code>/help</code> anytime; commands take the ids/numbers shown in alerts.</td></tr>
   </table>
   </div>

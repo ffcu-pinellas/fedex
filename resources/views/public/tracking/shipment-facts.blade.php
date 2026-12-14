@@ -14,7 +14,10 @@
             . rtrim(rtrim(number_format((float) $shipment->height_cm, 1), '0'), '.') . ' cm'
         : null;
     $deliveredAt = $shipment->delivered_at ?: ($shipment->status === 'delivered' ? $shipment->pod_at : null);
-    $signedBy = $deliveredAt ? ($shipment->podBy?->name ?? 'Signature not required') : null;
+    // pod_by is a human-readable name now (legacy rows held a user id, resolved
+    // through podBy); read both shapes defensively.
+    $signedByName = $shipment->pod_by ?: ($shipment->podBy?->name ?? null);
+    $signedBy = $deliveredAt ? ($signedByName ?: 'Signature not required') : null;
     $addressLine = function ($name, $address, $city, $state, $postal, $country) {
         $locality = trim(trim(implode(', ', array_filter([$city, $state]))) . ' ' . $postal);
         return implode(' · ', array_filter([$name, $address, $locality, $country]));

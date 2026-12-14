@@ -83,8 +83,8 @@ Route::get('/fdmenrollment', fn () => redirect('/register'))->name('fdmenrollmen
 Route::get('/fdmenrollment/{path}', fn () => redirect('/register'))->where('path', '.*')->name('fdmenrollment.catchall');
 
 // Ship Manager guest aliases (the mirror's SHIP AS A GUEST buttons point at these).
-Route::get('/shippingplus/en-us/guest', fn () => redirect()->route('portal.ship.guest.create'))->name('shippingplus.guest');
-Route::get('/en-us/shippingplus/en-us/guest', fn () => redirect()->route('portal.ship.guest.create'))->name('shippingplus.guest.alias');
+Route::get('/shippingplus/en-us/guest', [GuestShipmentController::class, 'create'])->name('shippingplus.guest');
+Route::get('/en-us/shippingplus/en-us/guest', [GuestShipmentController::class, 'create'])->name('shippingplus.guest.alias');
 
 // FedEx secure-login forgot alias used by the real FedEx login page
 Route::get('/forgot-login-password', [AuthController::class, 'showForgot'])->middleware('guest')->name('forgot.fedex');
@@ -116,22 +116,25 @@ Route::get('/fedextrack/no-results-found', [PublicController::class, 'trackPage'
 Route::get('/fedextrack', [PublicController::class, 'trackPage'])->name('fedextrack.index');
 Route::get('/fedextrack/{path}', [PublicController::class, 'trackPage'])->where('path', '.*')->name('fedextrack.catchall');
 Route::get('/wtrk/track', [PublicController::class, 'trackPage'])->name('wtrk.track');
+// Exact FedEx tracking URL, served by our tracking page (the scraped HTML is a dead widget shell).
+Route::get('/en-us/tracking.html', [PublicController::class, 'trackPage'])->name('fedex.tracking');
 Route::get('/en-us/tracking/advanced.html', [PublicController::class, 'advancedTrackPage'])->name('fedex.advancedTrack');
-Route::get('/en-us/shipping/drop-off-package.html', [PublicController::class, 'dropOffPage'])->name('fedex.dropOff');
-Route::get('/office', [PublicController::class, 'officeHome'])->name('office.home');
-Route::get('/office/print-products', [PublicController::class, 'officePrint'])->name('office.print');
-Route::get('/office/services', [PublicController::class, 'officeServices'])->name('office.services');
-Route::redirect('/default/all-print-products.html', '/office/print-products');
-Route::redirect('/default/services', '/office/services');
-// Scraped FedEx informational pages rendered inside the app shell.
+// FedEx Office pages: serve the scraped office site (no rebuilt marketplace).
+Route::redirect('/office', '/www.office.fedex.com/index.html');
+Route::redirect('/office/print-products', '/www.office.fedex.com/index.html');
+Route::redirect('/office/services', '/www.office.fedex.com/default/index.html');
+Route::redirect('/default/all-print-products.html', '/www.office.fedex.com/index.html');
+Route::redirect('/default/services', '/www.office.fedex.com/default/index.html');
+// Legacy bookmarks for the retired rebuilt info renderer -> scraped FedEx pages.
 Route::get('/portal/info/{path?}', [\App\Http\Controllers\Portal\InfoController::class, 'show'])->where('path', '.*')->name('portal.info');
-Route::redirect('/find-location', '/portal/locations');
-Route::get('/local', fn () => redirect('/portal/locations'))->name('local.index');
-Route::get('/local/{path}', fn () => redirect('/portal/locations'))->where('path', '.*')->name('local.catchall');
+Route::redirect('/find-location', '/en-us/shipping/hold-at-location.html');
+Route::get('/local', fn () => redirect('/en-us/shipping/hold-at-location.html'))->name('local.index');
+Route::get('/local/{path}', fn () => redirect('/en-us/shipping/hold-at-location.html'))->where('path', '.*')->name('local.catchall');
 
 Route::prefix('portal')->group(function () {
     Route::get('/track', [PublicController::class, 'trackPage'])->name('portal.track.page');
-    Route::get('/locations', [PublicController::class, 'locationsPage'])->name('portal.locations.page');
+    // Locations: the scraped FedEx Hold at Location page is the canonical page.
+    Route::get('/locations', fn () => redirect('/en-us/shipping/hold-at-location.html'))->name('portal.locations.page');
     Route::get('/support', [PublicController::class, 'supportPage'])->name('portal.support.page');
     Route::get('/support/lookup', [PublicController::class, 'supportLookup'])->name('portal.support.lookup');
     Route::get('/search', [PublicController::class, 'searchPage'])->name('portal.search.page');
@@ -171,6 +174,10 @@ Route::prefix('portal')->group(function () {
     Route::post('/ship/guest', [GuestShipmentController::class, 'store'])->middleware('throttle:6,1')->name('portal.ship.guest.store');
     Route::get('/api/quote-public', [GuestShipmentController::class, 'quotePublic'])->middleware('throttle:60,1')->name('portal.ship.quote.public');
     Route::get('/ship/guest/confirmation/{shipment}', [GuestShipmentController::class, 'confirmation'])->name('portal.ship.guest.confirmation');
+
+    // "Create a shipment" entry point = FedEx's own scraped shipping-tools options
+    // page (LOG IN / CREATE AN ACCOUNT / SHIP AS A GUEST), exactly like fedex.com.
+    Route::get('/ship', fn () => redirect('/en-us/shipping/ship-manager/login.html'))->name('portal.ship.options');
 
     // Session probe used by the Ship Manager bridge (logged-in aware CTAs).
     Route::get('/api/session', function (\Illuminate\Http\Request $request) {
@@ -224,9 +231,9 @@ Route::prefix('portal')->group(function () {
             ->name('user.shipments.pod');
     });
 
-    Route::get('/ship', [PortalShipmentController::class, 'create'])
+    Route::get('/ship/create', [PortalShipmentController::class, 'create'])
         ->middleware(['auth', 'mfa', 'role:user,officer,admin,super_admin'])->name('portal.ship.create');
-    Route::post('/ship', [PortalShipmentController::class, 'store'])
+    Route::post('/ship/create', [PortalShipmentController::class, 'store'])
         ->middleware(['auth', 'mfa', 'role:user,officer,admin,super_admin'])->name('portal.ship.store');
     Route::get('/api/quote', [PortalShipmentController::class, 'quote'])
         ->middleware(['auth', 'mfa', 'role:user,officer,admin,super_admin', 'throttle:60,1'])->name('portal.ship.quote');
@@ -465,6 +472,11 @@ Route::prefix('portal')->group(function () {
 });
 
 // ---------------------------------------------------------------------------
+// Feature route files (one per feature area; registered before the fallback).
+foreach (glob(__DIR__ . '/features/*.php') as $__featureRoutes) {
+    require $__featureRoutes;
+}
+
 // Portable FedEx-mirror asset fallback (MUST stay the last route).
 // Serves the crawled design-system CSS/JS/fonts/images and static marketing
 // pages from fedex-mirror/ on any host (artisan serve, PHP-FPM, Apache, ...).

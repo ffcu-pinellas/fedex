@@ -31,9 +31,13 @@
         if (in_array($key, ['insurance_amount','cod_amount','delivery_instructions','billing_ref_po','billing_ref_dept','billing_ref_invoice','notes'], true)) return 5;
         return 1;
     };
-    $initialStep = $errors->any() ? $stepForError((string) ($errors->keys()[0] ?? '')) : 1;
+    $initialStep = $errors->any() ? $stepForError((string) ($errors->keys()[0] ?? '')) : max(1, min(6, (int) ($resumeStep ?? 1)));
     $serverErrors = $errors->getBag('default')->toArray();
     $insuranceRatePercent = (float) ($insuranceRatePercent ?? 2);
+    $draftActive = $draftActive ?? false;
+    $draftAvailable = $draftAvailable ?? false;
+    $draftSavedAt = $draftSavedAt ?? null;
+    try { $draftSavedLabel = $draftSavedAt ? \Illuminate\Support\Carbon::parse($draftSavedAt)->diffForHumans() : null; } catch (\Throwable) { $draftSavedLabel = null; }
 @endphp
 
 @section('content')
@@ -66,6 +70,32 @@
       </nav>
     </div>
 
+    {{-- C11 interrupted form: autosave to the guest session + explicit save / start over. --}}
+    <div class="guest-draft-bar" data-draft-bar>
+      <div class="guest-draft-bar__info">
+        @if($draftActive)
+          <span class="guest-draft-bar__notice guest-draft-bar__notice--restored">{{ __('ship.draft.restored_guest', ['time' => $draftSavedLabel ?: __('ship.draft.saved_indicator')]) }}</span>
+        @elseif($draftAvailable)
+          <span class="guest-draft-bar__notice">{{ __('ship.draft.available_guest') }} <a href="{{ route('portal.ship.guest.create') }}">{{ __('ship.draft.resume_link') }}</a></span>
+        @else
+          <span class="guest-draft-bar__notice">{{ __('ship.draft.autosave_hint') }}</span>
+        @endif
+      </div>
+      <div class="guest-draft-bar__actions">
+        <span class="guest-draft-bar__status" data-draft-status role="status" aria-live="polite"></span>
+        <button type="button" class="fdx-c-button fdx-c-button--text guest-draft-save" data-save-draft>
+          <span class="fdx-c-button__title">{{ __('ship.draft.save_button') }}</span>
+        </button>
+        @if($draftActive)
+          <form method="POST" action="{{ route('portal.ship.draft.destroy') }}" class="guest-draft-discard">
+            @csrf
+            @method('DELETE')
+            <button type="submit" class="guest-draft-link">{{ __('ship.draft.start_over') }}</button>
+          </form>
+        @endif
+      </div>
+    </div>
+
     <div class="guest-ship__banner" data-test-id="guest-shipping-ship-special-items">
       <div class="fdx-c-message fdx-c-message--info fdx-c-message--condensed guest-info-banner" id="guest-info-banner" role="region" aria-labelledby="guest-info-title">
         <div class="fdx-c-message__icon" aria-hidden="true">
@@ -90,10 +120,19 @@
 
     <form id="guest-ship-form" class="guest-ship__form" method="POST" action="{{ route('portal.ship.guest.store') }}" enctype="multipart/form-data" novalidate
           data-quote-url="{{ route('portal.ship.quote.public') }}"
+          data-draft-url="{{ route('portal.ship.draft.save') }}"
           data-initial-step="{{ $initialStep }}"
           data-total-steps="6"
           data-card-capture="{{ $cardCapture ? '1' : '0' }}"
           data-insurance-rate="{{ $insuranceRatePercent }}"
+          data-msg-draft-saving="{{ __('ship.draft.saving') }}"
+          data-msg-draft-saved="{{ __('ship.draft.saved_indicator') }}"
+          data-msg-draft-error="{{ __('ship.draft.saving_error') }}"
+          data-msg-photos-max="{{ __('ship.form.photos_too_many') }}"
+          data-msg-photo-size="{{ __('ship.form.photos_too_large') }}"
+          data-msg-photo-type="{{ __('ship.form.photos_bad_type') }}"
+          data-msg-photos-none="{{ __('ship.form.photos_none') }}"
+          data-msg-photos-attached="{{ __('ship.form.photos_review_note') }}"
           data-server-errors="{{ json_encode($serverErrors) }}">
       @csrf
       <input type="text" name="website" value="" class="guest-honeypot" tabindex="-1" autocomplete="off" aria-hidden="true">

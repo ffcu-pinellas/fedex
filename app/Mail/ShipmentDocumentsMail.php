@@ -37,7 +37,10 @@ class ShipmentDocumentsMail extends Mailable
 
     public function content(): Content
     {
-        return new Content(htmlString: $this->bodyHtml);
+        // The service normally passes an already-branded body; branded() checks
+        // the wrapper marker, so constructing this Mailable with a raw body is
+        // also safe and the FedEx header/footer is never duplicated.
+        return new Content(htmlString: app(\App\Services\MailerService::class)->branded($this->bodyHtml, $this->subjectLine));
     }
 
     /** @return array<int, Attachment> */

@@ -2,6 +2,10 @@
 
 namespace App\Providers;
 
+use App\Models\Shipment;
+use App\Models\TrackingEvent;
+use App\Observers\ShipmentObserver;
+use App\Observers\TrackingEventObserver;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\ServiceProvider;
 
@@ -24,6 +28,11 @@ class AppServiceProvider extends ServiceProvider
         // paginator for every ->links() call instead of Laravel's Tailwind view.
         Paginator::defaultView('pagination.portal');
         Paginator::defaultSimpleView('pagination.portal');
+
+        // Tracking notifications: scan creation + shipment status/delivered_at
+        // changes fan out to subscribers and (optionally) the shipment owner.
+        TrackingEvent::observe(TrackingEventObserver::class);
+        Shipment::observe(ShipmentObserver::class);
 
         $request = request();
         if ($request->hasSession()) {

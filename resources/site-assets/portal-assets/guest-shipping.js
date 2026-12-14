@@ -172,37 +172,210 @@
   var quote = null, quoteServiceId = '', quoteTimer = null, quoteSeq = 0, serviceQuotes = {}, quoteCache = {};
   var cardNumber = null, brand = document.getElementById('guest-card-brand');
 
-  function field(name) { return form.querySelector('[name="' + name + '"]'); }
+  /* Several inputs can share a name (US state select vs international
+     State/Province/Region text). Prefer the enabled control; disabled ones are
+     not submitted and must never shadow the active value. */
+  function fields(name) { return $$('[name="' + name + '"]', form); }
+  function field(name) {
+    var els = fields(name);
+    for (var i = 0; i < els.length; i++) {
+      if (!els[i].disabled && els[i].type !== 'hidden') { return els[i]; }
+    }
+    return els[0] || null;
+  }
   function val(name) { var el = field(name); return el ? String(el.value || '').trim() : ''; }
   function num(name) { var v = parseFloat(val(name)); return isNaN(v) ? 0 : v; }
   function chosenService() { return form.querySelector('input[name="service_id"]:checked'); }
   function groupOf(el) { return el && el.closest ? el.closest('.fdx-c-form-group') : null; }
 
   function setError(name, message) {
-    var el = field(name), box = form.querySelector('[data-error-for="' + name + '"]'), group = groupOf(el);
-    if (group) { group.classList.add('fdx-c-form-group--is-invalid'); }
-    if (el) { el.setAttribute('aria-invalid', 'true'); }
+    fields(name).forEach(function (el) {
+      if (el.type === 'hidden') { return; }
+      var group = groupOf(el);
+      if (group) { group.classList.add('fdx-c-form-group--is-invalid'); }
+      el.setAttribute('aria-invalid', 'true');
+    });
     if (name === 'service_id') {
       var list = $('.guest-service-list', form);
       if (list) { list.classList.add('is-invalid'); }
     }
-    if (box) { box.textContent = message; box.hidden = false; }
+    $$('[data-error-for="' + name + '"]', form).forEach(function (box) { box.textContent = message; box.hidden = false; });
   }
   function clearError(name) {
-    var el = field(name), box = form.querySelector('[data-error-for="' + name + '"]'), group = groupOf(el);
-    if (group) { group.classList.remove('fdx-c-form-group--is-invalid'); }
-    if (el) { el.removeAttribute('aria-invalid'); }
+    fields(name).forEach(function (el) {
+      if (el.type === 'hidden') { return; }
+      var group = groupOf(el);
+      if (group) { group.classList.remove('fdx-c-form-group--is-invalid'); }
+      el.removeAttribute('aria-invalid');
+    });
     if (name === 'service_id') {
       var list = $('.guest-service-list', form);
       if (list) { list.classList.remove('is-invalid'); }
     }
-    if (box) { box.hidden = true; box.textContent = ''; }
+    $$('[data-error-for="' + name + '"]', form).forEach(function (box) { box.hidden = true; box.textContent = ''; });
   }
   function syncFloat(el) {
     var group = groupOf(el);
     if (group && group.classList.contains('fdx-c-form-group--float-label')) {
       group.classList.toggle('fdx-c-form-group--has-value', String(el.value || '').trim() !== '');
     }
+  }
+
+  function msg(name, fallback) {
+    var value = form.getAttribute('data-msg-' + name);
+    return value !== null && value !== '' ? value : fallback;
+  }
+
+  /* ----- state / province: US keeps the select; other countries get free text ----- */
+  function syncStateFields() {
+    ['sender', 'recipient'].forEach(function (prefix) {
+      var country = field(prefix + '_country');
+      var us = !country || country.value === 'US';
+      var select = form.querySelector('[data-state-select="' + prefix + '"]');
+      var text = form.querySelector('[data-state-text="' + prefix + '"]');
+      if (select) {
+        select.disabled = !us;
+        select.required = us;
+        $$('[data-state-wrap="' + prefix + '"][data-state-us="1"]', form).forEach(function (wrap) { wrap.hidden = !us; });
+      }
+      if (text) {
+        text.disabled = us;
+        text.required = !us;
+        $$('[data-state-text-wrap="' + prefix + '"]', form).forEach(function (wrap) { wrap.hidden = us; });
+      }
+      if (select) { syncFloat(select); }
+      if (text) { syncFloat(text); }
+    });
+  }
+
+  /* ----- itemized price breakdown (Service base + Fuel surcharge + Other fees = Total) ----- */
+  function applyBreakdown(q) {
+    var b = q && q.breakdown ? q.breakdown : null;
+    $$('[data-breakdown-block]', form).forEach(function (el) { el.hidden = !b; });
+    $$('[data-breakdown]', form).forEach(function (el) {
+      var key = el.getAttribute('data-breakdown');
+      if (!b) {
+        if (key !== 'fuel-pct') { el.textContent = '\u2014'; }
+        return;
+      }
+      if (key === 'service') { el.textContent = b.service_formatted || ''; }
+      else if (key === 'fuel') { el.textContent = b.fuel_surcharge_formatted || ''; }
+      else if (key === 'other') { el.textContent = b.other_fees_formatted || ''; }
+      else if (key === 'total') { el.textContent = b.total_formatted || ''; }
+      else if (key === 'fuel-pct') { el.textContent = b.fuel_pct !== undefined ? '(' + (Math.round(parseFloat(b.fuel_pct) * 100) / 100) + '%)' : ''; }
+    });
+  }
+
+  /* ----- optional package photos (up to 3; JPG/PNG/WEBP, 5 MB each) ----- */
+  var PHOTO_MAX = 3, PHOTO_MAX_BYTES = 5 * 1024 * 1024, PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+  var photoUrls = [];
+  function photoInputEl() { return document.getElementById('package_photos'); }
+  function photoFiles() {
+    var input = photoInputEl();
+    return input && input.files ? Array.prototype.slice.call(input.files) : [];
+  }
+  function photoCountText(count) {
+    if (!count) { return msg('photos-none', 'No photos added'); }
+    return msg('photos-attached', ':count photo(s) attached').replace(':count', String(count));
+  }
+  function validatePhotoSelection() {
+    var files = photoFiles();
+    if (!files.length) { clearError('package_photos'); return true; }
+    if (files.length > PHOTO_MAX) {
+      setError('package_photos', msg('photos-max', 'You can add up to 3 photos.'));
+      return false;
+    }
+    for (var i = 0; i < files.length; i++) {
+      if (files[i].size > PHOTO_MAX_BYTES) {
+        setError('package_photos', msg('photo-size', 'Each photo must be 5 MB or smaller.'));
+        return false;
+      }
+      if (PHOTO_TYPES.indexOf(files[i].type) === -1) {
+        setError('package_photos', msg('photo-type', 'Photos must be JPG, PNG or WEBP images.'));
+        return false;
+      }
+    }
+    clearError('package_photos');
+    return true;
+  }
+  function renderPhotoPreviews() {
+    var files = photoFiles();
+    photoUrls.forEach(function (url) { try { URL.revokeObjectURL(url); } catch (e) {} });
+    photoUrls = [];
+    var wrap = document.getElementById('package-photo-previews');
+    var review = form.querySelector('[data-review-photos]');
+    if (wrap) { wrap.innerHTML = ''; wrap.hidden = files.length === 0; }
+    if (review) { review.innerHTML = ''; review.hidden = files.length === 0; }
+    files.slice(0, PHOTO_MAX).forEach(function (file, index) {
+      var url = URL.createObjectURL(file);
+      photoUrls.push(url);
+      var makeImg = function (cls) {
+        var img = document.createElement('img');
+        img.src = url;
+        img.alt = 'Package photo ' + (index + 1);
+        img.className = cls;
+        img.loading = 'lazy';
+        return img;
+      };
+      if (wrap) { wrap.appendChild(makeImg('guest-upload-thumb')); }
+      if (review) { review.appendChild(makeImg('guest-review__thumb')); }
+    });
+  }
+
+  /* ----- C11: draft autosave (guests persist to the session server-side) ----- */
+  var draftUrl = form.getAttribute('data-draft-url') || '';
+  var draftStatusEl = document.querySelector('[data-draft-status]');
+  var draftTimer = null, draftSaving = false;
+  function setDraftStatus(text, kind) {
+    if (!draftStatusEl) { return; }
+    draftStatusEl.textContent = text || '';
+    draftStatusEl.classList.toggle('is-error', kind === 'error');
+    draftStatusEl.classList.toggle('is-saved', kind === 'saved');
+  }
+  function collectDraft() {
+    var out = {};
+    $$('input, select, textarea', form).forEach(function (el) {
+      if (!el.name || el.disabled || el.type === 'file' || el.type === 'submit' || el.type === 'button') { return; }
+      if (el.name === '_token' || el.name === 'website' || el.name === 'service_card') { return; }
+      if (el.name.indexOf('card_') === 0 || el.name === 'saved_card_id') { return; }
+      if (el.name === 'package_photos[]') { return; }
+      if (el.type === 'checkbox') { out[el.name] = el.checked ? '1' : ''; return; }
+      if (el.type === 'radio') { if (el.checked) { out[el.name] = el.value; } return; }
+      out[el.name] = el.value;
+    });
+    return out;
+  }
+  function saveDraft() {
+    if (!draftUrl || draftSaving) { return; }
+    var data = collectDraft();
+    var hasAny = Object.keys(data).some(function (key) { return String(data[key] === null || data[key] === undefined ? '' : data[key]) !== ''; });
+    if (!hasAny) { return; }
+    draftSaving = true;
+    setDraftStatus(msg('draft-saving', 'Saving\u2026'), 'saving');
+    var token = document.querySelector('meta[name="csrf-token"]');
+    fetch(draftUrl, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'X-CSRF-TOKEN': token ? token.getAttribute('content') : ''
+      },
+      body: JSON.stringify({ data: data, current_step: current })
+    }).then(function (response) {
+      if (!response.ok) { throw new Error('draft'); }
+      return response.json();
+    }).then(function () {
+      draftSaving = false;
+      setDraftStatus(msg('draft-saved', 'Saved'), 'saved');
+    }).catch(function () {
+      draftSaving = false;
+      setDraftStatus(msg('draft-error', 'Could not save draft. Try again.'), 'error');
+    });
+  }
+  function scheduleDraftSave() {
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(saveDraft, 1400);
   }
 
   /* ----- summaries (rail + review) ----- */
@@ -256,6 +429,8 @@
       $$('[data-rail-summary="' + key + '"]', form).forEach(function (el) { el.textContent = railVisible[key] ? values[key] : ''; });
       $$('[data-review="' + key + '"]', form).forEach(function (el) { el.textContent = values[key] || REVIEW_FALLBACK[key] || ''; });
     });
+    var photosSummary = photoCountText(photoFiles().length);
+    $$('[data-review="photos"]', form).forEach(function (el) { el.textContent = photosSummary; });
     var reviewRate = document.getElementById('guest-review-rate');
     if (reviewRate) { reviewRate.textContent = quote ? quote.formatted : '\u2014'; }
   }
@@ -284,6 +459,7 @@
       if (service) { service.textContent = quote.service; }
       if (eta) { eta.textContent = quote.estimated_days ? ' \u00b7 ~' + quote.estimated_days + ' business day' + (parseInt(quote.estimated_days, 10) === 1 ? '' : 's') : ''; }
     }
+    applyBreakdown(quote);
     updateSummaries();
   }
   function quoteParams(serviceId) {
@@ -359,10 +535,12 @@
     panels.forEach(function (panel) { panel.hidden = parseInt(panel.getAttribute('data-panel'), 10) !== current; });
     setProgressState();
     syncServiceCards();
+    syncStateFields();
     updateSummaries();
     if (current >= 4) { refreshQuote(); }
     if (moveFocus) {
       try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
+      scheduleDraftSave();
     }
   }
   function focusFirstError(panel) {
@@ -433,15 +611,11 @@
         if (!String(detail.value || '').trim()) { setError('contents_detail', 'Please describe the contents of your package.'); ok = false; first = first || detail; }
         else { clearError('contents_detail'); }
       }
-      var photoEl = field('package_photo'), photoFile = photoEl && photoEl.files && photoEl.files[0];
-      if (photoFile) {
-        if (photoFile.size > 8 * 1024 * 1024) {
-          setError('package_photo', 'That image is larger than 8 MB. Please choose a smaller file.'); ok = false; first = first || photoEl;
-        } else if (!/^image\//.test(photoFile.type || '')) {
-          setError('package_photo', 'Please choose a JPG or PNG image.'); ok = false; first = first || photoEl;
-        } else {
-          clearError('package_photo');
-        }
+      var photosEl = photoInputEl();
+      if (photosEl && photosEl.files && photosEl.files.length) {
+        if (!validatePhotoSelection()) { ok = false; first = first || photosEl; }
+      } else if (photosEl) {
+        clearError('package_photos');
       }
     }
     if (step === 4) {
@@ -479,28 +653,13 @@
     syncAlt();
   }
 
-  /* ----- package photo preview ----- */
-  var photoInput = field('package_photo'), photoPreview = document.getElementById('package-photo-preview');
-  if (photoInput && photoPreview) {
-    var photoUrl = null;
+  /* ----- package photos: previews (up to 3) + review thumbnails ----- */
+  var photoInput = photoInputEl();
+  if (photoInput) {
     photoInput.addEventListener('change', function () {
-      if (photoUrl) { URL.revokeObjectURL(photoUrl); photoUrl = null; }
-      photoPreview.hidden = true;
-      photoPreview.removeAttribute('src');
-      clearError('package_photo');
-      var file = photoInput.files && photoInput.files[0];
-      if (!file) { return; }
-      if (file.size > 8 * 1024 * 1024) {
-        setError('package_photo', 'That image is larger than 8 MB. Please choose a smaller file.');
-        return;
-      }
-      if (!/^image\//.test(file.type || '')) {
-        setError('package_photo', 'Please choose a JPG or PNG image.');
-        return;
-      }
-      photoUrl = URL.createObjectURL(file);
-      photoPreview.src = photoUrl;
-      photoPreview.hidden = false;
+      validatePhotoSelection();
+      renderPhotoPreviews();
+      updateSummaries();
     });
   }
 
@@ -540,16 +699,27 @@
     updateSummaries();
     if (['sender_name', 'sender_email', 'sender_phone'].indexOf(el.name) !== -1) { syncGuestMirrors(); }
     if (['weight_kg', 'packages', 'length_cm', 'width_cm', 'height_cm', 'insurance_amount'].indexOf(el.name) !== -1) { scheduleQuote(); }
+    if (el.type !== 'file' && el.name.indexOf('card_') !== 0 && el.name !== 'saved_card_id') { scheduleDraftSave(); }
   });
   form.addEventListener('change', function (event) {
     var el = event.target;
     if (!el || !el.name) { return; }
     syncFloat(el);
     if (el.type !== 'file') { clearError(el.name); }
+    if (el.name === 'sender_country' || el.name === 'recipient_country') { syncStateFields(); }
     updateSummaries();
     if (el.name === 'service_id') { syncServiceCards(); applyQuote(); }
     if (el.name === 'contents_type') { syncContentsOther(); }
     if (['weight_kg', 'packages', 'length_cm', 'width_cm', 'height_cm', 'insurance_amount'].indexOf(el.name) !== -1) { refreshQuote(); }
+    if (el.type !== 'file' && el.name.indexOf('card_') !== 0 && el.name !== 'saved_card_id') { scheduleDraftSave(); }
+  });
+
+  /* Explicit "Save draft" button + guest draft notice. */
+  $$('[data-save-draft]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      clearTimeout(draftTimer);
+      saveDraft();
+    });
   });
   $$('[data-next]', form).forEach(function (button) {
     button.addEventListener('click', function () {
@@ -616,8 +786,10 @@
   /* ----- init ----- */
   $$('input, select, textarea', form).forEach(function (el) { syncFloat(el); });
   syncContentsOther();
+  syncStateFields();
   syncServiceCards();
   syncGuestMirrors();
+  applyBreakdown(null);
   var serverErrorsRaw = form.getAttribute('data-server-errors') || '';
   if (serverErrorsRaw) {
     try {

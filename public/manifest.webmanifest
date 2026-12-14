@@ -1,13 +1,65 @@
 {
-  "name": "FedEx Portal",
+  "id": "/",
+  "name": "FedEx",
   "short_name": "FedEx",
-  "description": "Track shipments, rate & ship, manage deliveries.",
+  "description": "Track packages, create shipments and manage deliveries with FedEx.",
   "start_url": "/portal/track",
   "scope": "/",
   "display": "standalone",
+  "orientation": "portrait-primary",
   "background_color": "#ffffff",
-  "theme_color": "#4D148C",
+  "theme_color": "#4d148c",
+  "lang": "en-US",
+  "dir": "ltr",
+  "categories": ["business", "productivity"],
   "icons": [
-    { "src": "/portal-assets/fedex-logo.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+    {
+      "src": "/portal-assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/portal-assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/portal-assets/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Track",
+      "short_name": "Track",
+      "description": "Track a FedEx package",
+      "url": "/portal/track",
+      "icons": [{ "src": "/portal-assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Ship",
+      "short_name": "Ship",
+      "description": "Create a shipment as a guest",
+      "url": "/portal/ship/guest",
+      "icons": [{ "src": "/portal-assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "My shipments",
+      "short_name": "My shipments",
+      "description": "Open your shipment history",
+      "url": "/portal/user/shipments",
+      "icons": [{ "src": "/portal-assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Claims",
+      "short_name": "Claims",
+      "description": "Open your claims",
+      "url": "/portal/user/claims",
+      "icons": [{ "src": "/portal-assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
   ]
 }

@@ -19,6 +19,7 @@ class TrackingEvent extends Model
         'on_hold' => 'On Hold',
         'returned' => 'Returned to Shipper',
         'cancelled' => 'Cancelled',
+        'delivery_change' => 'Delivery Change',
     ];
 
     protected $table = 'tracking_events';

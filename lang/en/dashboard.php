@@ -1,0 +1,25 @@
+<?php
+
+return [
+    'billing_invoices' => 'Billing & invoices',
+    'billing_hint' => 'Invoices, monthly statements and pay-now links.',
+    'view_billing' => 'View billing',
+    'incoming_holds' => 'Incoming & holds',
+    'incoming_hint' => 'Packages on their way to you and your vacation holds.',
+    'no_incoming' => 'No incoming packages right now.',
+    'quick_access' => 'Quick access',
+    'need_help_title' => 'Need a hand?',
+    'need_help_body' => 'Find answers, change a delivery or contact our support team.',
+    'visit_support' => 'Visit support',
+    'track' => 'Track',
+    'ship_again' => 'Ship again',
+    'unpaid_invoices' => 'Unpaid invoices',
+    'invoices_total' => 'Total due',
+    'manage_billing' => 'Manage billing',
+    'no_shipments_title' => 'No shipments yet',
+    'no_shipments_body' => 'Create your first shipment and we will keep you updated at every step.',
+    'open_support' => 'Open support requests',
+    'no_open_support' => 'No open requests — you are all caught up.',
+    'incoming_due' => 'Expected',
+    'open_claims' => 'Open claims',
+];

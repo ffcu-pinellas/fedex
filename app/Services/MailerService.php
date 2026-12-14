@@ -12,6 +12,9 @@ use Illuminate\Support\Str;
 
 class MailerService
 {
+    /** Marker inside the branded wrapper; used to avoid wrapping a body twice. */
+    public const BRAND_MARKER = 'fedex-email-wrapper';
+
     /** Default fallback copy when no editable template exists. */
     private const FALLBACKS = [
         'otp' => ['Your verification code', '<p>Hello {{name}},</p><p>Your verification code is <strong>{{code}}</strong>. It expires in {{minutes}} minutes.</p><p>If you did not request this, ignore this email.</p>'],
@@ -48,6 +51,9 @@ class MailerService
         if ($recipient === '') return null;
 
         [$subject, $body] = $this->render($code, $vars);
+        // Brand the stored copy too, so email_logs rows and queued/drained mail
+        // carry the FedEx header/footer. branded() is idempotent.
+        $body = $this->branded($body, $subject);
 
         $log = EmailLog::create([
             'template_code' => $code,
@@ -74,6 +80,7 @@ class MailerService
     {
         $recipient = trim($recipient);
         if ($recipient === '') return null;
+        $bodyHtml = $this->branded($bodyHtml, $subject);
         $log = EmailLog::create([
             'template_code' => $code,
             'recipient' => $recipient,
@@ -98,7 +105,9 @@ class MailerService
             $log->forceFill(['status' => 'failed', 'error' => 'Missing email body'])->save();
             return $log;
         }
-        $html = $this->withPixel($body, $log);
+        // Brand every outgoing body exactly once (queued rows / direct deliver()
+        // callers / pre-branded bodies are all safe because of the marker check).
+        $html = $this->withPixel($this->branded($body, $subject), $log);
         $errors = [];
 
         foreach ($this->chain() as $provider) {
@@ -146,6 +155,38 @@ class MailerService
             $body = str_replace('{{' . $k . '}}', e((string) $v), $body);
         }
         return [$subject, $body];
+    }
+
+    /**
+     * Wrap an HTML body / template fragment in the shared FedEx-styled e-mail
+     * layout (resources/views/emails/fedex-layout.blade.php).
+     *
+     * Idempotent: a body that already carries the wrapper marker (e.g. rendered
+     * by ShipmentDocumentService / TrackingNotificationService or re-delivered
+     * from the queue) is returned untouched, so the header/footer never repeat.
+     * A template failure falls back to the plain body so delivery is never blocked.
+     */
+    public function branded(string $body, string $title = 'FedEx'): string
+    {
+        if ($body === '' || str_contains($body, self::BRAND_MARKER)) {
+            return $body;
+        }
+
+        try {
+            return view('emails.fedex-layout', [
+                'content' => $body,
+                'title' => $title !== '' ? $title : 'FedEx',
+                'lang' => app()->getLocale(),
+                'homeUrl' => url('/'),
+                'supportUrl' => url('/portal/support'),
+                'trackUrl' => url('/portal/track'),
+                'shipUrl' => url('/portal/ship'),
+            ])->render();
+        } catch (\Throwable $e) {
+            Log::warning('email branding failed', ['error' => $e->getMessage()]);
+
+            return $body;
+        }
     }
 
     private function withPixel(string $body, EmailLog $log): string

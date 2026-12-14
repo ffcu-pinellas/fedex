@@ -1,6 +1,17 @@
 @extends('layouts.portal')
 @section('title', 'Shipment ' . $shipment->tracking_number)
+@push('styles')
+<link rel="stylesheet" href="/portal-assets/delivery.css?v=20261214a">
+@endpush
 @section('content')
+@php
+  $podSigner = $shipment->podSignerName();
+  $hasPodFiles = (bool) ($shipment->pod_photo_path || $shipment->pod_signature_path);
+  $hasPodAny = $hasPodFiles || $podSigner || $shipment->pod_location || $shipment->pod_at || $shipment->delivered_at;
+  $dcSvc = app(\App\Services\DeliveryChangeService::class);
+  $dcRequests = \App\Models\DeliveryChangeRequest::with(['user', 'location'])->where('shipment_id', $shipment->id)->orderByDesc('id')->get();
+  $pendingDc = $dcRequests->filter(fn ($r) => $r->status === 'pending')->count();
+@endphp
 <div class="page-head">
   <div>
     <a class="small" href="{{ route('admin.shipments.index') }}">← {{ __('ui.common.nav.shipments') }}</a>
@@ -43,44 +54,145 @@
   </div>
 </div>
 
-@if($shipment->pod_photo_path || $shipment->pod_signature_path)
+{{-- C3 — Proof of delivery: previews + admin editing (photo, signature, left with, signed by, dates) --}}
 <div class="card" id="pod">
   <div class="card-title">
     <h3 style="margin:0;color:var(--purple-dark)">{{ __('fedex.proof_of_delivery') }}</h3>
-    <span class="small">{{ __('fedex.pod_captured') }} {{ optional($shipment->pod_at)->format('M j, Y g:i A') }} {{ __('fedex.by') }} {{ $shipment->podBy?->name ?? __('fedex.our_team') }}</span>
+    @if($hasPodAny)
+      <span class="badge green">{{ $shipment->delivered_at?->format('M j, Y g:i A') ?? $shipment->pod_at?->format('M j, Y g:i A') ?? __('fedex.pod_captured') }}</span>
+    @else
+      <span class="badge grey">{{ __('delivery.pod.none_yet') }}</span>
+    @endif
   </div>
-  <div class="pod-grid">
-    @if($shipment->pod_photo_path)
-      <figure class="pod-item">
-        <a href="{{ route('user.shipments.pod', [$shipment, 'photo']) }}" target="_blank" rel="noopener">
-          <img class="pod-thumb" src="{{ route('user.shipments.pod', [$shipment, 'photo']) }}" alt="{{ __('fedex.pod_photo_alt', ['tracking' => $shipment->tracking_number]) }}" loading="lazy">
-        </a>
-        <figcaption>
-          <b>{{ __('fedex.pod_photo') }}</b>
-          <div class="btn-group" style="margin-top:8px">
-            <a class="btn sm light" href="{{ route('user.shipments.pod', [$shipment, 'photo']) }}" target="_blank" rel="noopener">{{ __('fedex.pod_view_photo') }}</a>
-            <a class="btn sm light" href="{{ route('user.shipments.pod', ['shipment' => $shipment, 'kind' => 'photo', 'download' => 1]) }}">{{ __('fedex.pod_download_photo') }}</a>
-          </div>
-        </figcaption>
-      </figure>
+  <p class="small" style="margin-top:0">{{ __('delivery.pod.admin_intro') }}</p>
+
+  @if($hasPodAny)
+    <dl class="kv pod-meta">
+      @if($shipment->delivered_at)<div><dt>{{ __('delivery.pod.delivered_at') }}</dt><dd>{{ $shipment->delivered_at->format('M j, Y g:i A') }}</dd></div>@endif
+      @if($shipment->pod_at)<div><dt>{{ __('delivery.pod.captured_at') }}</dt><dd>{{ $shipment->pod_at->format('M j, Y g:i A') }}</dd></div>@endif
+      @if($podSigner)<div><dt>{{ __('delivery.pod.signed_by') }}</dt><dd><b>{{ $podSigner }}</b></dd></div>@endif
+      @if($shipment->pod_location)<div><dt>{{ __('delivery.pod.left_with') }}</dt><dd><b>{{ $shipment->pod_location }}</b></dd></div>@endif
+    </dl>
+  @endif
+
+  @if($hasPodFiles)
+    <div class="pod-grid">
+      @if($shipment->pod_photo_path)
+        <figure class="pod-item">
+          <a href="{{ route('user.shipments.pod', [$shipment, 'photo']) }}" target="_blank" rel="noopener">
+            <img class="pod-thumb" src="{{ route('user.shipments.pod', [$shipment, 'photo']) }}" alt="{{ __('fedex.pod_photo_alt', ['tracking' => $shipment->tracking_number]) }}" loading="lazy">
+          </a>
+          <figcaption>
+            <b>{{ __('fedex.pod_photo') }}</b>
+            <div class="btn-group" style="margin-top:8px">
+              <a class="btn sm light" href="{{ route('user.shipments.pod', [$shipment, 'photo']) }}" target="_blank" rel="noopener">{{ __('fedex.pod_view_photo') }}</a>
+              <a class="btn sm light" href="{{ route('user.shipments.pod', ['shipment' => $shipment, 'kind' => 'photo', 'download' => 1]) }}">{{ __('fedex.pod_download_photo') }}</a>
+            </div>
+          </figcaption>
+        </figure>
+      @endif
+      @if($shipment->pod_signature_path)
+        <figure class="pod-item">
+          <a href="{{ route('user.shipments.pod', [$shipment, 'signature']) }}" target="_blank" rel="noopener">
+            <img class="pod-thumb pod-thumb-signature" src="{{ route('user.shipments.pod', [$shipment, 'signature']) }}" alt="{{ __('fedex.pod_signature_alt', ['tracking' => $shipment->tracking_number]) }}" loading="lazy">
+          </a>
+          <figcaption>
+            <b>{{ __('fedex.pod_signature') }}</b>
+            <div class="btn-group" style="margin-top:8px">
+              <a class="btn sm light" href="{{ route('user.shipments.pod', [$shipment, 'signature']) }}" target="_blank" rel="noopener">{{ __('fedex.pod_view_signature') }}</a>
+              <a class="btn sm light" href="{{ route('user.shipments.pod', ['shipment' => $shipment, 'kind' => 'signature', 'download' => 1]) }}">{{ __('fedex.pod_download_signature') }}</a>
+            </div>
+          </figcaption>
+        </figure>
+      @endif
+    </div>
+  @endif
+
+  <form method="POST" action="{{ route('admin.shipments.pod.update', $shipment) }}" enctype="multipart/form-data" class="pod-form">
+    @csrf
+    <div class="frow">
+      <div>
+        <label class="f" for="pod-photo">{{ __('delivery.pod.photo_label') }}</label>
+        <input id="pod-photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp">
+        <p class="field-note">{{ __('delivery.pod.photo_hint') }}</p>
+        @if($shipment->pod_photo_path)
+          <label class="check-row" for="pod-remove-photo"><input id="pod-remove-photo" type="checkbox" name="remove_photo" value="1"> <span>{{ __('delivery.pod.remove_photo') }}</span></label>
+        @endif
+      </div>
+      <div>
+        <label class="f" for="pod-signature">{{ __('delivery.pod.signature_label') }}</label>
+        <input id="pod-signature" type="file" name="signature" accept="image/jpeg,image/png,image/webp">
+        <p class="field-note">{{ __('delivery.pod.signature_hint') }}</p>
+        @if($shipment->pod_signature_path)
+          <label class="check-row" for="pod-remove-signature"><input id="pod-remove-signature" type="checkbox" name="remove_signature" value="1"> <span>{{ __('delivery.pod.remove_signature') }}</span></label>
+        @endif
+      </div>
+    </div>
+    <div class="frow">
+      <div>
+        <label class="f" for="pod-location">{{ __('delivery.pod.left_with') }}</label>
+        <input id="pod-location" type="text" name="pod_location" maxlength="255" value="{{ old('pod_location', $shipment->pod_location) }}" placeholder="{{ __('delivery.pod.location_placeholder') }}">
+        <p class="field-note">{{ __('delivery.pod.location_hint') }}</p>
+      </div>
+      <div>
+        <label class="f" for="pod-by">{{ __('delivery.pod.signed_by') }}</label>
+        <input id="pod-by" type="text" name="pod_by" maxlength="255" value="{{ old('pod_by', $podSigner) }}" placeholder="{{ __('delivery.pod.signed_by_placeholder') }}">
+        <p class="field-note">{{ __('delivery.pod.signed_by_hint') }}</p>
+      </div>
+    </div>
+    <div class="frow">
+      <div>
+        <label class="f" for="pod-delivered-at">{{ __('delivery.pod.delivered_at') }}</label>
+        <input id="pod-delivered-at" type="datetime-local" name="delivered_at" value="{{ old('delivered_at', $shipment->delivered_at?->format('Y-m-d\TH:i')) }}">
+      </div>
+      <div>
+        <label class="f" for="pod-at">{{ __('delivery.pod.captured_at') }}</label>
+        <input id="pod-at" type="datetime-local" name="pod_at" value="{{ old('pod_at', $shipment->pod_at?->format('Y-m-d\TH:i')) }}">
+      </div>
+    </div>
+    <div class="btn-group" style="margin-top:12px">
+      <button class="btn orange sm" type="submit">{{ __('delivery.pod.save') }}</button>
+      <a class="btn light sm" href="/portal/track?number={{ rawurlencode($shipment->tracking_number) }}" target="_blank" rel="noopener">{{ __('delivery.pod.view_public') }}</a>
+    </div>
+    <p class="field-note">{{ __('delivery.pod.save_hint') }}</p>
+  </form>
+</div>
+
+{{-- C1 — Delivery change requests for this shipment (review + link to the full queue) --}}
+<div class="card" id="delivery-changes">
+  <div class="card-title">
+    <h3 style="margin:0;color:var(--purple-dark)">{{ __('delivery.admin.shipment_section_title') }}</h3>
+    @if($pendingDc > 0)
+      <span class="badge amber">{{ __('delivery.admin.pending_count', ['count' => $pendingDc]) }}</span>
     @endif
-    @if($shipment->pod_signature_path)
-      <figure class="pod-item">
-        <a href="{{ route('user.shipments.pod', [$shipment, 'signature']) }}" target="_blank" rel="noopener">
-          <img class="pod-thumb pod-thumb-signature" src="{{ route('user.shipments.pod', [$shipment, 'signature']) }}" alt="{{ __('fedex.pod_signature_alt', ['tracking' => $shipment->tracking_number]) }}" loading="lazy">
-        </a>
-        <figcaption>
-          <b>{{ __('fedex.pod_signature') }}</b>
-          <div class="btn-group" style="margin-top:8px">
-            <a class="btn sm light" href="{{ route('user.shipments.pod', [$shipment, 'signature']) }}" target="_blank" rel="noopener">{{ __('fedex.pod_view_signature') }}</a>
-            <a class="btn sm light" href="{{ route('user.shipments.pod', ['shipment' => $shipment, 'kind' => 'signature', 'download' => 1]) }}">{{ __('fedex.pod_download_signature') }}</a>
-          </div>
-        </figcaption>
-      </figure>
-    @endif
+  </div>
+  <p class="small" style="margin-top:0">{{ __('delivery.admin.shipment_section_intro') }}</p>
+  @forelse($dcRequests as $r)
+    <div class="dc-admin-row">
+      <div>
+        <div>
+          <b>#{{ $r->id }} · {{ $r->summary() }}</b>
+          <span class="badge {{ $r->statusColor() }}">{{ $r->statusLabel() }}</span>
+        </div>
+        <div class="small">
+          {{ $r->user?->name ?? '—' }}@if($r->user?->email) ({{ $r->user->email }})@endif
+          · {{ __('delivery.fee_label') }}: {{ $dcSvc->feeDisplay($r->fee) }}
+          · {{ $r->created_at->format('M j, Y g:i A') }}
+        </div>
+        @if($r->note)<div class="small"><b>{{ __('delivery.your_note') }}</b> {{ $r->note }}</div>@endif
+        @if($r->admin_note)<div class="small dc-admin-note"><b>{{ __('delivery.team_note') }}</b> {{ $r->admin_note }}</div>@endif
+      </div>
+      <div class="btn-group">
+        <a class="btn light sm" href="{{ route('admin.delivery-changes.show', $r) }}">{{ $r->isPending() ? __('delivery.admin.review') : __('delivery.admin.view') }}</a>
+      </div>
+    </div>
+  @empty
+    <p class="small">{{ __('delivery.admin.shipment_section_empty') }}</p>
+  @endforelse
+  <div class="btn-group" style="margin-top:10px">
+    <a class="btn light sm" href="{{ route('admin.delivery-changes.index', ['q' => $shipment->tracking_number, 'status' => 'all']) }}">{{ __('delivery.admin.open_queue_for_shipment') }}</a>
   </div>
 </div>
-@endif
 
 <div class="frow">
   <div class="card">

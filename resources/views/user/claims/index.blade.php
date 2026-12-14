@@ -1,31 +1,42 @@
 @extends('layouts.portal')
-@section('title', __('ui.common.nav.my_claims'))
+@section('title', __('claims.index.title'))
+@push('styles')
+<link rel="stylesheet" href="/portal-assets/claims.css?v=20261214a">
+@endpush
 @section('content')
 <div class="page-head">
   <div>
-    <h1 class="page">{{ __('fedex.my_claims_title') }}</h1>
-    <p class="subtitle" style="margin-bottom:0">{{ __('fedex.claims_subtitle') ?? 'Track claims you have filed and reply to our team.' }}</p>
+    <h1 class="page">{{ __('claims.index.title') }}</h1>
+    <p class="subtitle" style="margin-bottom:0">{{ __('claims.index.subtitle') }}</p>
   </div>
   <div class="actions">
-    <a class="btn orange" href="{{ route('portal.claims.create') }}">{{ __('fedex.file_new_claim') }}</a>
+    <a class="btn orange" href="{{ route('portal.claims.create') }}">{{ __('claims.index.new_claim') }}</a>
+  </div>
+</div>
+
+<div class="claim-promise claim-promise-inline" role="note">
+  <span class="claim-promise-dot" aria-hidden="true"></span>
+  <div>
+    <b>{{ __('claims.promise', ['hours' => $responseHours]) }}</b>
+    <span>{{ __('claims.index.promise_note', ['hours' => $responseHours]) }}</span>
   </div>
 </div>
 
 <div class="grid">
   <div class="kpi orange">
-    <span class="lbl">{{ __('fedex.claims_open') ?? 'Open claims' }}</span>
+    <span class="lbl">{{ __('claims.index.kpi_open') }}</span>
     <span class="num">{{ $stats['open'] }}</span>
-    <span class="hint">{{ __('fedex.claims_open_hint') ?? 'Awaiting review or your reply' }}</span>
+    <span class="hint">{{ __('claims.index.kpi_open_hint') }}</span>
   </div>
   <div class="kpi green">
-    <span class="lbl">{{ __('fedex.claims_resolved') ?? 'Resolved' }}</span>
+    <span class="lbl">{{ __('claims.index.kpi_resolved') }}</span>
     <span class="num">{{ $stats['resolved'] }}</span>
-    <span class="hint">{{ __('fedex.claims_resolved_hint') ?? 'Approved, paid or closed' }}</span>
+    <span class="hint">{{ __('claims.index.kpi_resolved_hint') }}</span>
   </div>
   <div class="kpi">
-    <span class="lbl">{{ __('fedex.claims_total') ?? 'Total claims' }}</span>
+    <span class="lbl">{{ __('claims.index.kpi_total') }}</span>
     <span class="num">{{ $stats['total'] }}</span>
-    <span class="hint">{{ __('fedex.claims_total_hint') ?? 'All time' }}</span>
+    <span class="hint">{{ __('claims.index.kpi_total_hint') }}</span>
   </div>
 </div>
 
@@ -34,13 +45,13 @@
     <table class="tbl">
       <thead>
         <tr>
-          <th>{{ __('fedex.claim') ?? 'Claim' }}</th>
-          <th>{{ __('fedex.type') ?? 'Type' }}</th>
-          <th>{{ __('fedex.tracking') ?? 'Tracking' }}</th>
-          <th>{{ __('fedex.amount') ?? 'Amount' }}</th>
-          <th>{{ __('fedex.status') ?? 'Status' }}</th>
-          <th>{{ __('fedex.filed') ?? 'Filed' }}</th>
-          <th class="actions">{{ __('fedex.action') ?? 'Action' }}</th>
+          <th>{{ __('claims.index.col_claim') }}</th>
+          <th>{{ __('claims.index.col_type') }}</th>
+          <th>{{ __('claims.index.col_tracking') }}</th>
+          <th>{{ __('claims.index.col_amount') }}</th>
+          <th>{{ __('claims.index.col_status') }}</th>
+          <th>{{ __('claims.index.col_filed') }}</th>
+          <th class="actions">{{ __('claims.index.col_action') }}</th>
         </tr>
       </thead>
       <tbody>
@@ -49,8 +60,11 @@
           <td>
             <a href="{{ route('user.claims.show', $c) }}"><b>CL-{{ $c->id }}</b></a><br>
             <span class="small">{{ \Illuminate\Support\Str::limit($c->subject, 60) }}</span>
+            @if(($c->attachments_count ?? 0) > 0)
+              <br><span class="small">{{ __('claims.index.evidence_count', ['count' => $c->attachments_count]) }}</span>
+            @endif
           </td>
-          <td>{{ \App\Models\Claim::TYPES[$c->type] ?? ucfirst($c->type) }}</td>
+          <td>{{ $c->typeLabel() }}</td>
           <td>
             @if($c->tracking_number)
               <a href="/portal/track?number={{ rawurlencode($c->tracking_number) }}" class="mono">{{ $c->tracking_number }}</a>
@@ -58,17 +72,17 @@
               <span class="muted">—</span>
             @endif
           </td>
-          <td>{{ $c->amount ? '$'.number_format($c->amount, 2) : '—' }}</td>
-          <td><span class="badge {{ $c->statusColor() }}">{{ $c->statusLabel() }}</span></td>
+          <td>{{ $c->amount ? '$'.number_format((float) $c->amount, 2) : '—' }}</td>
+          <td><span class="badge {{ $c->statusColor() }}">{{ __('claims.statuses.' . $c->status) }}</span></td>
           <td class="small">{{ $c->created_at->format('M j, Y') }}</td>
-          <td class="actions"><a class="btn sm light" href="{{ route('user.claims.show', $c) }}">{{ __('fedex.view') }}</a></td>
+          <td class="actions"><a class="btn sm light" href="{{ route('user.claims.show', $c) }}">{{ __('claims.index.view') }}</a></td>
         </tr>
       @empty
         <tr><td colspan="7">
           <div class="empty-state">
-            <h3>{{ __('fedex.no_claims') }}</h3>
-            <p>{{ __('fedex.no_claims_hint') ?? 'If a shipment was delayed, damaged or lost, file a claim and our team will review it.' }}</p>
-            <a class="btn orange" href="{{ route('portal.claims.create') }}">{{ __('fedex.file_new_claim') }}</a>
+            <h3>{{ __('claims.index.empty_title') }}</h3>
+            <p>{{ __('claims.index.empty_hint') }}</p>
+            <a class="btn orange" href="{{ route('portal.claims.create') }}">{{ __('claims.index.new_claim') }}</a>
           </div>
         </td></tr>
       @endforelse
@@ -77,4 +91,8 @@
   </div>
 </div>
 <div class="pager">{{ $claims->links() }}</div>
+
+<div class="claim-help-wrap">
+  @include('partials.support-help', ['context' => 'claims'])
+</div>
 @endsection

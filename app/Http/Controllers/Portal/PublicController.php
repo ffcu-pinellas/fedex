@@ -15,6 +15,7 @@ use App\Services\MailerService;
 use App\Services\MirrorLocalizer;
 use App\Services\NotifyService;
 use App\Services\TrackingNumberService;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Http\Request;
 
@@ -117,6 +118,11 @@ class PublicController extends Controller
             ];
         }
         $first = $results[0] ?? null;
+        // When one or more numbers were supplied but none resolved, the page
+        // becomes the dedicated FedEx "tracking not found" state (exact alert
+        // sentence, no landing hero/form, no search input).
+        $allNotFound = $results !== []
+            && collect($results)->every(fn (array $result) => $result['shipment'] === null);
 
         return view('public.track', [
             'number' => $first['number'] ?? '',
@@ -124,7 +130,54 @@ class PublicController extends Controller
             'searched' => $results !== [],
             'validation' => $first['validation'] ?? null,
             'results' => $results,
+            'allNotFound' => $allNotFound,
         ]);
+    }
+
+    /**
+     * Public proof-of-delivery file endpoint: GET /portal/track/pod/{tracking}/{kind}
+     *
+     * Serves the private POD photo/signature from the local disk ONLY when the
+     * shipment is delivered and the file exists. Public per business
+     * requirement (no auth); `?download=1` switches to an attachment response.
+     */
+    public function trackPod(Request $request, string $tracking, string $kind)
+    {
+        abort_unless(in_array($kind, ['photo', 'signature'], true), 404);
+
+        $shipment = self::lookup($tracking);
+        abort_unless($shipment && $shipment->status === 'delivered', 404);
+
+        $path = $kind === 'photo'
+            ? ($shipment->pod_photo_path ?? null)
+            : ($shipment->pod_signature_path ?? null);
+        abort_unless(
+            is_string($path) && $path !== ''
+                && ! str_contains($path, '..') && ! str_starts_with($path, '/')
+                && Storage::disk('local')->exists($path),
+            404
+        );
+
+        $disk = Storage::disk('local');
+        $mime = $disk->mimeType($path) ?: ($kind === 'photo' ? 'image/jpeg' : 'image/png');
+        $extension = strtolower((string) pathinfo($path, PATHINFO_EXTENSION));
+        if (! in_array($extension, ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'svg'], true)) {
+            $extension = $kind === 'photo' ? 'jpg' : 'png';
+        }
+        $number = preg_replace('/[^A-Za-z0-9_-]/', '', (string) $shipment->tracking_number) ?: 'shipment';
+        $filename = 'fedex-proof-of-delivery-' . $number . '-' . $kind . '.' . $extension;
+        $download = $request->boolean('download');
+
+        $headers = [
+            'Content-Type' => $mime,
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, max-age=0, no-store',
+            'Content-Disposition' => ($download ? 'attachment' : 'inline') . '; filename="' . $filename . '"',
+        ];
+
+        return $download
+            ? $disk->download($path, $filename, $headers)
+            : $disk->response($path, $filename, $headers);
     }
 
     /**
@@ -168,10 +221,18 @@ class PublicController extends Controller
             '<div class="experiencefragment HFexperiencefragment">',
             view('layouts.partials.tracking-header')->render()
         );
+
+        // Landing extras: the tracking-updates ("Notify me") panel plus the
+        // shared support-help panel (created by the claims/support feature)
+        // sit just above the footer, after the mirrored content.
+        $extras = view('public.tracking.landing-extras')->render();
+        if (view()->exists('partials.support-help')) {
+            $extras .= view('partials.support-help', ['context' => 'tracking', 'shipment' => null])->render();
+        }
         $html = $this->replaceDivBlock(
             $html,
             '<div class="experiencefragment_1 HFexperiencefragment">',
-            view('layouts.partials.tracking-footer')->render()
+            $extras . view('layouts.partials.tracking-footer')->render()
         );
 
         // The hero widget is client-rendered on the real page and was never
@@ -197,14 +258,23 @@ class PublicController extends Controller
         $html = preg_replace('/<body([^>]*?)\bclass="([^"]*)"/i', '<body$1class="$2 trk-shf"', $html, 1) ?? $html;
 
         // Simplified chrome CSS after the AEM clientlibs so its rules win where
-        // the two share selectors (.fxg-nav / .fxg-form / .fxg-footer).
+        // the two share selectors (.fxg-nav / .fxg-form / .fxg-footer). The
+        // tracking component sheet carries the shared notify/help/not-found
+        // rules; the landing sheet carries the chrome + hero rules.
         $headInject = '<link rel="stylesheet" href="/simplifiedhf/css/common-core_SHF.css">' . "\n"
-            . '    <link rel="stylesheet" href="/portal-assets/tracking-landing.css?v=1">' . "\n";
+            . '    <link rel="stylesheet" href="/portal-assets/tracking.css?v=20261215">' . "\n"
+            . '    <link rel="stylesheet" href="/portal-assets/tracking-landing.css?v=20261215">' . "\n"
+            . '    <link rel="manifest" href="/manifest.webmanifest">' . "\n"
+            . '    <meta name="theme-color" content="#4D148C">' . "\n"
+            . '    <link rel="apple-touch-icon" href="/portal-assets/icons/icon-192.png">' . "\n";
         $html = preg_replace('/<\/head>/i', $headInject . '</head>', $html, 1) ?? $html;
 
-        // Landing interactions: tabs, mobile select, number normalisation and
-        // the simplified header dropdowns/burger/search.
-        $scriptInject = '    <script src="/portal-assets/tracking-landing.js?v=1" defer></script>' . "\n";
+        // Landing interactions: tabs, mobile select, number normalisation, the
+        // simplified header dropdowns/burger/search and the shared tracking
+        // helpers (local clock, notify form); PWA registration.
+        $scriptInject = '    <script src="/portal-assets/tracking.js?v=20261215" defer></script>' . "\n"
+            . '    <script src="/portal-assets/tracking-landing.js?v=20261215" defer></script>' . "\n"
+            . '    <script src="/portal-assets/pwa.js" defer></script>' . "\n";
         $html = preg_replace('/<\/body>/i', $scriptInject . '</body>', $html, 1) ?? $html;
 
         return response($html, 200, [

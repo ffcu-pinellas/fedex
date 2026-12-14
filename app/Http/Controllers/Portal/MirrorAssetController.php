@@ -145,41 +145,25 @@ class MirrorAssetController extends Controller
         if (in_array($first, ['profile', 'profile-overview', 'preferences'], true)) {
             return redirect($authenticated ? '/portal/account' : '/portal/login');
         }
+        // Guest shipping entry points always land on the guest wizard, whether
+        // or not the visitor is signed in (the scraped "SHIP AS A GUEST" CTA).
         if ($first === 'shippingplus') {
-            return redirect($authenticated ? '/portal/ship' : '/portal/ship/guest');
+            return redirect('/portal/ship/guest');
         }
         if (str_starts_with($path, 'wtrk/fedextracking') || $first === 'fedextracking') {
             return redirect('/portal/track');
         }
+        if (str_starts_with($path, 'accounts/myprofile')) {
+            return redirect($authenticated ? '/portal/account' : '/portal/login');
+        }
         if ($first === 'accountupdate') {
             return redirect('/portal/account');
         }
-        // Public FedEx marketing/account pages whose functionality lives in our app:
-        // send direct mirror URLs to the app-owned page instead of a scraped shell.
-        $appPages = [
-            'en-us/tracking' => '/portal/track',
-            'en-us/tracking/advanced' => '/portal/track',
-            'en-us/customer-support' => '/portal/support',
-            'en-us/customer-support/faqs' => '/portal/support',
-            'en-us/customer-support/claims' => '/portal/claims',
-            'en-us/manage-account' => '/portal/login',
-            'en-us/billing-online' => $authenticated ? '/portal/account' : '/portal/login',
-            'en-us/shipping' => $authenticated ? '/portal/ship' : '/portal/ship/guest',
-            'en-us/shipping/ship-manager/login' => $authenticated ? '/portal/ship' : '/portal/ship/guest',
-            'en-us/shipping/schedule-manage-pickups' => '/portal/support',
-            'en-us/shipping/packing' => '/office/print-products',
-            'en-us/shipping/international' => '/portal/support',
-            'en-us/shipping/freight' => '/portal/support',
-            'en-us/shipping/returns' => '/portal/claims',
-            'en-us/small-business' => '/portal/register',
-            'en-us/service-guide' => '/portal/support',
-            'en-us/shipping/hold-at-location' => '/portal/locations',
-            'en-us/office' => '/office',
-        ];
-        $appKey = preg_replace('#\.html$#', '', $path);
-        if (isset($appPages[$appKey])) {
-            return redirect($appPages[$appKey]);
-        }
+
+        // NOTE: no redirects for /en-us/... informational pages. Those are the
+        // exact scraped FedEx pages and are served as-is (including
+        // /en-us/shipping/drop-off-package.html and /en-us/tracking.html, which
+        // is routed to the tracking app in routes/web.php and Apache).
 
         return null;
     }

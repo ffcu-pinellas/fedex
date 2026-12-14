@@ -3,21 +3,24 @@
     $validation = $validation ?? null;
     $reason = is_array($validation) ? ($validation['reason'] ?? null) : null;
 @endphp
+{{-- One missing number inside a multi-number search where at least one other
+     number DID resolve. The all-missing state renders the dedicated FedEx
+     "Tracking not found" page instead (public/tracking/not-found.blade.php). --}}
 <article class="trk-result trk-result--empty" aria-label="{{ __('ui.public.tracking.no_tracking_results_for') }} {{ $number }}">
     <div class="trk-result__body">
         <section class="trk-no-results">
-            <div class="trk-shared-aria-live">
-                <div class="fdx-c-message fdx-c-message--error" role="alert">
-                    <span class="fdx-c-message__icon" aria-hidden="true">
-                        <svg class="fdx-c-icon" focusable="false"><use href="#cross"></use></svg>
-                    </span>
-                    <div class="fdx-c-message__body">
-                        <span class="fdx-c-message__title">{{ __('ui.public.tracking.we_couldn_t_find_tracking_information_for') }} <span class="trk-no-results__number">{{ $number }}</span></span>
-                        <p>{{ __('ui.public.tracking.please_check_your_tracking_number_and_try_agai') }}</p>
-                        @if($reason)
-                            <p><strong>{{ $reason }}</strong></p>
-                        @endif
-                    </div>
+            <div class="trk-no-results__alert" role="alert">
+                <svg class="trk-no-results__icon" viewBox="0 0 28 25" width="27" height="24" aria-hidden="true" focusable="false">
+                    <path d="M12.1 1.7 1.5 20.2c-.7 1.2.1 2.7 1.5 2.7h22c1.4 0 2.2-1.5 1.5-2.7L15.9 1.7c-.7-1.2-2.5-1.2-3.8 0Z" fill="none" stroke="#de002e" stroke-width="1.8" stroke-linejoin="round"/>
+                    <path d="M14 8.2v5.6" fill="none" stroke="#de002e" stroke-width="2.1" stroke-linecap="round"/>
+                    <circle cx="14" cy="17.5" r="1.25" fill="#de002e"/>
+                </svg>
+                <div class="trk-no-results__alert-body">
+                    <p class="trk-no-results__title">{{ __('ui.public.tracking.we_couldn_t_find_tracking_information_for') }} <span class="trk-no-results__number">{{ $number }}</span></p>
+                    <p>{{ __('ui.public.tracking.please_check_your_tracking_number_and_try_agai') }}</p>
+                    @if($reason)
+                        <p><strong>{{ $reason }}</strong></p>
+                    @endif
                 </div>
             </div>
 
@@ -29,9 +32,8 @@
                 <li>{{ __('ui.public.tracking.confirm_with_the_sender_that_the_shipment_was') }}</li>
             </ul>
 
-            @include('public.tracking.search-form', ['number' => $number, 'variant' => 'plain', 'uid' => $uid])
-
             <div class="trk-no-results__actions">
+                <a href="/portal/track">{{ __('ui.public.track.track_another_shipment') }}</a>
                 <a href="/portal/support">{{ __('ui.common.nav.contact_customer_support') }}</a>
                 <a href="tel:+18004633339">1.800.GoFedEx (463.3339)</a>
             </div>

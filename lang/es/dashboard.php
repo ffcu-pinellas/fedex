@@ -1,0 +1,25 @@
+<?php
+
+return [
+    'billing_invoices' => 'Facturación y facturas',
+    'billing_hint' => 'Facturas, estados de cuenta mensuales y enlaces para pagar.',
+    'view_billing' => 'Ver facturación',
+    'incoming_holds' => 'Paquetes entrantes y retenciones',
+    'incoming_hint' => 'Paquetes en camino y tus retenciones por vacaciones.',
+    'no_incoming' => 'No hay paquetes entrantes por ahora.',
+    'quick_access' => 'Acceso rápido',
+    'need_help_title' => '¿Necesitas ayuda?',
+    'need_help_body' => 'Encuentra respuestas, cambia una entrega o contacta a soporte.',
+    'visit_support' => 'Ir a soporte',
+    'track' => 'Rastrear',
+    'ship_again' => 'Enviar de nuevo',
+    'unpaid_invoices' => 'Facturas pendientes',
+    'invoices_total' => 'Total a pagar',
+    'manage_billing' => 'Gestionar facturación',
+    'no_shipments_title' => 'Aún no hay envíos',
+    'no_shipments_body' => 'Crea tu primer envío y te mantendremos informado en cada paso.',
+    'open_support' => 'Solicitudes de soporte abiertas',
+    'no_open_support' => 'No tienes solicitudes abiertas.',
+    'incoming_due' => 'Esperado',
+    'open_claims' => 'Reclamos abiertos',
+];

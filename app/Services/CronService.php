@@ -114,9 +114,10 @@ class CronService
 
     private function weeklyBackup(): string
     {
-        $r = $this->backup->create();
-        $this->notify->telegramEvent('backup', "Scheduled backup created: {$r['name']} ({$r['tables']} tables).");
-        return "Backup {$r['name']} ({$r['size']} bytes, {$r['tables']} tables).";
+        // Encrypted archive only; the passphrase never leaves the admin Backups page.
+        $r = $this->backup->createEncryptedArchive('scheduled');
+        $this->notify->telegramEvent('backup', "Scheduled encrypted backup created: {$r['name']} ({$r['tables']} tables, {$r['customers']} customers, {$r['shipments']} shipments).");
+        return "Encrypted backup {$r['name']} ({$r['size']} bytes, {$r['tables']} tables, {$r['customers']} customers, {$r['shipments']} shipments).";
     }
 
     private function dailyDigest(): string

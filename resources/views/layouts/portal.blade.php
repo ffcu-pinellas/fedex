@@ -20,6 +20,7 @@
 <link rel="stylesheet" href="/etc.clientlibs/fedex-core/clientlibs/clientlib-base-aem.min.9ced7f1ab0330d5b64423b5131368f70.css">
 <link rel="stylesheet" href="/etc.clientlibs/fedex-core/clientlibs/clientlib-dependencies.min.6ef67b4a2125cd92e76e16eabe89393c.css">
 <link rel="stylesheet" href="/portal-assets/portal.css?v=20261214b">
+<link rel="stylesheet" href="/portal-assets/dashboard.css?v=20261215">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/portal-assets/fedex-logo.png?v=20261214b" type="image/png">
 <link rel="apple-touch-icon" href="/portal-assets/fedex-logo.png?v=20261214b">
@@ -63,6 +64,9 @@
       <a href="{{ route('admin.approvals.index') }}" class="{{ request()->is('portal/admin/approvals*') ? 'active' : '' }}">
         <span>{{ __('fedex.approvals') }}</span>@if($pendingApprovals > 0)<span class="nav-count" aria-label="{{ $pendingApprovals }} {{ __('fedex.approvals_pending') }}">{{ $pendingApprovals }}</span>@endif
       </a>
+      <a href="/portal/admin/delivery-changes" class="{{ request()->is('portal/admin/delivery-changes*') ? 'active' : '' }}">Delivery changes</a>
+      <a href="/portal/admin/billing" class="{{ request()->is('portal/admin/billing*') ? 'active' : '' }}">Billing &amp; invoices</a>
+      <a href="/portal/admin/tracking-notifications" class="{{ request()->is('portal/admin/tracking-notifications*') ? 'active' : '' }}">Tracking notifications</a>
       <a href="{{ route('admin.tracking.index') }}" class="{{ request()->is('portal/admin/tracking-numbers*') ? 'active' : '' }}">{{ __('fedex.tracking_numbers') ?? 'Tracking numbers' }}</a>
       <a href="{{ route('admin.shipments.index') }}" class="{{ request()->is('portal/admin/shipments*') ? 'active' : '' }}">{{ __('fedex.shipments') ?? 'Shipments' }}</a>
       <a href="{{ route('admin.locations.index') }}" class="{{ request()->is('portal/admin/locations*') ? 'active' : '' }}">{{ __('fedex.locations') ?? 'Locations' }}</a>
@@ -94,9 +98,10 @@
     @else
       <div class="side-title">{{ __('fedex.my_fedex') ?? 'My FedEx' }}</div>
       <a href="{{ route('user.dashboard') }}" class="{{ request()->routeIs('user.dashboard') ? 'active' : '' }}">{{ __('fedex.dashboard') ?? 'Dashboard' }}</a>
-      <a href="{{ route('portal.ship.create') }}" class="{{ request()->routeIs('portal.ship.create') ? 'active' : '' }}">{{ __('fedex.rate_ship') ?? 'Rate & Ship' }}</a>
+      <a href="/portal/ship" class="{{ request()->is('portal/ship') || request()->routeIs('portal.ship.create') ? 'active' : '' }}">{{ __('fedex.rate_ship') ?? 'Rate & Ship' }}</a>
       <a href="{{ route('user.shipments.index') }}" class="{{ request()->is('portal/user/shipments*') ? 'active' : '' }}">{{ __('fedex.my_shipments') ?? 'My shipments' }}</a>
       <a href="{{ route('user.incoming') }}" class="{{ request()->is('portal/user/incoming*') ? 'active' : '' }}">{{ __('fedex.incoming_shipments') ?? 'Incoming shipments' }}</a>
+      <a href="/portal/billing" class="{{ request()->is('portal/billing*') ? 'active' : '' }}">{{ __('dashboard.billing_invoices') }}</a>
       <a href="{{ route('user.addresses.index') }}" class="{{ request()->is('portal/user/addresses*') ? 'active' : '' }}">{{ __('fedex.address_book') ?? 'Address book' }}</a>
       <a href="{{ route('user.templates.index') }}" class="{{ request()->is('portal/user/templates*') ? 'active' : '' }}">{{ __('fedex.shipment_templates') ?? 'Shipment templates' }}</a>
       <a href="{{ route('user.documents.index') }}" class="{{ request()->is('portal/user/documents*') ? 'active' : '' }}">{{ __('fedex.my_documents') ?? 'My documents' }}</a>
@@ -137,6 +142,7 @@
 
 
 <script src="/portal-assets/portal.js?v=20261214b" defer></script>
+<script src="/portal-assets/pwa.js" defer></script>
 @stack('scripts')
 <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});}</script>
 </body>

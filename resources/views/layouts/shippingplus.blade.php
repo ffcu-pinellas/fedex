@@ -2,13 +2,21 @@
 <html lang="{{ app()->getLocale() === 'es' ? 'es-US' : 'en-US' }}">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#4D148C">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="csrf-token" content="{{ csrf_token() }}">
+<meta name="theme-color" content="#4d148c">
 <title>@yield('title', 'Guest Shipping | FedEx')</title>
 <meta name="description" content="@yield('description', 'Ship a package as a guest with FedEx Ship Manager. No account needed.')">
 <link rel="icon" href="/shippingplus/favicon.ico" type="image/x-icon">
+{{-- C8 installable mobile website (PWA) --}}
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/portal-assets/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="FedEx">
 <link rel="stylesheet" href="/shippingplus/styles-GTNUB4Q6.css">
-<link rel="stylesheet" href="/portal-assets/guest-shipping.css?v=20261214b">
+<link rel="stylesheet" href="/portal-assets/guest-shipping.css?v=20261214c">
 @stack('styles')
 </head>
 <body class="guest-chrome">
@@ -25,7 +33,7 @@
       <nav id="guest-primary-nav" class="guest-header__nav" aria-label="FedEx">
         <a href="{{ route('portal.ship.guest.create') }}"@if(request()->routeIs('portal.ship.guest.*')) aria-current="page"@endif>Shipping</a>
         <a href="{{ route('portal.track.page') }}">Tracking</a>
-        <a href="{{ route('office.home') }}">Design &amp; Print</a>
+        <a href="{{ \Illuminate\Support\Facades\Route::has('office.home') ? route('office.home') : '/office' }}">Design &amp; Print</a>
         <a href="{{ route('portal.locations.page') }}">Locations</a>
         <a href="{{ route('portal.support.page') }}">Support</a>
       </nav>
@@ -81,6 +89,12 @@
         <div class="guest-flash__body">{{ session('success') }}</div>
       </div>
     @endif
+    @if(session('status'))
+      <div class="guest-flash guest-flash--ok" role="status">
+        <span class="guest-flash__icon" aria-hidden="true"><svg class="fdx-c-icon" focusable="false"><use href="#status_circle_check_small"></use></svg></span>
+        <div class="guest-flash__body">{{ session('status') }}</div>
+      </div>
+    @endif
     @if(session('error'))
       <div class="guest-flash guest-flash--err" role="alert">
         <span class="guest-flash__icon" aria-hidden="true"><svg class="fdx-c-icon" focusable="false"><use href="#assistance_information_small"></use></svg></span>
@@ -121,7 +135,7 @@
         <div class="guest-footer__col">
           <h2 class="guest-footer__heading">Shipping</h2>
           <ul>
-            <li><a href="{{ route('portal.ship.guest.create') }}">Create a shipment</a></li>
+            <li><a href="/en-us/shipping/ship-manager/login.html">Create a shipment</a></li>
             <li><a href="{{ route('portal.track.page') }}">Tracking</a></li>
             <li><a href="{{ route('portal.locations.page') }}">Find a location</a></li>
           </ul>
@@ -155,7 +169,18 @@
   </div>
 </footer>
 
-<script src="/portal-assets/guest-shipping.js?v=20261214b" defer></script>
+<script src="/portal-assets/guest-shipping.js?v=20261214c" defer></script>
+@php
+  $pwaI18n = [
+    'install' => __('ship.pwa.install'), 'install_title' => __('ship.pwa.install_title'), 'install_copy' => __('ship.pwa.install_copy'),
+    'install_cta' => __('ship.pwa.install_cta'), 'not_now' => __('ship.pwa.not_now'), 'installed' => __('ship.pwa.installed'),
+    'online' => __('ship.pwa.online'), 'offline_banner' => __('ship.pwa.offline_banner'), 'offline_last_known' => __('ship.pwa.offline_last_known'),
+    'offline_last_number' => __('ship.pwa.offline_last_number'), 'offline_no_status' => __('ship.pwa.offline_no_status'), 'offline_updated' => __('ship.pwa.offline_updated'),
+    'offline_retry' => __('ship.pwa.offline_retry'), 'install_note' => __('ship.pwa.install_note'),
+  ];
+@endphp
+<script type="application/json" id="pwa-i18n">{!! json_encode($pwaI18n, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}</script>
+<script src="/portal-assets/pwa.js?v=20261214a" defer></script>
 @stack('scripts')
 </body>
 </html>

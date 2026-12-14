@@ -321,6 +321,47 @@ class TelegramService
         return $this->send($text, $chatId, ['inline_keyboard' => $buttons]);
     }
 
+    /**
+     * Build a Telegram ReplyKeyboardMarkup from rows of plain button labels.
+     * Resizable + persistent by default, so the menu stays under the chat.
+     *
+     * @param array<int,array<int,string>> $rows
+     * @return array{keyboard:array<int,array<int,array{text:string}>>,resize_keyboard:bool,is_persistent:bool}
+     */
+    public function replyKeyboard(array $rows, bool $resizable = true, bool $persistent = true): array
+    {
+        $keyboard = [];
+        foreach ($rows as $row) {
+            $buttons = [];
+            foreach ((array) $row as $label) {
+                $label = trim((string) $label);
+                if ($label !== '') {
+                    $buttons[] = ['text' => $label];
+                }
+            }
+            if ($buttons !== []) {
+                $keyboard[] = $buttons;
+            }
+        }
+
+        return [
+            'keyboard' => $keyboard,
+            'resize_keyboard' => $resizable,
+            'is_persistent' => $persistent,
+        ];
+    }
+
+    /**
+     * Send plain text with a reply keyboard underneath the chat. Tapping a
+     * button sends its label back as a normal message.
+     *
+     * @param array<int,array<int,string>> $rows
+     */
+    public function sendWithReplyKeyboard(string $text, array $rows, ?string $chatId = null): ?int
+    {
+        return $this->send($text, $chatId, $this->replyKeyboard($rows));
+    }
+
     /** Send a test message (used by the admin settings/Telegram setup page). */
     public function sendTestMessage(?string $chatId = null, ?string $text = null): ?int
     {
@@ -329,7 +370,7 @@ class TelegramService
         return $this->send($text, $chatId);
     }
 
-    public function sendDocument(string $path, ?string $caption = null, ?string $chatId = null): bool
+    public function sendDocument(string $path, ?string $caption = null, ?string $chatId = null, ?array $replyMarkup = null): bool
     {
         if (!$this->enabled() || !is_file($path) || $this->token() === '') {
             return false;
@@ -348,13 +389,18 @@ class TelegramService
                 if ($ca = config('services.telegram.ca_bundle')) {
                     $http = $http->withOptions(['verify' => $ca]);
                 }
+                $fields = [
+                    'chat_id' => $target,
+                    'caption' => $caption ?? '',
+                ];
+                if ($replyMarkup !== null) {
+                    // Multipart uploads take reply_markup as a JSON string.
+                    $fields['reply_markup'] = json_encode($replyMarkup, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                }
                 $response = $http
                     ->connectTimeout(5)
                     ->attach('document', $handle, basename($path))
-                    ->post($this->api('sendDocument'), [
-                        'chat_id' => $target,
-                        'caption' => $caption ?? '',
-                    ]);
+                    ->post($this->api('sendDocument'), $fields);
                 if ($response->successful()) {
                     $ok = true;
                     // Ops observability: keep the accepted message id so a live

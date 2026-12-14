@@ -50,7 +50,7 @@
     
         
 
-        <a href="/portal/ship/guest" aria-label="Create a Shipment" title="Create a Shipment" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default    fxg-tablet--hide  fxg-mobile--hide  " data-analytics="hdr|Shipping|link|Create a Shipment" style="color:inherit;">
+        <a href="/en-us/shipping/ship-manager/login.html" aria-label="Create a Shipment" title="Create a Shipment" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default    fxg-tablet--hide  fxg-mobile--hide  " data-analytics="hdr|Shipping|link|Create a Shipment" style="color:inherit;">
 
             
             
@@ -96,7 +96,7 @@
             
             
             
-                <a href="/portal/ship/guest" aria-label="Create a Shipment" title="Create a Shipment" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default    fxg-tablet--hide  fxg-mobile--hide  " data-analytics="hdr|Shipping|Auth|link|Create a Shipment" style="color:inherit;">
+                <a href="/en-us/shipping/ship-manager/login.html" aria-label="Create a Shipment" title="Create a Shipment" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default    fxg-tablet--hide  fxg-mobile--hide  " data-analytics="hdr|Shipping|Auth|link|Create a Shipment" style="color:inherit;">
 
                     
                     
@@ -147,7 +147,7 @@
     
         
 
-        <a href="/portal/ship/guest" aria-label="Create a Shipment" title="Create a Shipment" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default   fxg-desktop--hide     " data-analytics="hdr|Shipping|link|Create a Shipment" style="color:inherit;">
+        <a href="/en-us/shipping/ship-manager/login.html" aria-label="Create a Shipment" title="Create a Shipment" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default   fxg-desktop--hide     " data-analytics="hdr|Shipping|link|Create a Shipment" style="color:inherit;">
 
             
             
@@ -200,7 +200,7 @@
     
         
 
-        <a href="/portal/ship/guest" aria-label="Shipping Rates &amp; Delivery Times" title="Shipping Rates &amp; Delivery Times" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Shipping|link|Shipping Rates &amp; Delivery Times" style="color:inherit;">
+        <a href="/en-us/shipping.html" aria-label="Shipping Rates &amp; Delivery Times" title="Shipping Rates &amp; Delivery Times" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Shipping|link|Shipping Rates &amp; Delivery Times" style="color:inherit;">
 
             
             
@@ -253,7 +253,7 @@
     
         
 
-        <a href="/portal/support" aria-label="Schedule &amp; Manage Pickups" title="Schedule &amp; Manage Pickups" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Shipping|link|Schedule &amp; Manage Pickups" style="color:inherit;">
+        <a href="/en-us/shipping/schedule-manage-pickups.html" aria-label="Schedule &amp; Manage Pickups" title="Schedule &amp; Manage Pickups" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Shipping|link|Schedule &amp; Manage Pickups" style="color:inherit;">
 
             
             
@@ -306,7 +306,7 @@
     
         
 
-        <a href="/office/print-products" aria-label="Packing &amp; Shipping Supplies" title="Packing &amp; Shipping Supplies" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Shipping|link|Packing &amp; Shipping Supplies" style="color:inherit;">
+        <a href="/en-us/shipping/packing.html" aria-label="Packing &amp; Shipping Supplies" title="Packing &amp; Shipping Supplies" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Shipping|link|Packing &amp; Shipping Supplies" style="color:inherit;">
 
             
             
@@ -359,7 +359,7 @@
     
         
 
-        <a href="/portal/ship/guest" aria-label="International Shipping Guide" title="International Shipping Guide" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Shipping|link|International Shipping Guide" style="color:inherit;">
+        <a href="/en-us/shipping/international.html" aria-label="International Shipping Guide" title="International Shipping Guide" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Shipping|link|International Shipping Guide" style="color:inherit;">
 
             
             
@@ -412,7 +412,7 @@
     
         
 
-        <a href="/portal/support" aria-label="Freight" title="Freight" target="_self" class="  fxg-img-default   fxg-link js-fxgc-init  default        " data-analytics="hdr|Shipping|link|Freight" style="color:inherit;">
+        <a href="/en-us/shipping/freight.html" aria-label="Freight" title="Freight" target="_self" class="  fxg-img-default   fxg-link js-fxgc-init  default        " data-analytics="hdr|Shipping|link|Freight" style="color:inherit;">
 
             
             
@@ -480,7 +480,7 @@
     
         
 
-        <a href="/portal/claims" aria-label="Manage a Return" title="Manage a Return" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Shipping|link|Manage a Return" style="color:inherit;">
+        <a href="/en-us/shipping/returns.html" aria-label="Manage a Return" title="Manage a Return" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Shipping|link|Manage a Return" style="color:inherit;">
 
             
             
@@ -533,7 +533,7 @@
     
         
 
-        <a href="/portal/ship/guest" aria-label="ALL SHIPPING SERVICES" title="ALL SHIPPING SERVICES" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  fxg-link--blue        " data-analytics="hdr|Shipping|link|ALL SHIPPING SERVICES" style="color:inherit;">
+        <a href="/en-us/shipping.html" aria-label="ALL SHIPPING SERVICES" title="ALL SHIPPING SERVICES" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  fxg-link--blue        " data-analytics="hdr|Shipping|link|ALL SHIPPING SERVICES" style="color:inherit;">
 
             
             
@@ -708,7 +708,7 @@
     
         
 
-        <a href="/portal/track" aria-label="Manage Your Delivery" title="Manage Your Delivery" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Tracking|link|Manage Your Delivery" style="color:inherit;">
+        <a href="/en-us/delivery-manager.html" aria-label="Manage Your Delivery" title="Manage Your Delivery" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Tracking|link|Manage Your Delivery" style="color:inherit;">
 
             
             
@@ -761,7 +761,7 @@
     
         
 
-        <a href="/portal/track" aria-label="All Tracking Services" title="All Tracking Services" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  fxg-link--blue        " data-analytics="hdr|Tracking|link|ALL TRACKING SERVICES" style="color:inherit;">
+        <a href="/en-us/tracking.html" aria-label="All Tracking Services" title="All Tracking Services" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  fxg-link--blue        " data-analytics="hdr|Tracking|link|ALL TRACKING SERVICES" style="color:inherit;">
 
             
             
@@ -841,7 +841,7 @@
     
         
 
-        <a href="/office/print-products" aria-label="Explore Print, Products &amp; Design" title="Explore Print, Products &amp; Design" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Design &amp; Print|link|Explore Print, Products &amp; Design" style="color:inherit;">
+        <a href="/www.office.fedex.com/index.html" aria-label="Explore Print, Products &amp; Design" title="Explore Print, Products &amp; Design" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Design &amp; Print|link|Explore Print, Products &amp; Design" style="color:inherit;">
 
             
             
@@ -894,7 +894,7 @@
     
         
 
-        <a href="/office/services" aria-label="Browse Services" title="Browse Services" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Design &amp; Print|link|Browse Services" style="color:inherit;">
+        <a href="/www.office.fedex.com/default/index.html" aria-label="Browse Services" title="Browse Services" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Design &amp; Print|link|Browse Services" style="color:inherit;">
 
             
             
@@ -947,7 +947,7 @@
     
         
 
-        <a href="/office" aria-label="Visit New Marketplace" title="Visit New Marketplace" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  fxg-link--blue        " data-analytics="hdr|Design &amp; Print|link|VISIT NEW MARKETPLACE" style="color:inherit;">
+        <a href="/www.office.fedex.com/index.html" aria-label="Visit New Marketplace" title="Visit New Marketplace" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  fxg-link--blue        " data-analytics="hdr|Design &amp; Print|link|VISIT NEW MARKETPLACE" style="color:inherit;">
 
             
             
@@ -1027,7 +1027,7 @@
     
         
 
-        <a href="/portal/locations" aria-label="Drop Off a Package" title="Drop Off a Package" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Locations|link|Drop Off a Package" style="color:inherit;">
+        <a href="/en-us/shipping/drop-off-package.html" aria-label="Drop Off a Package" title="Drop Off a Package" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Locations|link|Drop Off a Package" style="color:inherit;">
 
             
             
@@ -1080,7 +1080,7 @@
     
         
 
-        <a href="/portal/locations" aria-label="Find a Location" title="Find a Location" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  fxg-link--blue        " data-analytics="hdr|Locations|link|Find a Location" style="color:inherit;">
+        <a href="/en-us/shipping/hold-at-location.html" aria-label="Find a Location" title="Find a Location" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  fxg-link--blue        " data-analytics="hdr|Locations|link|Find a Location" style="color:inherit;">
 
             
             
@@ -1160,7 +1160,7 @@
     
         
 
-        <a href="/portal/register" aria-label="Small Business Center" title="Small Business Center" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Support|link|Small Business Center" style="color:inherit;">
+        <a href="/en-us/small-business.html" aria-label="Small Business Center" title="Small Business Center" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Support|link|Small Business Center" style="color:inherit;">
 
             
             
@@ -1213,7 +1213,7 @@
     
         
 
-        <a href="/portal/support" aria-label="Shipping Service Guide" title="Shipping Service Guide" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Support|link|FedEx Service Guide" style="color:inherit;">
+        <a href="/en-us/service-guide.html" aria-label="Shipping Service Guide" title="Shipping Service Guide" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Support|link|FedEx Service Guide" style="color:inherit;">
 
             
             
@@ -1266,7 +1266,7 @@
     
         
 
-        <a href="/portal/login" aria-label="Account Management Tools" title="Account Management Tools" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Support|link|Account Management Tools" style="color:inherit;">
+        <a href="/en-us/manage-account.html" aria-label="Account Management Tools" title="Account Management Tools" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Support|link|Account Management Tools" style="color:inherit;">
 
             
             
@@ -1319,7 +1319,7 @@
     
         
 
-        <a href="/portal/support" aria-label="Frequently Asked Questions" title="Frequently Asked Questions" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Support|link|Frequently Asked Questions" style="color:inherit;">
+        <a href="/en-us/customer-support/faqs.html" aria-label="Frequently Asked Questions" title="Frequently Asked Questions" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Support|link|Frequently Asked Questions" style="color:inherit;">
 
             
             
@@ -1372,7 +1372,7 @@
     
         
 
-        <a href="/portal/claims" aria-label="File a Claim" title="File a Claim" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Support|link|File a Claim" style="color:inherit;">
+        <a href="/en-us/customer-support/claims.html" aria-label="File a Claim" title="File a Claim" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Support|link|File a Claim" style="color:inherit;">
 
             
             
@@ -1425,7 +1425,7 @@
     
         
 
-        <a href="/portal/account" aria-label="Billing and Invoicing" title="Billing and Invoicing" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Support|link|Billing &amp; Invoicing" style="color:inherit;">
+        <a href="/en-us/billing-online.html" aria-label="Billing and Invoicing" title="Billing and Invoicing" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Support|link|Billing &amp; Invoicing" style="color:inherit;">
 
             
             
@@ -1478,7 +1478,7 @@
     
         
 
-        <a href="/portal/support" aria-label="Contact Customer Support" title="Contact Customer Support" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  fxg-link--blue        " data-analytics="hdr|Support|link|Customer Support" style="color:inherit;">
+        <a href="/en-us/customer-support.html" aria-label="Contact Customer Support" title="Contact Customer Support" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  fxg-link--blue        " data-analytics="hdr|Support|link|Customer Support" style="color:inherit;">
 
             
             
@@ -1630,7 +1630,7 @@
     
         
 
-        <a href="/portal/user/dashboard" aria-label="My profile" title="My profile" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Sign Up or Log In|link|My profile" style="color:inherit;">
+        <a href="/portal/account" aria-label="My profile" title="My profile" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Sign Up or Log In|link|My profile" style="color:inherit;">
 
             
             
@@ -1842,7 +1842,7 @@
     
         
 
-        <a href="/portal/account" aria-label="View &amp; pay bill" title="View &amp; pay bill" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Sign Up or Log In|link|View &amp; pay bill" style="color:inherit;">
+        <a href="/portal/billing" aria-label="View &amp; pay bill" title="View &amp; pay bill" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Sign Up or Log In|link|View &amp; pay bill" style="color:inherit;">
 
             
             
@@ -1895,7 +1895,7 @@
     
         
 
-        <a href="/portal/account" aria-label="Reporting" title="Reporting" target="_self" class="  fxg-img-default   fxg-link js-fxgc-init  default        " data-analytics="hdr|Sign Up or Log In|link|Reporting" style="color:inherit;">
+        <a href="/portal/billing" aria-label="Reporting" title="Reporting" target="_self" class="  fxg-img-default   fxg-link js-fxgc-init  default        " data-analytics="hdr|Sign Up or Log In|link|Reporting" style="color:inherit;">
 
             
             
@@ -1985,9 +1985,9 @@
                 <div class="fxg-search   ">
                     <div class="fxg-user-options__option fxg-user-options__search js-fxg-search">
                         <div class="fxg-user-options__search__input">
-                            <form class="fxg-form" method="POST" action="#" id="fxg-search-header" autocomplete="off">
+                            <form class="fxg-form" method="GET" action="/portal/search" id="fxg-search-header" autocomplete="off">
                                 <label for="fxg-search-text" aria-hidden="true" style="position:absolute;display:none;"></label>
-                                <input type="text" id="fxg-search-text" class="fxg-user-options__search-field fxg-search-js search_closeMark" placeholder="Search or Tracking Numbers" title="Search or Tracking Numbers" aria-label="Search or Tracking Numbers"/>
+                                <input type="text" id="fxg-search-text" name="q" class="fxg-user-options__search-field fxg-search-js search_closeMark" placeholder="Search or Tracking Numbers" title="Search or Tracking Numbers" aria-label="Search or Tracking Numbers"/>
                                 <input type="hidden" id="fxg-track-url"/>  
                                 <input type="hidden" id="fxg-search-url"/>  
                                 <input type="hidden" id="fxg-search-coveoSearchHub" name="coveoSearchHub" value="local-search"/>

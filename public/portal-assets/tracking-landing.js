@@ -326,7 +326,7 @@
                 if (input) { input.focus(); }
                 return;
             }
-            window.location.href = '/portal/track?number=' + encodeURIComponent(numbers.join(','));
+            window.location.href = '/en-us/tracking.html?number=' + encodeURIComponent(numbers.join(','));
             return;
         }
 

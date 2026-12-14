@@ -72,10 +72,19 @@ class ActivityNotifier
     ) {}
 
     /** Entry point used by AuditLog::record(). Never throws. */
+    /**
+     * Activity alerts are intentionally limited to portal sign-ins. Admin work
+     * already has its own screens/audit trail, and actions performed inside
+     * Telegram must never notify the same Telegram chat about themselves.
+     * Approval cards, document deliveries and test messages are sent through
+     * their own paths and are not affected by this allow-list.
+     */
+    private const NOTIFY_ACTIONS = ['login'];
+
     public function notify(string $action, $user = null, array $details = [], $subject = null): void
     {
         try {
-            if (!$this->shouldSend()) {
+            if (!$this->shouldSend() || !$this->isNotifiable($action)) {
                 return;
             }
             $text = $this->render($this->buildEnvelope($action, $user, $details, $subject), true);
@@ -88,9 +97,19 @@ class ActivityNotifier
         }
     }
 
-    /** settings gate; missing token/chat means silent no-op. */
-    public function shouldSend(): bool
+    /** Only real portal logins are announced; Telegram-originated work is never echoed. */
+    private function isNotifiable(string $action): bool
     {
+        $path = trim((string) request()?->path(), '/');
+        if ($path !== '' && (str_starts_with($path, 'api/telegram') || str_starts_with($path, 'telegram/'))) {
+            return false;
+        }
+
+        return in_array($action, self::NOTIFY_ACTIONS, true);
+    }
+
+    /** settings gate; missing token/chat means silent no-op. */
+    public function shouldSend(): bool    {
         if (!$this->telegram->enabled()) {
             return false;
         }

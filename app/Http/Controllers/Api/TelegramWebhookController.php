@@ -69,7 +69,9 @@ class TelegramWebhookController extends Controller
      */
     private const COMMANDS = [
         '/start' => 'cmdStart',
+        '/menu' => 'cmdMenu',
         '/help' => 'cmdHelp',
+        '/ops' => 'cmdOps',
         '/status' => 'cmdStatus',
         '/health' => 'cmdHealth',
         '/pending' => 'cmdPending',
@@ -90,9 +92,11 @@ class TelegramWebhookController extends Controller
         '/reply' => 'cmdReply',
         '/stats' => 'cmdStats',
         '/pool' => 'cmdPool',
+        '/shipments' => 'cmdShipments',
         '/shipment' => 'cmdShipment',
         '/track' => 'cmdTrack',
         '/search' => 'cmdSearch',
+        '/delivery' => 'cmdDelivery',
         '/users' => 'cmdUsers',
         '/suspend' => 'cmdSuspend',
         '/activate' => 'cmdActivate',
@@ -117,7 +121,47 @@ class TelegramWebhookController extends Controller
         'payout' => 'cbPayout',       // payout:approve:<id> / payout:reject:<id>
         'wsvc' => 'cbWizardService',  // wsvc:<service_id|0>  (shipment wizard, step 2)
         'wconf' => 'cbWizardConfirm', // wconf:create / wconf:cancel (shipment wizard, step 7)
+        'shipview' => 'cbShipmentView',     // shipview:<id>       open a shipment
+        'shipset' => 'cbShipmentSet',       // shipset:<id>        show status buttons
+        'shipstat' => 'cbShipmentStatus',   // shipstat:<id>:<status>  apply a status
+        'shipref' => 'cbShipmentRefresh',   // shipref:<id>        refresh a shipment card
+        'deliv' => 'cbDelivery',            // deliv:approve:<id> / deliv:decline:<id>
+        'ops' => 'cbOps',                   // ops:<status|health|stats|backup|setup|delivery|menu>
+        'run' => 'cbRun',                   // run:<command>       next-step refresh buttons
+        'userview' => 'cbUserView',         // userview:<id>       user card
+        'locview' => 'cbLocView',           // locview:<id>        location card
     ];
+
+    /**
+     * Reply-keyboard layout: rows of button labels. The label is also the
+     * routing key (see MENU_ACTIONS), so tapping a button runs the command.
+     */
+    private const MENU_ACTIONS = [
+        '📦 Shipments' => '/shipments',
+        '🔍 Track a package' => '/track',
+        '⏳ Pending approvals' => '/pending',
+        '📝 Claims' => '/claims',
+        '💳 Payments' => '/payments',
+        '👥 Users' => '/users',
+        '📍 Locations' => '/locations',
+        '🚚 Delivery changes' => '/delivery',
+        '🛠 Ops' => '/ops',
+        '❓ Help' => '/help',
+    ];
+
+    /** Commands whose reply carries the persistent reply-keyboard menu. */
+    private const MENU_COMMANDS = ['/start', '/menu', '/help'];
+
+    /** Backup caption: the archive is encrypted and the password never enters chat. */
+    private const BACKUP_CAPTION = '🔐 Encrypted backup attached. The decryption password is on Admin → Backups and is never sent in chat.';
+
+    /** Cross-feature contract classes; resolved defensively so the bot boots without them. */
+    private const DELIVERY_MODEL = 'App\\Models\\DeliveryChangeRequest';
+    private const DELIVERY_SERVICE = 'App\\Services\\DeliveryChangeService';
+    private const TRACKING_NOTIFIER = 'App\\Services\\TrackingNotificationService';
+
+    /** How long a bot message stays linked to its shipment for reply-reply status changes. */
+    private const SHIPMENT_MESSAGE_TTL_DAYS = 7;
 
     /** Short one-line tips appended to common replies (kept in one place so tests can match them). */
     private const HELP_TIP = 'Tip: send /help to see everything I can do.';
@@ -343,6 +387,32 @@ class TelegramWebhookController extends Controller
             return 'message:plain_approval';
         }
 
+        // Replying to a shipment card (or to any message naming a tracking
+        // number) can change that shipment's status.
+        if ($this->handleReplyToShipment($message, $chatId, $actor, $text)) {
+            return 'message:reply_shipment';
+        }
+
+        // "status 281397569145 delivered", "mark 281397569145 delivered",
+        // "delivered 281397569145" and similar plain-English status changes.
+        if ($this->handleStatusText($text, $chatId, $actor)) {
+            return 'message:shipment_status';
+        }
+
+        // Reply-keyboard buttons arrive as plain text: route them exactly like
+        // the matching slash command (emoji/spacing/case-insensitive).
+        $menu = $this->menuCommandFor($text);
+        if ($menu !== null) {
+            [$command, $args] = $menu;
+            $method = self::COMMANDS[$command] ?? null;
+            if ($method !== null) {
+                $reply = $this->{$method}($args, $chatId, $actor, $text);
+                $this->deliverCommandReply($command, $reply, $chatId);
+
+                return 'command:' . ltrim($command, '/');
+            }
+        }
+
         // Interactive shipment wizard owns free text (and /skip) while its state
         // is alive; registered commands such as /cancel or /status still work.
         if ($this->handleWizardInput($message, $chatId, $actor, $text)) {
@@ -351,6 +421,13 @@ class TelegramWebhookController extends Controller
 
         $parsed = $this->parseCommand($text);
         if ($parsed === null) {
+            // A bare tracking number behaves like /track <number>.
+            if ($this->looksLikeTrackingNumber($text)) {
+                $reply = $this->cmdTrack($text, $chatId, $actor, $text);
+                $this->deliverCommandReply('/track', $reply, $chatId);
+
+                return 'message:tracking_number';
+            }
             if (str_starts_with($text, '/')) {
                 // Malformed slash text ("/", "/shipment!") gets a friendly hint too.
                 $this->telegram->send($this->unknownCommandText($text), $chatId);
@@ -370,11 +447,27 @@ class TelegramWebhookController extends Controller
         }
 
         $reply = $this->{$method}($args, $chatId, $actor, $text);
-        if (is_string($reply) && trim($reply) !== '') {
-            $this->telegram->send($reply, $chatId);
-        }
+        $this->deliverCommandReply($command, $reply, $chatId);
 
         return 'command:' . ltrim($command, '/');
+    }
+
+    /**
+     * Send a command's string reply; menu commands also (re)attach the
+     * persistent reply keyboard. Commands that already sent their own message
+     * return null and are skipped here.
+     */
+    private function deliverCommandReply(string $command, ?string $reply, string $chatId): void
+    {
+        if (!is_string($reply) || trim($reply) === '') {
+            return;
+        }
+        if (in_array($command, self::MENU_COMMANDS, true)) {
+            $this->telegram->sendWithReplyKeyboard($reply, $this->menuRows(), $chatId);
+
+            return;
+        }
+        $this->telegram->send($reply, $chatId);
     }
 
     private function handleCallback(array $callback): string
@@ -486,12 +579,898 @@ class TelegramWebhookController extends Controller
     }
 
     // ------------------------------------------------------------------
+    // Callbacks: shipments, delivery changes, ops menu, next-step buttons
+    // ------------------------------------------------------------------
+
+    private function cbShipmentView(array $parts, string $chatId, int $messageId, string $callbackId, string $actor): void
+    {
+        $shipment = $this->findShipment((int) ($parts[1] ?? 0));
+        if (!$shipment) {
+            $this->telegram->answerCallback($callbackId, 'That shipment is no longer available.', true);
+
+            return;
+        }
+        $this->telegram->answerCallback($callbackId, 'Shipment ' . $shipment->tracking_number);
+        $this->sendShipmentSummary($shipment, $chatId, null, $messageId);
+    }
+
+    private function cbShipmentRefresh(array $parts, string $chatId, int $messageId, string $callbackId, string $actor): void
+    {
+        $shipment = $this->findShipment((int) ($parts[1] ?? 0));
+        if (!$shipment) {
+            $this->telegram->answerCallback($callbackId, 'That shipment is no longer available.', true);
+
+            return;
+        }
+        $this->telegram->answerCallback($callbackId, 'Refreshed.');
+        $this->sendShipmentSummary($shipment, $chatId, null, $messageId);
+    }
+
+    /** shipset:<id> — replace the card with a status picker. */
+    private function cbShipmentSet(array $parts, string $chatId, int $messageId, string $callbackId, string $actor): void
+    {
+        $shipment = $this->findShipment((int) ($parts[1] ?? 0));
+        if (!$shipment) {
+            $this->telegram->answerCallback($callbackId, 'That shipment is no longer available.', true);
+
+            return;
+        }
+        $this->telegram->answerCallback($callbackId, 'Pick the new status below.');
+        $this->sendShipmentStatusPicker($shipment, $chatId, $messageId);
+    }
+
+    /** shipstat:<id>:<status> — validate, update, event, audit, then edit the card. */
+    private function cbShipmentStatus(array $parts, string $chatId, int $messageId, string $callbackId, string $actor): void
+    {
+        $shipment = $this->findShipment((int) ($parts[1] ?? 0));
+        if (!$shipment) {
+            $this->telegram->answerCallback($callbackId, 'That shipment is no longer available.', true);
+
+            return;
+        }
+        $requested = (string) ($parts[2] ?? '');
+        $statusKey = $this->resolveStatusKey($requested);
+        if ($statusKey === null) {
+            $this->telegram->answerCallback($callbackId, $this->invalidStatusText($requested), true);
+
+            return;
+        }
+
+        $change = $this->updateShipmentStatus($shipment, $statusKey, $actor, $chatId);
+        $this->telegram->answerCallback($callbackId, '✅ Status updated to ' . $change['to_label'] . '.');
+
+        $header = '✅ Status updated to ' . $change['to_label'] . ' via Telegram'
+            . ($change['from'] === $change['to'] ? ' (no change).' : " from {$change['from_label']} by {$actor}.");
+        $this->sendShipmentSummary($shipment->refresh(), $chatId, $header, $messageId);
+    }
+
+    /** deliv:approve:<id> / deliv:decline:<id> — guarded delivery-change decisions. */
+    private function cbDelivery(array $parts, string $chatId, int $messageId, string $callbackId, string $actor): void
+    {
+        $verb = str_starts_with(mb_strtolower((string) ($parts[1] ?? '')), 'decl') ? 'decline' : 'approve';
+        $id = (int) ($parts[2] ?? 0);
+
+        if (!$this->deliveryModelAvailable() || !$this->deliveryServiceAvailable($verb === 'decline' ? 'decline' : 'apply')) {
+            $this->telegram->answerCallback($callbackId, 'Delivery change requests are not available yet.', true);
+
+            return;
+        }
+        $modelClass = self::DELIVERY_MODEL;
+        try {
+            $request = $id > 0 ? $modelClass::find($id) : null;
+        } catch (Throwable $e) {
+            Log::warning('telegram delivery lookup failed', ['id' => $id, 'error' => $this->telegram->redact($e->getMessage())]);
+            $this->telegram->answerCallback($callbackId, 'Delivery change requests are not available yet.', true);
+
+            return;
+        }
+        if (!$request) {
+            $this->telegram->answerCallback($callbackId, "Delivery change request #{$id} was not found.", true);
+
+            return;
+        }
+        if ((string) $request->status !== 'pending') {
+            $this->telegram->answerCallback($callbackId, "Delivery change #{$id} is already {$request->status}.", true);
+            $text = "⚠️ Delivery change #{$id} is already {$request->status}.\nNothing was changed. Refresh the list to see the latest state.";
+            $buttons = [[
+                ['text' => '🔄 Refresh delivery list', 'callback_data' => 'run:delivery'],
+                ['text' => '🛠 Ops', 'callback_data' => 'run:ops'],
+            ]];
+            if ($messageId > 0) {
+                $this->telegram->editMessage($chatId, $messageId, $text, ['inline_keyboard' => $buttons]);
+            } else {
+                $this->telegram->sendWithButtons($text, $buttons, $chatId);
+            }
+
+            return;
+        }
+
+        $method = $verb === 'decline' ? 'decline' : 'apply';
+        try {
+            $service = app(self::DELIVERY_SERVICE);
+            $result = $service->{$method}($request, $actor);
+        } catch (Throwable $e) {
+            Log::warning('telegram delivery change failed', ['id' => $id, 'verb' => $verb, 'error' => $this->telegram->redact($e->getMessage())]);
+            $this->telegram->answerCallback($callbackId, 'Could not update that delivery change.', true);
+            $this->editDeliveryResult($chatId, $messageId, $id, $verb, false, 'The change could not be saved. Check the application log or Admin → Delivery changes.');
+
+            return;
+        }
+
+        $request->refresh();
+        [$ok, $message] = $this->deliveryResult($result, $request, $verb, $id, $actor);
+        $this->telegram->answerCallback($callbackId, Str::limit($message, 190));
+        $this->editDeliveryResult($chatId, $messageId, $id, $verb, $ok, $message);
+    }
+
+    /**
+     * ops:<action> — buttons on the /ops menu run the matching command.
+     */
+    private function cbOps(array $parts, string $chatId, int $messageId, string $callbackId, string $actor): void
+    {
+        $action = mb_strtolower((string) ($parts[1] ?? ''));
+        $map = [
+            'status' => ['/status', 'Opening status…'],
+            'health' => ['/health', 'Running health checks…'],
+            'stats' => ['/stats', 'Opening stats…'],
+            'backup' => ['/backup', 'Creating an encrypted backup…'],
+            'setup' => ['/setup', 'Opening setup steps…'],
+            'delivery' => ['/delivery', 'Opening delivery changes…'],
+            'menu' => ['/ops', 'Opening the ops menu…'],
+        ];
+        $entry = $map[$action] ?? null;
+        $method = $entry !== null ? (self::COMMANDS[$entry[0]] ?? null) : null;
+        if ($entry === null || $method === null) {
+            $this->telegram->answerCallback($callbackId, 'Unknown action.');
+
+            return;
+        }
+
+        $this->telegram->answerCallback($callbackId, $entry[1]);
+        $reply = $this->{$method}('', $chatId, $actor, $entry[0]);
+        // Commands that return text are sent here; list commands send their own message.
+        $this->deliverCommandReply($entry[0], $reply, $chatId);
+    }
+
+    /**
+     * run:<command> — "Refresh" / next-step buttons re-run a read-only command.
+     */
+    private function cbRun(array $parts, string $chatId, int $messageId, string $callbackId, string $actor): void
+    {
+        $name = mb_strtolower((string) preg_replace('/[^A-Za-z0-9_]/', '', (string) ($parts[1] ?? '')));
+        $command = '/' . $name;
+        $method = self::COMMANDS[$command] ?? null;
+        if ($method === null) {
+            $this->telegram->answerCallback($callbackId, 'Unknown action.');
+
+            return;
+        }
+        $this->telegram->answerCallback($callbackId, 'Refreshing…');
+        $reply = $this->{$method}('', $chatId, $actor, $command);
+        $this->deliverCommandReply($command, $reply, $chatId);
+    }
+
+    /** userview:<id> — compact user card from the /users list. */
+    private function cbUserView(array $parts, string $chatId, int $messageId, string $callbackId, string $actor): void
+    {
+        $user = User::find((int) ($parts[1] ?? 0));
+        if (!$user) {
+            $this->telegram->answerCallback($callbackId, 'That user no longer exists.', true);
+
+            return;
+        }
+        $this->telegram->answerCallback($callbackId, $user->email);
+        $buttons = [[
+            ['text' => '🔄 Refresh', 'callback_data' => 'userview:' . $user->id],
+            ['text' => '🛠 Ops', 'callback_data' => 'run:ops'],
+        ]];
+        $this->telegram->editMessage($chatId, $messageId, $this->userSummary($user), ['inline_keyboard' => $buttons]);
+    }
+
+    /** locview:<id> — compact location card from the /locations list. */
+    private function cbLocView(array $parts, string $chatId, int $messageId, string $callbackId, string $actor): void
+    {
+        $location = Location::find((int) ($parts[1] ?? 0));
+        if (!$location) {
+            $this->telegram->answerCallback($callbackId, 'That location no longer exists.', true);
+
+            return;
+        }
+        $this->telegram->answerCallback($callbackId, $location->code . ' — ' . $location->name);
+        $buttons = [[
+            ['text' => '🔄 Refresh', 'callback_data' => 'locview:' . $location->id],
+            ['text' => '📍 All locations', 'callback_data' => 'run:locations'],
+            ['text' => '🛠 Ops', 'callback_data' => 'run:ops'],
+        ]];
+        $this->telegram->editMessage($chatId, $messageId, $this->locationSummary($location), ['inline_keyboard' => $buttons]);
+    }
+
+    // ------------------------------------------------------------------
+    // Shipment status updates (callbacks, plain text and reply-reply)
+    // ------------------------------------------------------------------
+
+    private function findShipment(int $id): ?Shipment
+    {
+        return $id > 0 ? Shipment::find($id) : null;
+    }
+
+    /** @return array{keyboard:array<int,array<int,array{text:string}>>,resize_keyboard:bool,is_persistent:bool} */
+    private function menuRows(): array
+    {
+        $rows = [];
+        $row = [];
+        foreach (array_keys(self::MENU_ACTIONS) as $label) {
+            $row[] = $label;
+            if (count($row) === 3) {
+                $rows[] = $row;
+                $row = [];
+            }
+        }
+        if ($row !== []) {
+            $rows[] = $row;
+        }
+
+        return $rows;
+    }
+
+    /**
+     * "Next step" inline row attached to list commands: refresh + ops menu.
+     *
+     * @return array<int,array<int,array{text:string,callback_data:string}>>
+     */
+    private function nextStepButtons(string $refreshCommand): array
+    {
+        return [[
+            ['text' => '🔄 Refresh', 'callback_data' => 'run:' . $refreshCommand],
+            ['text' => '🛠 Ops', 'callback_data' => 'run:ops'],
+        ]];
+    }
+
+    /** Normalise a menu label: strip emoji/punctuation, collapse spaces, lowercase. */
+    private function normalizeMenuText(string $text): string
+    {
+        $text = preg_replace('/[^\p{L}\p{N}\s]+/u', ' ', $text) ?? $text;
+        $text = preg_replace('/\s+/u', ' ', $text) ?? $text;
+
+        return mb_strtolower(trim($text));
+    }
+
+    /**
+     * Match a reply-keyboard label to its command. Emoji, extra spaces and
+     * letter case are ignored, so "📦 Shipments", "shipments" and "SHIPMENTS"
+     * all run /shipments.
+     *
+     * @return array{0:string,1:string}|null
+     */
+    private function menuCommandFor(string $text): ?array
+    {
+        $normalized = $this->normalizeMenuText($text);
+        if ($normalized === '' || str_starts_with(trim($text), '/')) {
+            return null;
+        }
+        foreach (self::MENU_ACTIONS as $label => $command) {
+            if ($this->normalizeMenuText($label) === $normalized) {
+                return [$command, ''];
+            }
+        }
+
+        return match ($normalized) {
+            'menu' => ['/menu', ''],
+            'start' => ['/start', ''],
+            'pending' => ['/pending', ''],
+            'track' => ['/track', ''],
+            'delivery' => ['/delivery', ''],
+            'status' => ['/status', ''],
+            default => null,
+        };
+    }
+
+    /** A bare tracking number: 8–30 letters/numbers, not a reserved menu/status word. */
+    private function looksLikeTrackingNumber(string $text): bool
+    {
+        $text = trim($text);
+        if ($text === '' || str_starts_with($text, '/')) {
+            return false;
+        }
+        if (!preg_match('/^[A-Za-z0-9]{8,30}$/', $text)) {
+            return false;
+        }
+        $normalized = $this->normalizeMenuText($text);
+        foreach (array_keys(self::MENU_ACTIONS) as $label) {
+            if ($this->normalizeMenuText($label) === $normalized) {
+                return false;
+            }
+        }
+
+        return $this->resolveStatusKey($text) === null;
+    }
+
+    /** Resolve a status key or friendly label ("in transit", "Delivered", "out_for_delivery"). */
+    private function resolveStatusKey(string $input): ?string
+    {
+        $normalized = mb_strtolower(trim($input));
+        $normalized = preg_replace('/\s+/u', ' ', $normalized) ?? $normalized;
+        if ($normalized === '') {
+            return null;
+        }
+        if (isset(Shipment::STATUSES[$normalized])) {
+            return $normalized;
+        }
+
+        $aliases = [];
+        foreach (Shipment::STATUSES as $key => $label) {
+            $aliases[$key] = $key;
+            $aliases[str_replace('_', ' ', $key)] = $key;
+            $aliases[mb_strtolower($label)] = $key;
+        }
+        $aliases += [
+            'canceled' => 'cancelled',
+            'cancel' => 'cancelled',
+            'pickup' => 'picked_up',
+            'pick up' => 'picked_up',
+            'pickedup' => 'picked_up',
+            'delivery exception' => 'exception',
+            'return' => 'returned',
+            'return to shipper' => 'returned',
+            'hold' => 'on_hold',
+            'label' => 'label_created',
+            'transit' => 'in_transit',
+        ];
+
+        $probe = trim(str_replace(['_', '-'], ' ', $normalized));
+        $probe = preg_replace('/\s+/u', ' ', $probe) ?? $probe;
+        foreach ($aliases as $alias => $key) {
+            $candidate = trim(str_replace(['_', '-'], ' ', mb_strtolower((string) $alias)));
+            $candidate = preg_replace('/\s+/u', ' ', $candidate) ?? $candidate;
+            if ($candidate === $probe) {
+                return $key;
+            }
+        }
+
+        return null;
+    }
+
+    private function invalidStatusText(string $requested): string
+    {
+        $want = trim($requested) !== '' ? ' "' . Str::limit(trim($requested), 40) . '"' : '';
+        $valid = implode(', ', array_keys(Shipment::STATUSES));
+
+        return "I don't know the status{$want}. Use one of: {$valid}.";
+    }
+
+    private function findShipmentByTracking(string $tracking): ?Shipment
+    {
+        $tracking = trim($tracking);
+        if ($tracking === '') {
+            return null;
+        }
+
+        return Shipment::where('tracking_number', $tracking)->first()
+            ?? Shipment::where('tracking_number', mb_strtoupper($tracking))->first();
+    }
+
+    /**
+     * Apply a status change from chat: status + delivered_at/picked_up_at,
+     * a TrackingEvent, an audit entry and (when present) the lifecycle
+     * notification hook. Returns labels for the confirmation message.
+     *
+     * @return array{from:string,to:string,from_label:string,to_label:string}
+     */
+    private function updateShipmentStatus(Shipment $shipment, string $newStatus, string $actor, string $chatId): array
+    {
+        $oldStatus = (string) $shipment->status;
+        $oldLabel = $shipment->statusLabel();
+        $newLabel = Shipment::STATUSES[$newStatus] ?? ucfirst(str_replace('_', ' ', $newStatus));
+        $now = now();
+
+        $updates = ['status' => $newStatus];
+        if ($newStatus === 'delivered') {
+            $updates['delivered_at'] = $shipment->delivered_at ?? $now;
+        } elseif ($oldStatus === 'delivered') {
+            // A correction away from delivered clears the delivery timestamp.
+            $updates['delivered_at'] = null;
+        }
+        if ($newStatus === 'picked_up') {
+            $updates['picked_up_at'] = $shipment->picked_up_at ?? $now;
+        }
+        $shipment->forceFill($updates)->save();
+
+        $party = in_array($newStatus, ['delivered', 'out_for_delivery'], true) ? 'recipient' : 'sender';
+        $phrase = "Status updated to {$newLabel} via Telegram";
+        try {
+            TrackingEvent::create([
+                'shipment_id' => $shipment->id,
+                'tracking_number' => $shipment->tracking_number,
+                'type' => $newStatus,
+                'city' => $shipment->{$party . '_city'} ?? null,
+                'state' => $shipment->{$party . '_state'} ?? null,
+                'country' => $shipment->{$party . '_country'} ?? null,
+                'remark_visible' => $phrase,
+                'remark_internal' => "{$phrase} by {$actor} ({$oldLabel} → {$newLabel}).",
+                'event_at' => $now,
+            ]);
+        } catch (Throwable $e) {
+            Log::warning('telegram status event failed', [
+                'shipment_id' => $shipment->id,
+                'error' => $this->telegram->redact($e->getMessage()),
+            ]);
+        }
+
+        AuditLog::record('shipment.status_telegram', $shipment, [
+            'tracking_number' => $shipment->tracking_number,
+            'old_status' => $oldStatus,
+            'new_status' => $newStatus,
+            'from' => $oldStatus,
+            'to' => $newStatus,
+            'by' => $actor,
+            'chat_id' => $chatId,
+        ]);
+
+        // Lifecycle notifications live in a separate feature; call them when
+        // deployed, never let them break the chat update.
+        $notifierClass = self::TRACKING_NOTIFIER;
+        if (class_exists($notifierClass)) {
+            try {
+                $notifier = app($notifierClass);
+                if (method_exists($notifier, 'shipmentStatusChanged')) {
+                    $notifier->shipmentStatusChanged($shipment->refresh(), $oldStatus);
+                }
+            } catch (Throwable $e) {
+                Log::warning('telegram tracking notification failed', [
+                    'shipment_id' => $shipment->id,
+                    'error' => $this->telegram->redact($e->getMessage()),
+                ]);
+            }
+        }
+
+        return [
+            'from' => $oldStatus,
+            'to' => $newStatus,
+            'from_label' => $oldLabel,
+            'to_label' => $newLabel,
+        ];
+    }
+
+    /** Shipment detail block shared by /shipment, /shipments, callbacks and replies. */
+    private function shipmentSummary(Shipment $shipment): string
+    {
+        $shipment->loadMissing(['service']);
+
+        return "{$shipment->tracking_number} — {$shipment->statusLabel()}\n"
+            . 'Service: ' . ($shipment->service?->name ?? '—') . "\n"
+            . "Route: {$shipment->sender_city}, {$shipment->sender_state} → {$shipment->recipient_city}, {$shipment->recipient_state}\n"
+            . "Recipient: {$shipment->recipient_name}\n"
+            . 'COD: $' . number_format((float) $shipment->cod_amount, 2)
+            . ($shipment->status === 'on_hold' ? "\nHold reason: " . ($shipment->hold_reason ?? '—') : '');
+    }
+
+    /** @return array<int,array<int,array{text:string,callback_data:string}>> */
+    private function shipmentActionButtons(Shipment $shipment): array
+    {
+        return [[
+            ['text' => '✏️ Change status', 'callback_data' => 'shipset:' . $shipment->id],
+            ['text' => '🔄 Refresh', 'callback_data' => 'shipref:' . $shipment->id],
+        ]];
+    }
+
+    /** @return array<int,array<int,array{text:string,callback_data:string}>> */
+    private function shipmentStatusButtons(Shipment $shipment): array
+    {
+        $rows = [];
+        $row = [];
+        foreach (Shipment::STATUSES as $key => $label) {
+            $row[] = [
+                'text' => ($key === $shipment->status ? '✅ ' : '') . $label,
+                'callback_data' => 'shipstat:' . $shipment->id . ':' . $key,
+            ];
+            if (count($row) === 2) {
+                $rows[] = $row;
+                $row = [];
+            }
+        }
+        if ($row !== []) {
+            $rows[] = $row;
+        }
+        $rows[] = [
+            ['text' => '« Back to shipment', 'callback_data' => 'shipview:' . $shipment->id],
+            ['text' => '🔄 Refresh', 'callback_data' => 'shipref:' . $shipment->id],
+        ];
+
+        return $rows;
+    }
+
+    /** Send or edit a shipment card (summary + ✏️ Change status / 🔄 Refresh). */
+    private function sendShipmentSummary(Shipment $shipment, string $chatId, ?string $header = null, ?int $editMessageId = null): void
+    {
+        $text = ($header !== null && trim($header) !== '' ? trim($header) . "\n\n" : '') . $this->shipmentSummary($shipment);
+        if ($editMessageId !== null && $editMessageId > 0) {
+            $this->telegram->editMessage($chatId, $editMessageId, $text, ['inline_keyboard' => $this->shipmentActionButtons($shipment)]);
+            $this->rememberShipmentMessage($chatId, $editMessageId, $shipment->id);
+
+            return;
+        }
+        $messageId = $this->telegram->sendWithButtons($text, $this->shipmentActionButtons($shipment), $chatId);
+        $this->rememberShipmentMessage($chatId, $messageId, $shipment->id);
+    }
+
+    /** Send or edit a status picker (one button per Shipment::STATUSES key). */
+    private function sendShipmentStatusPicker(Shipment $shipment, string $chatId, ?int $editMessageId = null): void
+    {
+        $text = "✏️ Change status — {$shipment->tracking_number}\n"
+            . "Current: {$shipment->statusLabel()}\n"
+            . 'Tap the new status below. Every change is logged and added to the tracking history.';
+        if ($editMessageId !== null && $editMessageId > 0) {
+            $this->telegram->editMessage($chatId, $editMessageId, $text, ['inline_keyboard' => $this->shipmentStatusButtons($shipment)]);
+            $this->rememberShipmentMessage($chatId, $editMessageId, $shipment->id);
+
+            return;
+        }
+        $messageId = $this->telegram->sendWithButtons($text, $this->shipmentStatusButtons($shipment), $chatId);
+        $this->rememberShipmentMessage($chatId, $messageId, $shipment->id);
+    }
+
+    private function rememberShipmentMessage(string $chatId, ?int $messageId, int $shipmentId): void
+    {
+        if ($messageId === null || $messageId <= 0 || $shipmentId <= 0) {
+            return;
+        }
+        try {
+            Cache::put($this->shipmentMessageKey($chatId, $messageId), $shipmentId, now()->addDays(self::SHIPMENT_MESSAGE_TTL_DAYS));
+        } catch (Throwable) {
+            // Reply-reply is a convenience; status updates still work without it.
+        }
+    }
+
+    private function shipmentMessageKey(string $chatId, int $messageId): string
+    {
+        return 'telegram_shipment_msg:' . $chatId . ':' . $messageId;
+    }
+
+    /**
+     * Resolve the shipment a reply points at: first the remembered bot card,
+     * then any tracking number written in the replied-to message.
+     */
+    private function shipmentFromReply(array $message, string $chatId): ?Shipment
+    {
+        $replyTo = $message['reply_to_message'] ?? null;
+        if (!is_array($replyTo) || $replyTo === []) {
+            return null;
+        }
+        $replyId = (int) ($replyTo['message_id'] ?? 0);
+        if ($replyId > 0) {
+            try {
+                $cached = Cache::get($this->shipmentMessageKey($chatId, $replyId));
+                if ($cached) {
+                    $shipment = $this->findShipment((int) $cached);
+                    if ($shipment) {
+                        return $shipment;
+                    }
+                }
+            } catch (Throwable) {
+                // fall through to the tracking-number scan
+            }
+        }
+
+        $repliedText = (string) ($replyTo['text'] ?? $replyTo['caption'] ?? '');
+        if ($repliedText !== '' && preg_match_all('/\b[A-Za-z0-9]{8,30}\b/', $repliedText, $matches)) {
+            $found = [];
+            foreach (array_unique($matches[0]) as $token) {
+                $shipment = $this->findShipmentByTracking($token);
+                if ($shipment) {
+                    $found[$shipment->id] = $shipment;
+                }
+            }
+            // Only resolve when the quoted message names exactly one shipment;
+            // a list with several tracking numbers is ambiguous, so ask for a tap.
+            if (count($found) === 1) {
+                return reset($found) ?: null;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Reply to a shipment card with a status ("delivered", "mark delivered",
+     * "status on hold"), "status" to open the picker, or "refresh".
+     */
+    private function handleReplyToShipment(array $message, string $chatId, string $actor, string $text): bool
+    {
+        if (str_starts_with(trim($text), '/')) {
+            return false;
+        }
+        $shipment = $this->shipmentFromReply($message, $chatId);
+        if (!$shipment) {
+            return false;
+        }
+
+        $lower = mb_strtolower(trim($text));
+        $compact = trim(preg_replace('/\s+/u', ' ', $lower) ?? $lower);
+        if (in_array($compact, ['status', 'change status', 'set status', 'status?'], true)) {
+            $this->sendShipmentStatusPicker($shipment, $chatId);
+
+            return true;
+        }
+        if (in_array($compact, ['refresh', 'details', 'show', 'summary'], true)) {
+            $this->sendShipmentSummary($shipment, $chatId, "🔄 Refreshed — {$shipment->tracking_number}");
+
+            return true;
+        }
+
+        $candidate = $compact;
+        $candidate = preg_replace('/^(?:status|mark|set status|change status|update status|set|mark as)\s+/u', '', $candidate) ?? $candidate;
+        $candidate = preg_replace('/^(?:as|to)\s+/u', '', $candidate) ?? $candidate;
+        $statusKey = $this->resolveStatusKey($candidate);
+        if ($statusKey === null) {
+            return false;
+        }
+
+        $this->replyWithShipmentStatus($shipment, $statusKey, $chatId, $actor, 'reply');
+
+        return true;
+    }
+
+    /**
+     * Accept plain-English status changes without a slash:
+     *  - "status <tracking> <status>" / "mark <tracking> <status>" / "mark <tracking>"
+     *  - "status <tracking>" (status picker)
+     *  - "delivered <tracking>" / "in transit <tracking>"
+     *  - "<tracking> delivered"
+     */
+    private function handleStatusText(string $text, string $chatId, string $actor): bool
+    {
+        $trimmed = trim($text);
+        if ($trimmed === '' || str_starts_with($trimmed, '/')) {
+            return false;
+        }
+
+        // 1. Explicit verb: status|mark|set status|change status|update status <tracking> [status]
+        if (preg_match('/^(?:status|mark|set\s+status|change\s+status|update\s+status)\s+#?([A-Za-z0-9][A-Za-z0-9\-]{7,29})(?:\s+(.*))?$/is', $trimmed, $m)) {
+            $tracking = $m[1];
+            $statusText = trim((string) ($m[2] ?? ''));
+            $shipment = $this->findShipmentByTracking($tracking);
+            if (!$shipment) {
+                $this->telegram->send("No shipment found for {$tracking}. Send /shipments to see recent shipments.", $chatId);
+
+                return true;
+            }
+            if ($statusText === '') {
+                $this->sendShipmentStatusPicker($shipment, $chatId);
+
+                return true;
+            }
+            $statusText = preg_replace('/^(?:as|to|=>|->)\s*/i', '', $statusText) ?? $statusText;
+            $statusKey = $this->resolveStatusKey($statusText);
+            if ($statusKey === null) {
+                $this->telegram->send($this->invalidStatusText($statusText) . "\nExample: status {$tracking} delivered", $chatId);
+
+                return true;
+            }
+            $this->replyWithShipmentStatus($shipment, $statusKey, $chatId, $actor, 'command');
+
+            return true;
+        }
+
+        // 2. Natural phrase first: "delivered 281397569145" / "in transit 281397569145".
+        if (preg_match('/^(.*?)\s+([A-Za-z0-9]{8,30})$/s', $trimmed, $m)) {
+            $prefix = trim($m[1]);
+            $tracking = $m[2];
+            $statusKey = $this->resolveStatusKey($prefix);
+            if ($statusKey !== null && (preg_match('/\d/', $tracking) || $this->findShipmentByTracking($tracking) !== null)) {
+                $shipment = $this->findShipmentByTracking($tracking);
+                if (!$shipment) {
+                    $this->telegram->send("No shipment found for {$tracking}. Send /shipments to see recent shipments.", $chatId);
+
+                    return true;
+                }
+                $this->replyWithShipmentStatus($shipment, $statusKey, $chatId, $actor, 'command');
+
+                return true;
+            }
+        }
+
+        // 3. Tracking first: "281397569145 delivered" / "281397569145 in transit".
+        if (preg_match('/^#?([A-Za-z0-9]{8,30})\s+(.*)$/s', $trimmed, $m)) {
+            $tracking = $m[1];
+            $statusKey = $this->resolveStatusKey($m[2]);
+            if ($statusKey !== null && (preg_match('/\d/', $tracking) || $this->findShipmentByTracking($tracking) !== null)) {
+                $shipment = $this->findShipmentByTracking($tracking);
+                if (!$shipment) {
+                    $this->telegram->send("No shipment found for {$tracking}. Send /shipments to see recent shipments.", $chatId);
+
+                    return true;
+                }
+                $this->replyWithShipmentStatus($shipment, $statusKey, $chatId, $actor, 'command');
+
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Update a shipment from a chat command/reply, send the summary + tip, remember the message. */
+    private function replyWithShipmentStatus(Shipment $shipment, string $statusKey, string $chatId, string $actor, string $source): void
+    {
+        $change = $this->updateShipmentStatus($shipment, $statusKey, $actor, $chatId);
+        $changed = $change['from'] === $change['to']
+            ? "already {$change['to_label']} (no change)"
+            : "{$change['from_label']} → {$change['to_label']}";
+        $header = "✅ {$shipment->tracking_number}: {$changed} via Telegram.\n"
+            . "Recorded by {$actor}; tracking history and audit log updated.\n\n"
+            . $this->shipmentSummary($shipment->refresh())
+            . "\n\nTip: tap ✏️ Change status on the card, or send status <tracking> <status> — e.g. status {$shipment->tracking_number} delivered.";
+        $messageId = $this->telegram->sendWithButtons($header, $this->shipmentActionButtons($shipment), $chatId);
+        $this->rememberShipmentMessage($chatId, $messageId, $shipment->id);
+    }
+
+    // ------------------------------------------------------------------
+    // Delivery change requests (/delivery, /delivery <id>, deliv:* callbacks)
+    // ------------------------------------------------------------------
+
+    protected function deliveryModelAvailable(): bool
+    {
+        return class_exists(self::DELIVERY_MODEL);
+    }
+
+    protected function deliveryServiceAvailable(string $method = 'apply'): bool
+    {
+        if (!class_exists(self::DELIVERY_SERVICE)) {
+            return false;
+        }
+        try {
+            return method_exists(app(self::DELIVERY_SERVICE), $method);
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    private function deliveryUnavailableText(): string
+    {
+        return "🚚 Delivery change requests aren't available yet.\n"
+            . 'You can still review and approve them in Admin → Delivery changes. Please try /delivery again after the next update.';
+    }
+
+    private function deliveryTypeLabel(object $request): string
+    {
+        if (method_exists($request, 'typeLabel')) {
+            try {
+                $label = trim((string) $request->typeLabel());
+                if ($label !== '') {
+                    return $label;
+                }
+            } catch (Throwable) {
+                // fall back to the raw type below
+            }
+        }
+        $type = trim(str_replace('_', ' ', (string) ($request->type ?? '')));
+
+        return $type !== '' ? ucwords($type) : 'Change';
+    }
+
+    private function deliveryWhen(mixed $value): string
+    {
+        if ($value === null || $value === '') {
+            return '—';
+        }
+        if ($value instanceof \DateTimeInterface) {
+            return $value->format('M j, Y g:i A');
+        }
+        $timestamp = strtotime((string) $value);
+
+        return $timestamp ? date('M j, Y g:i A', $timestamp) : (string) $value;
+    }
+
+    private function deliveryRequestSummary(object $request): string
+    {
+        $status = (string) ($request->status ?? '—');
+        if (method_exists($request, 'statusLabel')) {
+            try {
+                $status = (string) $request->statusLabel();
+            } catch (Throwable) {
+                // keep the raw status
+            }
+        }
+        $lines = ['Delivery change #' . $request->id];
+        $lines[] = 'Type: ' . $this->deliveryTypeLabel($request);
+        $lines[] = 'Status: ' . $status;
+        if (method_exists($request, 'summary')) {
+            try {
+                $summary = trim((string) $request->summary());
+                if ($summary !== '') {
+                    $lines[] = 'Summary: ' . Str::limit($summary, 300);
+                }
+            } catch (Throwable) {
+                // summary text is optional
+            }
+        }
+        $shipment = null;
+        if (method_exists($request, 'shipment')) {
+            try {
+                $shipment = $request->shipment;
+            } catch (Throwable) {
+                $shipment = null;
+            }
+        }
+        if ($shipment) {
+            $lines[] = 'Shipment: ' . $shipment->tracking_number . ' — ' . $shipment->statusLabel();
+        } elseif (!empty($request->shipment_id)) {
+            $lines[] = 'Shipment #' . $request->shipment_id;
+        }
+        if (property_exists($request, 'requested_for') || isset($request->requested_for)) {
+            $lines[] = 'Requested for: ' . $this->deliveryWhen($request->requested_for ?? null);
+        }
+        if (property_exists($request, 'fee') || isset($request->fee)) {
+            $lines[] = 'Fee: $' . number_format((float) ($request->fee ?? 0), 2);
+        }
+        $note = trim((string) ($request->note ?? ''));
+        if ($note !== '') {
+            $lines[] = 'Note: ' . Str::limit($note, 500);
+        }
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * Normalise whatever DeliveryChangeService returns/bumps into [ok, message].
+     *
+     * @return array{0:bool,1:string}
+     */
+    private function deliveryResult(mixed $result, object $request, string $verb, int $id, string $actor): array
+    {
+        $status = (string) ($request->status ?? '');
+        // DeliveryChangeService::apply()/decline() return void and bump the
+        // status: approved/cancelled for apply, declined for decline.
+        $ok = $verb === 'decline'
+            ? in_array($status, ['declined', 'cancelled'], true)
+            : !in_array($status, ['pending', 'declined', 'cancelled', 'failed'], true);
+        $message = $verb === 'decline'
+            ? "Delivery change #{$id} declined by {$actor}."
+            : "Delivery change #{$id} approved by {$actor}.";
+
+        if (is_array($result)) {
+            $ok = (bool) ($result['ok'] ?? $result['success'] ?? $ok);
+            $message = trim((string) ($result['message'] ?? '')) ?: $message;
+        } elseif (is_bool($result)) {
+            $ok = $result;
+        } elseif (is_string($result) && trim($result) !== '') {
+            $message = trim($result);
+        }
+
+        return [$ok, $message];
+    }
+
+    private function editDeliveryResult(string $chatId, int $messageId, int $id, string $verb, bool $ok, string $message): void
+    {
+        $verbPast = $verb === 'decline' ? 'declined' : 'approved';
+        $headline = $ok
+            ? "Delivery change #{$id} {$verbPast}."
+            : "Delivery change #{$id} not {$verbPast}.";
+        $text = ($ok ? '✅ ' : '⚠️ ') . $headline . "\n" . $message;
+        $buttons = [[
+            ['text' => '🔄 Refresh delivery list', 'callback_data' => 'run:delivery'],
+            ['text' => '🛠 Ops', 'callback_data' => 'run:ops'],
+        ]];
+        if ($messageId > 0) {
+            $this->telegram->editMessage($chatId, $messageId, $text, ['inline_keyboard' => $buttons]);
+
+            return;
+        }
+        $this->telegram->sendWithButtons($text, $buttons, $chatId);
+    }
+
+    // ------------------------------------------------------------------
     // Commands: control surface
     // ------------------------------------------------------------------
 
     private function cmdStart(string $args, string $chatId, string $actor, string $text): string
     {
         return $this->startText($actor);
+    }
+
+    private function cmdMenu(string $args, string $chatId, string $actor, string $text): string
+    {
+        return $this->menuText();
     }
 
     private function cmdHelp(string $args, string $chatId, string $actor, string $text): string
@@ -567,7 +1546,7 @@ class TelegramWebhookController extends Controller
         }
         $lines[] = '';
         $lines[] = self::PENDING_TIP;
-        $this->telegram->send(implode("\n", $lines), $chatId);
+        $this->telegram->sendWithButtons(implode("\n", $lines), $this->nextStepButtons('pending'), $chatId);
 
         foreach ($rows->take(self::MAX_APPROVAL_CARDS) as $pending) {
             $messageId = $this->telegram->sendWithButtons($this->pendingCardText($pending), [[
@@ -656,19 +1635,51 @@ class TelegramWebhookController extends Controller
             : '⚠️ Test notification not sent — check that the bot, bot token and operations chat are set in Admin → Settings.';
     }
 
+    /**
+     * Encrypted backups only: a plaintext database dump is never posted into
+     * chat. The decryption password stays on Admin → Backups.
+     */
     private function cmdBackup(string $args, string $chatId, string $actor, string $text): string
     {
-        try {
-            $result = $this->backup->create();
-            $this->telegram->sendDocument($result['path'], "Backup {$result['name']} ({$result['tables']} tables)", $chatId);
-            AuditLog::record('telegram_backup', null, ['file' => $result['name']]);
+        if (!$this->encryptedBackupAvailable()) {
+            return "🔐 Encrypted backups are not available yet.\n"
+                . 'You can create one from Admin → Backups. For safety, plain database dumps are never sent in chat.';
+        }
 
-            return "Backup created: {$result['name']}";
+        try {
+            $result = $this->backup->createEncryptedArchive();
         } catch (Throwable $e) {
             Log::error('telegram backup failed', ['error' => $this->telegram->redact($e->getMessage())]);
 
-            return 'Backup failed. Check the application log.';
+            return '⚠️ Encrypted backup failed. Check the application log or try again from Admin → Backups.';
         }
+
+        $path = (string) ($result['path'] ?? '');
+        $name = (string) ($result['name'] ?? ($path !== '' ? basename($path) : 'encrypted-backup'));
+        $size = (int) ($result['size'] ?? ($path !== '' && is_file($path) ? filesize($path) : 0));
+        $sent = $path !== '' && is_file($path)
+            ? $this->telegram->sendDocument($path, self::BACKUP_CAPTION, $chatId)
+            : false;
+
+        AuditLog::record('telegram_backup', null, [
+            'file' => $name,
+            'size' => $size,
+            'encrypted' => true,
+            'sent' => $sent,
+            'by' => $actor,
+        ]);
+
+        if (!$sent) {
+            return "🔐 Encrypted backup {$name} was created, but I couldn't attach it here. Download it from Admin → Backups. The decryption password is on Admin → Backups and is never sent in chat.";
+        }
+
+        return "🔐 Encrypted backup {$name} sent. The decryption password is on Admin → Backups and is never sent in chat.";
+    }
+
+    /** True only when the deployed BackupService can produce an encrypted archive. */
+    protected function encryptedBackupAvailable(): bool
+    {
+        return class_exists(BackupService::class) && method_exists($this->backup, 'createEncryptedArchive');
     }
 
     private function cmdReply(string $args, string $chatId, string $actor, string $text): string
@@ -702,32 +1713,54 @@ class TelegramWebhookController extends Controller
             . ' (low threshold: ' . (int) Setting::getValue('pool_low_threshold', '10') . ')';
     }
 
-    private function cmdShipment(string $args, string $chatId, string $actor, string $text): string
+    /** /shipments — the 10 newest shipments with open/change-status buttons. */
+    private function cmdShipments(string $args, string $chatId, string $actor, string $text): ?string
+    {
+        $rows = Shipment::with('service')->orderByDesc('created_at')->orderByDesc('id')->take(10)->get();
+        if ($rows->isEmpty()) {
+            return '📦 No shipments yet. Create the first one with /newshipment.';
+        }
+
+        $lines = ['📦 Recent shipments (newest first):'];
+        $buttons = [];
+        foreach ($rows as $shipment) {
+            $route = trim(($shipment->sender_city ?? '—') . ' → ' . ($shipment->recipient_city ?? '—'));
+            $lines[] = "{$shipment->tracking_number} — {$shipment->statusLabel()} · {$route} · " . ($shipment->created_at?->format('M j') ?? '');
+            $buttons[] = [
+                ['text' => '📦 ' . $shipment->tracking_number, 'callback_data' => 'shipview:' . $shipment->id],
+                ['text' => '✏️ Change status', 'callback_data' => 'shipset:' . $shipment->id],
+            ];
+        }
+        $lines[] = '';
+        $lines[] = 'Tap a tracking number to open it, or ✏️ Change status to update it.';
+        $buttons = array_merge($buttons, $this->nextStepButtons('shipments'));
+        $this->telegram->sendWithButtons(implode("\n", $lines), $buttons, $chatId);
+
+        return null;
+    }
+
+    private function cmdShipment(string $args, string $chatId, string $actor, string $text): ?string
     {
         [$number] = $this->splitArgs($args);
         if ($number === '') {
             return $this->usage('/shipment');
         }
-        $shipment = Shipment::where('tracking_number', $number)->first();
+        $shipment = $this->findShipmentByTracking($number);
         if (!$shipment) {
             return "No shipment found for {$number}.";
         }
+        $this->sendShipmentSummary($shipment, $chatId);
 
-        return "{$shipment->tracking_number} — {$shipment->statusLabel()}\n"
-            . 'Service: ' . ($shipment->service?->name ?? '—') . "\n"
-            . "Route: {$shipment->sender_city}, {$shipment->sender_state} → {$shipment->recipient_city}, {$shipment->recipient_state}\n"
-            . "Recipient: {$shipment->recipient_name}\n"
-            . 'COD: $' . number_format((float) $shipment->cod_amount, 2)
-            . ($shipment->status === 'on_hold' ? "\nHold reason: " . ($shipment->hold_reason ?? '—') : '');
+        return null;
     }
 
     private function cmdTrack(string $args, string $chatId, string $actor, string $text): string
     {
         [$number] = $this->splitArgs($args);
         if ($number === '') {
-            return $this->usage('/track');
+            return $this->usage('/track') . "\nOr just type the tracking number on its own.";
         }
-        $shipment = Shipment::where('tracking_number', $number)->first();
+        $shipment = $this->findShipmentByTracking($number);
         if (!$shipment) {
             return "No shipment found for {$number}.";
         }
@@ -737,10 +1770,20 @@ class TelegramWebhookController extends Controller
         }
         $lines = ["{$shipment->tracking_number} — {$shipment->statusLabel()}"];
         foreach ($events as $event) {
-            $lines[] = '• ' . ($event->event_at?->format('M j H:i') ?? '') . " — {$event->status}" . ($event->location ? " ({$event->location})" : '');
+            $line = '• ' . ($event->event_at?->format('M j H:i') ?? '') . ' — ' . $event->typeLabel();
+            $remark = trim((string) ($event->remark_visible ?? ''));
+            if ($remark !== '') {
+                $line .= ': ' . Str::limit($remark, 140);
+            }
+            $location = method_exists($event, 'locationLabel') ? $event->locationLabel() : '';
+            if ($location !== '') {
+                $line .= " ({$location})";
+            }
+            $lines[] = $line;
         }
 
-        return implode("\n", $lines);
+        return implode("\n", $lines)
+            . "\n\nTip: send /shipment {$shipment->tracking_number} for full details and ✏️ Change status buttons.";
     }
 
     private function cmdSearch(string $args, string $chatId, string $actor, string $text): string
@@ -763,19 +1806,57 @@ class TelegramWebhookController extends Controller
         )->all());
     }
 
-    private function cmdUsers(string $args, string $chatId, string $actor, string $text): string
+    private function cmdUsers(string $args, string $chatId, string $actor, string $text): ?string
     {
         [$email] = $this->splitArgs($args);
         if ($email === '') {
-            return $this->usage('/users');
+            return $this->recentUsers($chatId);
         }
-        $user = User::where('email', mb_strtolower(trim($email)))->first();
+        $raw = $email;
+        $email = mb_strtolower(trim($email));
+        $user = User::where('email', $email)->first();
         if (!$user) {
             return DeletedAccount::findByEmail($email)
-                ? "Account {$email} was deleted (tombstone on record)."
-                : "No user with email {$email}.";
+                ? "Account {$raw} was deleted (tombstone on record)."
+                : "No user with email {$raw}.";
+        }
+        $buttons = [[
+            ['text' => '🔄 Refresh', 'callback_data' => 'userview:' . $user->id],
+            ['text' => '🛠 Ops', 'callback_data' => 'run:ops'],
+        ]];
+        $this->telegram->sendWithButtons($this->userSummary($user), $buttons, $chatId);
+
+        return null;
+    }
+
+    /** /users with no argument: the 10 newest accounts, each with a details button. */
+    private function recentUsers(string $chatId): ?string
+    {
+        $users = User::orderByDesc('created_at')->orderByDesc('id')->take(10)->get();
+        if ($users->isEmpty()) {
+            return "👥 No users yet.\n\nUsage: /users name@example.com — look up one account by e-mail.";
         }
 
+        $lines = ['👥 Recent users (newest first):'];
+        $buttons = [];
+        foreach ($users as $user) {
+            $lines[] = '• ' . ($user->name ?: '—') . ' — ' . $user->email . ' · ' . $user->role . ($user->is_active ? '' : ' [inactive]');
+            $buttons[] = [[
+                'text' => '👤 ' . Str::limit($user->name ?: $user->email, 32),
+                'callback_data' => 'userview:' . $user->id,
+            ]];
+        }
+        $lines[] = '';
+        $lines[] = 'Usage: /users name@example.com — look up one account by e-mail.';
+        $lines[] = 'Tap a person below for details.';
+        $buttons = array_merge($buttons, $this->nextStepButtons('users'));
+        $this->telegram->sendWithButtons(implode("\n", $lines), $buttons, $chatId);
+
+        return null;
+    }
+
+    private function userSummary(User $user): string
+    {
         return "{$user->email}\nName: {$user->name}\nRole: {$user->role} · Active: " . ($user->is_active ? 'yes' : 'no')
             . "\nShipments: " . $user->shipments()->count()
             . "\nLast login: " . ($user->last_login_at?->format('Y-m-d H:i') ?? 'never')
@@ -871,15 +1952,44 @@ class TelegramWebhookController extends Controller
     // Commands: locations / claims / staff / payments
     // ------------------------------------------------------------------
 
-    private function cmdLocations(string $args, string $chatId, string $actor, string $text): string
+    private function cmdLocations(string $args, string $chatId, string $actor, string $text): ?string
     {
         $rows = Location::orderBy('name')->get();
         if ($rows->isEmpty()) {
             return 'No locations yet. Add one: /addlocation CODE | Name | Address | City | ST | ZIP';
         }
-        $lines = ['Locations:'];
+        $lines = ["📍 Locations ({$rows->count()}):"];
         foreach ($rows as $location) {
             $lines[] = "{$location->code} - {$location->name} ({$location->city}, {$location->state} {$location->postal_code})" . ($location->is_active ? '' : ' [inactive]');
+        }
+        $codeButtons = [];
+        foreach ($rows->take(12) as $location) {
+            $codeButtons[] = ['text' => '📍 ' . $location->code, 'callback_data' => 'locview:' . $location->id];
+        }
+        $buttons = array_chunk($codeButtons, 3);
+        $lines[] = '';
+        $lines[] = 'Tap a code for details, or add/edit with /addlocation and /modellocation.';
+        $buttons = array_merge($buttons, $this->nextStepButtons('locations'));
+        $this->telegram->sendWithButtons(implode("\n", $lines), $buttons, $chatId);
+
+        return null;
+    }
+
+    private function locationSummary(Location $location): string
+    {
+        $lines = [
+            "📍 {$location->code} — {$location->name}",
+            'Address: ' . trim(implode(', ', array_filter([$location->address, $location->city, $location->state, $location->postal_code, $location->country]))),
+            'Type: ' . ($location->type ?? '—') . ' · Status: ' . ($location->is_active ? 'active' : 'inactive'),
+        ];
+        if (!empty($location->phone)) {
+            $lines[] = 'Phone: ' . $location->phone;
+        }
+        if (!empty($location->email)) {
+            $lines[] = 'Email: ' . $location->email;
+        }
+        if (!empty($location->hours)) {
+            $lines[] = 'Hours: ' . $location->hours;
         }
 
         return implode("\n", $lines);
@@ -960,7 +2070,7 @@ class TelegramWebhookController extends Controller
                 . ($claim->amount ? ' $' . number_format((float) $claim->amount, 2) : '');
         }
         $lines[] = 'Detail: /claim CL-<id>';
-        $this->telegram->send(implode("\n", $lines), $chatId);
+        $this->telegram->sendWithButtons(implode("\n", $lines), $this->nextStepButtons('claims'), $chatId);
 
         foreach ($claims->take(3) as $claim) {
             $this->telegram->sendWithButtons($this->claimCardText($claim), [[
@@ -1075,7 +2185,7 @@ class TelegramWebhookController extends Controller
                 . ' - ' . ($payment->user?->name ?? $payment->guest_email ?? 'Guest');
         }
         $lines[] = 'Tap the buttons on the card, or send /approve <number> after a request. You can also manage them in Admin → Payments.';
-        $this->telegram->send(implode("\n", $lines), $chatId);
+        $this->telegram->sendWithButtons(implode("\n", $lines), $this->nextStepButtons('payments'), $chatId);
 
         foreach ($payments->take(3) as $payment) {
             $alreadyRequested = PendingAction::where('action', 'payment_capture_approve')
@@ -1098,6 +2208,116 @@ class TelegramWebhookController extends Controller
                 break; // one approval card per /payments call, avoids keyboard spam
             }
         }
+
+        return null;
+    }
+
+    /** /delivery — pending delivery change requests with approve/decline buttons. */
+    private function cmdDelivery(string $args, string $chatId, string $actor, string $text): ?string
+    {
+        if (!$this->deliveryModelAvailable() || !$this->deliveryServiceAvailable('apply') || !$this->deliveryServiceAvailable('decline')) {
+            return $this->deliveryUnavailableText();
+        }
+
+        $modelClass = self::DELIVERY_MODEL;
+        [$idArg] = $this->splitArgs($args);
+        $id = (int) ltrim($idArg, '#');
+
+        try {
+            if ($id > 0) {
+                $request = $modelClass::find($id);
+                if (!$request) {
+                    return "🚚 No delivery change request #{$id}.";
+                }
+                $detail = $this->deliveryRequestSummary($request);
+                if ((string) $request->status === 'pending') {
+                    $buttons = [[
+                        ['text' => '✅ Approve #' . $request->id, 'callback_data' => 'deliv:approve:' . $request->id],
+                        ['text' => '❌ Decline #' . $request->id, 'callback_data' => 'deliv:decline:' . $request->id],
+                    ]];
+                    $buttons = array_merge($buttons, $this->nextStepButtons('delivery'));
+                    $this->telegram->sendWithButtons($detail, $buttons, $chatId);
+
+                    return null;
+                }
+
+                return $detail;
+            }
+
+            $requests = $modelClass::query()->where('status', 'pending')->orderByDesc('id')->take(15)->get();
+        } catch (Throwable $e) {
+            Log::warning('telegram delivery list failed', ['error' => $this->telegram->redact($e->getMessage())]);
+
+            return "🚚 I couldn't load delivery changes right now. Please try again, or use Admin → Delivery changes.";
+        }
+
+        if ($requests->isEmpty()) {
+            return "🚚 No pending delivery change requests. 🎉\nWhen a customer asks for a change, it will show up here with ✅ Approve / ❌ Decline buttons.";
+        }
+
+        $lines = ['🚚 Pending delivery change requests:'];
+        $buttons = [];
+        foreach ($requests as $request) {
+            $tracking = '';
+            if (method_exists($request, 'shipment')) {
+                try {
+                    $tracking = (string) ($request->shipment?->tracking_number ?? '');
+                } catch (Throwable) {
+                    $tracking = '';
+                }
+            }
+            $lines[] = '#' . $request->id . ' — ' . $this->deliveryTypeLabel($request)
+                . ($tracking !== '' ? ' · ' . $tracking : '')
+                . ' · requested for ' . $this->deliveryWhen($request->requested_for ?? null)
+                . ' · $' . number_format((float) ($request->fee ?? 0), 2);
+            $buttons[] = [
+                ['text' => '✅ Approve #' . $request->id, 'callback_data' => 'deliv:approve:' . $request->id],
+                ['text' => '❌ Decline #' . $request->id, 'callback_data' => 'deliv:decline:' . $request->id],
+            ];
+        }
+        $lines[] = '';
+        $lines[] = 'Tap ✅ Approve or ❌ Decline — or send /delivery <id> for one request in detail.';
+        $buttons = array_merge($buttons, $this->nextStepButtons('delivery'));
+        $this->telegram->sendWithButtons(implode("\n", $lines), $buttons, $chatId);
+
+        return null;
+    }
+
+    /** /ops — short summary plus buttons for the common operations commands. */
+    private function cmdOps(string $args, string $chatId, string $actor, string $text): ?string
+    {
+        $pending = PendingAction::where('status', 'pending')->count();
+        $today = Shipment::whereDate('created_at', today())->count();
+        $tickets = SupportTicket::where('status', 'open')->count();
+        $summary = $this->telegram->configurationSummary();
+        $lines = [
+            '🛠 Ops menu',
+            'Bot: ' . ($summary['enabled'] ? ($summary['chats'] > 0 ? 'live' : 'enabled (no chat configured)') : 'disabled')
+                . " · Pending approvals: {$pending}",
+            "Today: {$today} shipments · {$tickets} open tickets",
+            '',
+            'Choose an action below, or send the command directly:',
+            '• /status · /health · /stats',
+            '• /backup (encrypted) · /setup · /delivery (delivery changes)',
+            '',
+            self::HELP_TIP,
+        ];
+        $buttons = [
+            [
+                ['text' => '📊 Status', 'callback_data' => 'ops:status'],
+                ['text' => '🩺 Health', 'callback_data' => 'ops:health'],
+                ['text' => '📈 Stats', 'callback_data' => 'ops:stats'],
+            ],
+            [
+                ['text' => '🔐 Backup', 'callback_data' => 'ops:backup'],
+                ['text' => '⚙️ Setup', 'callback_data' => 'ops:setup'],
+                ['text' => '🚚 Delivery changes', 'callback_data' => 'ops:delivery'],
+            ],
+            [
+                ['text' => '🔄 Refresh menu', 'callback_data' => 'ops:menu'],
+            ],
+        ];
+        $this->telegram->sendWithButtons(implode("\n", $lines), $buttons, $chatId);
 
         return null;
     }
@@ -2163,7 +3383,7 @@ class TelegramWebhookController extends Controller
         return array_slice(array_keys($scored), 0, 3);
     }
 
-    /** Friendly /start greeting: what the bot is, 4 useful commands, pointer to /help. */
+    /** Friendly /start greeting: what the bot is, a few useful commands, pointer to /help. */
     private function startText(string $actor): string
     {
         return implode("\n", [
@@ -2176,8 +3396,26 @@ class TelegramWebhookController extends Controller
             '• /status — quick bot and operations check',
             '• /newshipment — create a shipment step by step',
             '• /shipment 281397569145 — look up a shipment',
+            '• /shipments — the 10 newest shipments, with status buttons',
             '',
+            'Tap a menu button below anytime, or send /menu to show them again.',
             'Send /help anytime for the full list, grouped by what you need.',
+        ]);
+    }
+
+    /** /menu — short pointer to the persistent reply keyboard and what it does. */
+    private function menuText(): string
+    {
+        return implode("\n", [
+            '📋 Menu — tap a button below to get started.',
+            '',
+            '• 📦 Shipments — the 10 newest shipments; open one or change its status',
+            '• 🔍 Track a package — send a tracking number, or just type it on its own',
+            '• ⏳ Pending approvals — approve or reject with buttons',
+            '• 📝 Claims · 💳 Payments · 👥 Users · 📍 Locations · 🚚 Delivery changes',
+            '• 🛠 Ops — status, health, stats, backup, setup and delivery buttons',
+            '',
+            'The menu stays at the bottom of the chat. Send /help for the full command list.',
         ]);
     }
 
@@ -2188,18 +3426,23 @@ class TelegramWebhookController extends Controller
             "🤖 FedEx ops bot — here's everything I can do.",
             'Everything is in plain English, and ids/numbers come from alerts or /pending.',
             '',
+            'Menu',
+            '• Tap the buttons under the chat (Shipments, Track, Pending, Claims, Payments, Users, Locations, Delivery, Ops, Help) — they work like commands.',
+            '• /menu — show the menu buttons again',
+            'Example: /menu',
+            '',
             'Quick checks',
             '• /status — bot, webhook and today\'s activity',
             '• /health — database, cache and storage checks',
             '• /stats — shipments, tickets, exceptions and tracking pool',
-            '• /pool — tracking numbers still available',
+            '• /pool — tracking numbers left',
             'Example: /status',
             '',
             'Approvals',
             '• /pending — approvals waiting for you (each gets a card with buttons)',
             '• /approve <id> — approve one, e.g. /approve 12',
             '• /reject <id> [reason] — reject one, e.g. /reject 12 duplicate request',
-            'Tap ✅ Approve or ❌ Reject on the card, or reply "approve" / "reject" to it. You can also send "approve 12".',
+            'Tap ✅ Approve or ❌ Reject on the card, reply "approve" / "reject", or send "approve 12".',
             'Example: /pending',
             '',
             'Claims',
@@ -2212,13 +3455,20 @@ class TelegramWebhookController extends Controller
             'Shipments',
             '• /newshipment — create a shipment step by step: customer e-mail → service → sender → recipient → package → value → confirm',
             '  Tip: send /cancel at any time to stop; nothing is created.',
-            '• /shipment <tracking> — full details, e.g. /shipment 281397569145',
-            '• /track <tracking> — latest tracking events',
-            '• /search <text> — find shipments by tracking number, sender or recipient name',
+            '• /shipments — the 10 newest shipments with open / Change status buttons',
+            '• /shipment <tracking> — full details with Change status / Refresh buttons, e.g. /shipment 281397569145',
+            '• /track <tracking> — latest tracking events; a bare tracking number works too',
+            '• /search <text> — find shipments by tracking, sender or recipient name',
+            '• Change status: send "status 281397569145 delivered" or "mark 281397569145 delivered"; "status 281397569145" shows buttons. Replying to a shipment message also works.',
             'Example: /shipment 281397569145',
             '',
+            'Delivery changes',
+            '• /delivery — pending delivery change requests with ✅ Approve / ❌ Decline buttons',
+            '• /delivery <id> — one request in detail, e.g. /delivery 12',
+            'Example: /delivery',
+            '',
             'People',
-            '• /users <email> — account details, e.g. /users name@example.com',
+            '• /users — newest accounts; /users <email> — account details, e.g. /users name@example.com',
             '• /suspend <email> — block sign-in',
             '• /activate <email> — restore sign-in',
             '• /deleteuser <email> — request permanent deletion (needs approval)',
@@ -2238,7 +3488,8 @@ class TelegramWebhookController extends Controller
             'Example: /locations',
             '',
             'Ops',
-            '• /backup — create a database backup and send it to this chat',
+            '• /ops — buttons for status, health, stats, backup, setup and delivery',
+            '• /backup — encrypted backup only; the password is on Admin → Backups and never sent in chat',
             '• /broadcast <text> — message every operations chat, e.g. /broadcast Office closes at 5pm today.',
             '• /reply <ticket_id> <text> — answer a support ticket, e.g. /reply 42 We are on it.',
             '• /toggle <feature> [on|off] — turn a feature on or off (needs approval); send /toggle alone to see the feature list',
@@ -2251,6 +3502,7 @@ class TelegramWebhookController extends Controller
             '• Reply "approve" or "reject" to a card, or send "approve 12" / "reject 12 reason".',
             '• /cancel stops the shipment wizard at any step.',
             '• /help works anytime, and every command takes the ids or numbers shown in alerts.',
+            '• Tap the menu buttons for common tasks.',
             '• Secrets (passwords, PINs, card numbers) are never sent here.',
         ]);
     }

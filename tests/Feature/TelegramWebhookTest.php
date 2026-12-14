@@ -180,11 +180,12 @@ class TelegramWebhookTest extends TestCase
             '/status', '/health', '/stats', '/pool',
             '/pending', '/approve', '/reject',
             '/claims', '/claim CL-', '/approveclaim', '/rejectclaim',
-            '/newshipment', '/shipment', '/track', '/search', '/cancel',
+            '/newshipment', '/shipments', '/shipment', '/track', '/search', '/cancel',
             '/users', '/suspend', '/activate', '/deleteuser',
             '/payments', '/staff',
             '/locations', '/addlocation', '/modellocation', '/dellocation',
             '/backup', '/broadcast', '/reply', '/toggle', '/setup', '/test',
+            '/menu', '/ops', '/delivery',
         ] as $command) {
             $this->assertStringContainsString($command, $help, "missing help command: {$command}");
         }
@@ -197,6 +198,8 @@ class TelegramWebhookTest extends TestCase
             'Example: /staff',
             'Example: /locations',
             'Example: /setup',
+            'Example: /menu',
+            'Example: /delivery',
             'Tap ✅ Approve or ❌ Reject on the card',
             'reply "approve" / "reject"',
             'Tip: send /cancel at any time to stop',

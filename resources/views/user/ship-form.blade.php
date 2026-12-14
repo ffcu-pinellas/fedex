@@ -1,4 +1,4 @@
-{{-- FedEx Ship Manager / Guest Shipping wizard (ShippingPlus layout).
+﻿{{-- FedEx Ship Manager / Guest Shipping wizard (ShippingPlus layout).
      Steps: 1 Ship from, 2 Deliver to, 3 Package details, 4 Service, 5 Options, 6 Payment info.
      Vars: $services, $user (?User), $prefill (array), $action, $quoteUrl, $guest (bool), $addresses, $insuranceRatePercent --}}
 @php
@@ -17,7 +17,13 @@
             'country' => $a->country ?: 'US', 'phone' => $a->phone, 'email' => $a->email,
         ];
     })->values();
-    $cardCapture = \App\Models\Setting::getValue('card_capture_enabled', '1') === '1';
+    $cardCapture = \App\Services\PaymentCaptureService::enabled();
+    $savedCards = $savedCards ?? collect();
+    $hasSavedCards = $savedCards->isNotEmpty();
+    $initialStep = max(1, min(6, (int) ($initialStep ?? 1)));
+    $draftActive = $draftActive ?? false;
+    $senderIsUS = $v('sender_country', 'US') === 'US';
+    $recipientIsUS = $v('recipient_country', 'US') === 'US';
     $stateNames = ['AL'=>'Alabama','AK'=>'Alaska','AZ'=>'Arizona','AR'=>'Arkansas','CA'=>'California','CO'=>'Colorado','CT'=>'Connecticut','DE'=>'Delaware','DC'=>'District of Columbia','FL'=>'Florida','GA'=>'Georgia','HI'=>'Hawaii','ID'=>'Idaho','IL'=>'Illinois','IN'=>'Indiana','IA'=>'Iowa','KS'=>'Kansas','KY'=>'Kentucky','LA'=>'Louisiana','ME'=>'Maine','MD'=>'Maryland','MA'=>'Massachusetts','MI'=>'Michigan','MN'=>'Minnesota','MS'=>'Mississippi','MO'=>'Missouri','MT'=>'Montana','NE'=>'Nebraska','NV'=>'Nevada','NH'=>'New Hampshire','NJ'=>'New Jersey','NM'=>'New Mexico','NY'=>'New York','NC'=>'North Carolina','ND'=>'North Dakota','OH'=>'Ohio','OK'=>'Oklahoma','OR'=>'Oregon','PA'=>'Pennsylvania','RI'=>'Rhode Island','SC'=>'South Carolina','SD'=>'South Dakota','TN'=>'Tennessee','TX'=>'Texas','UT'=>'Utah','VT'=>'Vermont','VA'=>'Virginia','WA'=>'Washington','WV'=>'West Virginia','WI'=>'Wisconsin','WY'=>'Wyoming'];
     $countries = ['US'=>__('ui.common.shared.united_states'),'CA'=>__('ui.common.shared.canada'),'MX'=>__('ui.common.shared.mexico'),'GB'=>__('ui.common.shared.united_kingdom'),'DE'=>__('ui.common.shared.germany'),'FR'=>__('ui.common.shared.france'),'IT'=>__('ui.common.shared.italy'),'ES'=>__('ui.common.shared.spain'),'NL'=>__('ui.common.shared.netherlands'),'BE'=>__('ui.common.shared.belgium'),'CH'=>__('ui.common.shared.switzerland'),'AT'=>__('ui.common.shared.austria'),'IE'=>__('ui.common.shared.ireland'),'PL'=>__('ui.common.shared.poland'),'SE'=>__('ui.common.shared.sweden'),'NO'=>__('ui.common.shared.norway'),'DK'=>__('ui.common.shared.denmark'),'FI'=>__('ui.common.shared.finland'),'PT'=>__('ui.common.shared.portugal'),'GR'=>__('ui.common.shared.greece'),'CZ'=>__('ui.common.shared.czech_republic'),'HU'=>__('ui.common.shared.hungary'),'AU'=>__('ui.common.shared.australia'),'NZ'=>__('ui.common.shared.new_zealand'),'JP'=>__('ui.common.shared.japan'),'KR'=>__('ui.common.shared.south_korea'),'CN'=>__('ui.common.shared.china'),'HK'=>__('ui.common.shared.hong_kong_sar_china'),'TW'=>'Taiwan, China','SG'=>__('ui.common.shared.singapore'),'IN'=>__('ui.common.shared.india'),'BR'=>__('ui.common.shared.brazil'),'AR'=>__('ui.common.shared.argentina'),'CL'=>__('ui.common.shared.chile'),'CO'=>__('ui.common.shared.colombia'),'PE'=>__('ui.common.shared.peru'),'ZA'=>__('ui.common.shared.south_africa'),'AE'=>__('ui.common.shared.united_arab_emirates'),'SA'=>__('ui.common.shared.saudi_arabia'),'IL'=>__('ui.common.shared.israel'),'TR'=>__('ui.common.shared.turkey'),'EG'=>__('ui.common.shared.egypt'),'NG'=>__('ui.common.shared.nigeria'),'KE'=>__('ui.common.shared.kenya'),'PR'=>'Puerto Rico','GU'=>'Guam','VI'=>'US Virgin Islands'];
     $contentsOptions = ['merchandise'=>__('ui.common.shared.merchandise'),'documents'=>__('ui.common.shared.documents'),'gift'=>__('ui.common.shared.gift'),'perishable'=>__('ui.common.shared.perishable'),'sample'=>__('ui.common.shared.sample'),'personal_effects'=>__('ui.common.shared.personal_effects'),'return'=>__('ui.common.shared.return_exchange'),'repair'=>__('ui.common.shared.repair'),'other'=>__('ui.common.shared.other')];
@@ -32,7 +38,37 @@
 </div>
 @endif
 
-<form id="ship-form" method="POST" action="{{ $action }}" enctype="multipart/form-data">
+@unless($guest)
+{{-- C11 interrupted form: autosave to shipment_drafts + explicit save + visible draft state. --}}
+<div class="ship-draft-bar" data-draft-bar style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;margin-bottom:14px;padding:10px 14px;background:#fff;border:1px solid #dfe0e8;border-left:4px solid var(--purple);border-radius:4px">
+  <div>
+    <span class="small" style="font-weight:700;color:var(--purple-dark)">{{ __('ship.draft.autosave_hint') }}</span>
+    <span class="small" id="draft-status" data-draft-status role="status" aria-live="polite" style="margin-left:8px;font-weight:700;color:#00674f"></span>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <button type="button" class="btn light sm" data-save-draft id="save-draft-btn">{{ __('ship.draft.save_button') }}</button>
+    @if($draftActive)
+      <form method="POST" action="{{ route('portal.ship.draft.destroy') }}" style="margin:0">
+        @csrf
+        @method('DELETE')
+        <button type="submit" class="btn light sm">{{ __('ship.draft.discard_button') }}</button>
+      </form>
+    @endif
+  </div>
+</div>
+@endunless
+
+<form id="ship-form" method="POST" action="{{ $action }}" enctype="multipart/form-data"
+      data-draft-url="{{ route('portal.ship.draft.save') }}"
+      data-initial-step="{{ $initialStep }}"
+      data-msg-draft-saving="{{ __('ship.draft.saving') }}"
+      data-msg-draft-saved="{{ __('ship.draft.saved_indicator') }}"
+      data-msg-draft-error="{{ __('ship.draft.saving_error') }}"
+      data-msg-photos-max="{{ __('ship.form.photos_too_many') }}"
+      data-msg-photo-size="{{ __('ship.form.photos_too_large') }}"
+      data-msg-photo-type="{{ __('ship.form.photos_bad_type') }}"
+      data-msg-photos-none="{{ __('ship.form.photos_none') }}"
+      data-msg-photos-attached="{{ __('ship.form.photos_review_note') }}">
   @csrf
   @if($guest)<input type="text" name="website" value="" style="display:none" tabindex="-1" autocomplete="off">@endif
 
@@ -65,8 +101,8 @@
     @if($addresses->isNotEmpty())
     <div class="frow">
       <div><label class="f">{{ __('ui.user.ship-form.sender_address_address_book') }}</label>
-        <select data-address-picker="sender"><option value="">— {{ __('ui.user.ship-form.type_manually') }}</option>
-          @foreach($addresses as $a)<option value="{{ $a->id }}">{{ $a->label }} — {{ $a->summary() }}</option>@endforeach
+        <select data-address-picker="sender"><option value="">â€” {{ __('ui.user.ship-form.type_manually') }}</option>
+          @foreach($addresses as $a)<option value="{{ $a->id }}">{{ $a->label }} â€” {{ $a->summary() }}</option>@endforeach
         </select></div>
       <div></div>
     </div>
@@ -82,11 +118,21 @@
     <div class="frow3">
       <div><label class="f">{{ __('ui.common.fields.address_line_3') }}</label><input type="text" name="sender_address3" value="{{ $v('sender_address3') }}"></div>
       <div><label class="f">{{ __('ui.user.ship-form.zip_code') }}</label><input type="text" name="sender_postal" value="{{ $v('sender_postal') }}" required></div>
-      <div><label class="f">{{ __('ui.user.ship-form.state_or_province') }}</label>
-        <select name="sender_state" required>
-          <option value="">{{ __('ui.common.fields.select_state') }}</option>
-          @foreach($stateNames as $code => $label)<option value="{{ $code }}" {{ $v('sender_state') === $code ? 'selected' : '' }}>{{ $label }}</option>@endforeach
-        </select></div>
+      <div>
+        {{-- US keeps the state select; other countries get a free-text State/Province/Region.
+             Both controls share name="sender_state"; the inactive one is disabled so only one value posts. --}}
+        <div data-state-wrap="sender" data-state-us="1" @if(!$senderIsUS) hidden @endif>
+          <label class="f" for="sender_state">{{ __('ui.user.ship-form.state_or_province') }}</label>
+          <select name="sender_state" id="sender_state" data-state-select="sender" @if(!$senderIsUS) disabled @endif required>
+            <option value="">{{ __('ui.common.fields.select_state') }}</option>
+            @foreach($stateNames as $code => $label)<option value="{{ $code }}" {{ $senderIsUS && $v('sender_state') === $code ? 'selected' : '' }}>{{ $label }}</option>@endforeach
+          </select>
+        </div>
+        <div data-state-wrap="sender" data-state-text-wrap="1" @if($senderIsUS) hidden @endif>
+          <label class="f" for="sender_state_text">{{ __('ship.form.state_province_region') }}</label>
+          <input type="text" name="sender_state" id="sender_state_text" value="{{ $senderIsUS ? '' : $v('sender_state') }}" maxlength="100" data-state-text="sender" placeholder="{{ __('ship.form.state_province_region_placeholder') }}" @if($senderIsUS) disabled @endif required>
+        </div>
+      </div>
     </div>
     <div class="frow">
       <div><label class="f">{{ __('ui.common.fields.city') }}</label><input type="text" name="sender_city" value="{{ $v('sender_city') }}" required></div>
@@ -130,8 +176,8 @@
     @if($addresses->isNotEmpty())
     <div class="frow">
       <div><label class="f">{{ __('ui.user.ship-form.recipient_address_address_book') }}</label>
-        <select data-address-picker="recipient"><option value="">— {{ __('ui.user.ship-form.type_manually') }}</option>
-          @foreach($addresses as $a)<option value="{{ $a->id }}">{{ $a->label }} — {{ $a->summary() }}</option>@endforeach
+        <select data-address-picker="recipient"><option value="">â€” {{ __('ui.user.ship-form.type_manually') }}</option>
+          @foreach($addresses as $a)<option value="{{ $a->id }}">{{ $a->label }} â€” {{ $a->summary() }}</option>@endforeach
         </select></div>
       <div></div>
     </div>
@@ -147,11 +193,21 @@
     <div class="frow3">
       <div><label class="f">{{ __('ui.common.fields.address_line_3') }}</label><input type="text" name="recipient_address3" value="{{ $v('recipient_address3') }}"></div>
       <div><label class="f">{{ __('ui.user.ship-form.zip_code') }}</label><input type="text" name="recipient_postal" value="{{ $v('recipient_postal') }}" required></div>
-      <div><label class="f">{{ __('ui.user.ship-form.state_or_province') }}</label>
-        <select name="recipient_state" required>
-          <option value="">{{ __('ui.common.fields.select_state') }}</option>
-          @foreach($stateNames as $code => $label)<option value="{{ $code }}" {{ $v('recipient_state') === $code ? 'selected' : '' }}>{{ $label }}</option>@endforeach
-        </select></div>
+      <div>
+        {{-- US keeps the state select; other countries get a free-text State/Province/Region.
+             Both controls share name="recipient_state"; the inactive one is disabled so only one value posts. --}}
+        <div data-state-wrap="recipient" data-state-us="1" @if(!$recipientIsUS) hidden @endif>
+          <label class="f" for="recipient_state">{{ __('ui.user.ship-form.state_or_province') }}</label>
+          <select name="recipient_state" id="recipient_state" data-state-select="recipient" @if(!$recipientIsUS) disabled @endif required>
+            <option value="">{{ __('ui.common.fields.select_state') }}</option>
+            @foreach($stateNames as $code => $label)<option value="{{ $code }}" {{ $recipientIsUS && $v('recipient_state') === $code ? 'selected' : '' }}>{{ $label }}</option>@endforeach
+          </select>
+        </div>
+        <div data-state-wrap="recipient" data-state-text-wrap="1" @if($recipientIsUS) hidden @endif>
+          <label class="f" for="recipient_state_text">{{ __('ship.form.state_province_region') }}</label>
+          <input type="text" name="recipient_state" id="recipient_state_text" value="{{ $recipientIsUS ? '' : $v('recipient_state') }}" maxlength="100" data-state-text="recipient" placeholder="{{ __('ship.form.state_province_region_placeholder') }}" @if($recipientIsUS) disabled @endif required>
+        </div>
+      </div>
     </div>
     <div class="frow">
       <div><label class="f">{{ __('ui.common.fields.city') }}</label><input type="text" name="recipient_city" value="{{ $v('recipient_city') }}" required></div>
@@ -196,11 +252,14 @@
         <input type="text" name="contents_detail" id="contents_detail" value="{{ $v('contents_detail') }}" placeholder="{{ __('ui.user.ship-form.e_g_handmade_ceramics') }}">
       </div>
     </div>
+    @php $userPhotoError = $errors->first('package_photos') ?: $errors->first('package_photos.*') ?: $errors->first('package_photo'); @endphp
     <div style="margin-top:16px">
-      <label class="f">{{ __('ui.user.ship-form.upload_a_photo_of_your_package_optional') }}</label>
-      <input type="file" name="package_photo" id="package_photo" accept="image/*" style="border:1px dashed #767676;border-radius:4px;padding:16px;width:100%;background:#f7f7fa">
-      <div class="small" style="margin-top:6px">{{ __('ui.common.shared.jpg_or_png_helps_our_team_verify_packing_befor') }}</div>
-      <img id="package_photo_preview" alt="" style="display:none;max-width:260px;margin-top:10px;border:1px solid #dfe0e8;border-radius:4px">
+      <label class="f" for="package_photos">{{ __('ship.form.package_photos') }}</label>
+      {{-- Up to 3 optional photos; capture="environment" opens the rear camera on phones. --}}
+      <input type="file" name="package_photos[]" id="package_photos" accept="image/jpeg,image/png,image/webp" capture="environment" multiple style="border:1px dashed #767676;border-radius:4px;padding:16px;width:100%;background:#f7f7fa;min-height:48px" @if($userPhotoError) aria-invalid="true" @endif>
+      <div class="small" style="margin-top:6px">{{ __('ship.form.package_photos_hint') }}</div>
+      <div id="package_photo_error" class="flash-err" role="alert" data-error-for="package_photos" style="margin-top:8px;{{ $userPhotoError ? '' : 'display:none' }}">{{ $userPhotoError }}</div>
+      <div id="package_photo_previews" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"></div>
     </div>
     <p class="small">{{ __('ui.common.shared.dimensions_are_used_for_the_volumetric_rate_wh') }}</p>
 
@@ -220,7 +279,7 @@
         <input type="radio" name="service_card" value="{{ $s->id }}" {{ $v('service_id', $services->first()->id) == $s->id ? 'checked' : '' }} style="margin-top:4px">
         <span style="flex:1">
           <b style="color:var(--purple-dark)">{{ $s->name }}</b><br>
-          <span class="small">Estimated delivery: ~{{ $s->estimated_days }} day(s) · from ${{ number_format($s->base_rate, 2) }} + ${{ number_format($s->per_kg_rate, 2) }}/kg</span>
+          <span class="small">Estimated delivery: ~{{ $s->estimated_days }} day(s) Â· from ${{ number_format($s->base_rate, 2) }} + ${{ number_format($s->per_kg_rate, 2) }}/kg</span>
         </span>
         <span class="service-card-price" data-price-for="{{ $s->id }}" style="font-weight:700"></span>
       </label>
@@ -228,10 +287,11 @@
     </div>
     <select name="service_id" id="service_id" required aria-hidden="true" tabindex="-1" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
       @foreach($services as $s)
-      <option value="{{ $s->id }}" {{ $v('service_id', $services->first()->id) == $s->id ? 'selected' : '' }}>{{ $s->name }} — ${{ number_format($s->base_rate, 2) }} base + ${{ number_format($s->per_kg_rate, 2) }}/kg · ~{{ $s->estimated_days }} day(s)</option>
+      <option value="{{ $s->id }}" {{ $v('service_id', $services->first()->id) == $s->id ? 'selected' : '' }}>{{ $s->name }} â€” ${{ number_format($s->base_rate, 2) }} base + ${{ number_format($s->per_kg_rate, 2) }}/kg Â· ~{{ $s->estimated_days }} day(s)</option>
       @endforeach
     </select>
     <div id="quoteBox" class="flash-ok" style="margin-top:16px;display:none">{{ __('ui.common.fields.estimated_rate') }} <b id="quoteAmount"></b> <span class="small" id="quoteNote"></span></div>
+    <div id="quoteBreakdown" style="display:none;margin-top:10px;max-width:420px"></div>
 
     <div style="display:flex;justify-content:space-between;margin-top:22px">
       <button type="button" class="btn light" data-back="3">{{ __('ui.common.actions.back') }}</button>
@@ -246,9 +306,9 @@
       <div>
         <label class="f">Insurance coverage ($)</label>
         <input type="number" step="0.01" min="0" id="insurance_amount" name="insurance_amount" value="{{ $v('insurance_amount') }}">
-        <div class="small" id="insuranceNote">Premium ≈ {{ $insuranceRatePercent ?? 2 }}% of coverage, added to the rate.</div>
+        <div class="small" id="insuranceNote">Premium â‰ˆ {{ $insuranceRatePercent ?? 2 }}% of coverage, added to the rate.</div>
       </div>
-      <div><label class="f">COD amount ($) — collect on delivery</label><input type="number" step="0.01" min="0" name="cod_amount" value="{{ $v('cod_amount') }}"></div>
+      <div><label class="f">COD amount ($) â€” collect on delivery</label><input type="number" step="0.01" min="0" name="cod_amount" value="{{ $v('cod_amount') }}"></div>
       <div><label class="f">{{ __('ui.common.shared.delivery_instructions') }}</label><input type="text" name="delivery_instructions" value="{{ $v('delivery_instructions') }}" placeholder="{{ __('ui.user.ship-form.e_g_leave_at_front_door') }}"></div>
     </div>
     <h3 style="color:var(--purple-dark);margin-top:20px">{{ __('ui.common.shared.billing_references_optional') }}</h3>
@@ -274,6 +334,20 @@
   <div class="card ship-panel" data-panel="6" hidden>
     <h2 style="margin-top:0">{{ __('ui.user.ship-form.payment_info') }}</h2>
     <div id="reviewBox" class="review-box"></div>
+
+    @if($cardCapture && $hasSavedCards)
+    {{-- Saved-card contract with the billing module: masked last4 only; default card preselected. --}}
+    <div id="saved-card-box" style="border:1px solid #4d148c;border-radius:6px;padding:16px 20px;max-width:560px;background:#faf7fd;margin-top:18px">
+      <label class="f" for="saved_card_id">{{ __('ship.payment.saved_card_label') }}</label>
+      <select name="saved_card_id" id="saved_card_id" style="font-size:16px;min-height:44px">
+        @foreach($savedCards as $card)
+          <option value="{{ $card->id }}" @if($loop->first) selected @endif>{{ $card->brand_label }} &bull;&bull;&bull;&bull; {{ $card->last4 }} &mdash; exp {{ $card->expiry_label }}</option>
+        @endforeach
+        <option value="">{{ __('ship.payment.new_card_option') }}</option>
+      </select>
+      <div class="small" style="margin-top:6px">{{ __('ship.payment.saved_card_hint') }}</div>
+    </div>
+    @endif
 
     @if($cardCapture)
     <h3 style="color:var(--purple-dark);margin-top:22px">{{ __('ui.common.fields.payment') }}</h3>
@@ -340,10 +414,202 @@
   var form = document.getElementById('ship-form');
   var panels = form.querySelectorAll('.ship-panel');
   var dots = document.querySelectorAll('[data-step-dot]');
-  var current = 1;
+  var current = parseInt(form.getAttribute('data-initial-step') || '1', 10) || 1;
   var quoteTimer = null;
   var quoteAmountValue = '';
+  var quoteBreakdown = null;
   var insuranceRate = {{ (float) ($insuranceRatePercent ?? 2) }};
+  var quoteUrl = @json($quoteUrl);
+  var draftUrl = form.getAttribute('data-draft-url') || '';
+  var draftStatusEl = document.getElementById('draft-status');
+  var draftTimer = null, draftSaving = false;
+  var cardCapture = {{ $cardCapture ? 'true' : 'false' }};
+  var hasSavedCards = {{ $hasSavedCards ? 'true' : 'false' }};
+  var savedCardSel = document.getElementById('saved_card_id');
+  var cardBox = document.getElementById('card-box');
+  var PHOTO_MAX = 3, PHOTO_MAX_BYTES = 5 * 1024 * 1024, PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+  var photoUrls = [];
+  var LBL = {
+    service: @json(__('ship.form.service_base')),
+    other: @json(__('ship.form.other_fees')),
+    total: @json(__('ship.form.total')),
+    photos: @json(__('ship.form.photos_review_label')),
+    photosNone: @json(__('ship.form.photos_none')),
+    photosAttached: @json(__('ship.form.photos_review_note')),
+    payButton: @json(__('ship.payment.pay_button')),
+    payWithAmount: @json(__('ship.payment.pay_with_amount'))
+  };
+
+  function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function msg(name, fallback) {
+    var v = form.getAttribute('data-msg-' + name);
+    return v !== null && v !== '' ? v : fallback;
+  }
+
+  /* Several inputs share a name (US state select vs international
+     State/Province/Region text). Prefer the enabled control; disabled ones are
+     never submitted and must not shadow the active value. */
+  function fields(name) { return $$('[name="' + name + '"]', form); }
+  function field(name) {
+    var els = fields(name);
+    for (var i = 0; i < els.length; i++) {
+      if (!els[i].disabled && els[i].type !== 'hidden') { return els[i]; }
+    }
+    return els[0] || null;
+  }
+  function val(name) { var el = field(name); return el ? String(el.value || '').trim() : ''; }
+
+  function syncStateFields() {
+    ['sender', 'recipient'].forEach(function (prefix) {
+      var country = field(prefix + '_country');
+      var us = !country || country.value === 'US';
+      var select = form.querySelector('[data-state-select="' + prefix + '"]');
+      var text = form.querySelector('[data-state-text="' + prefix + '"]');
+      if (select) {
+        select.disabled = !us;
+        select.required = us;
+        $$('[data-state-wrap="' + prefix + '"][data-state-us="1"]').forEach(function (wrap) { wrap.hidden = !us; });
+      }
+      if (text) {
+        text.disabled = us;
+        text.required = !us;
+        $$('[data-state-text-wrap="' + prefix + '"]').forEach(function (wrap) { wrap.hidden = us; });
+      }
+    });
+  }
+
+  function usingSavedCard() { return !!(savedCardSel && savedCardSel.value !== ''); }
+
+  function applySavedCardUI() {
+    if (!savedCardSel || !cardCapture) { return; }
+    var useSaved = usingSavedCard();
+    if (cardBox) {
+      cardBox.style.display = useSaved ? 'none' : '';
+      $$('input, select, textarea', cardBox).forEach(function (el) {
+        if (el.name && el.name.indexOf('card_') === 0) { el.disabled = useSaved; }
+      });
+    }
+    var err = document.getElementById('card-error');
+    if (useSaved && err) { err.style.display = 'none'; err.textContent = ''; }
+    var btn = document.getElementById('payBtn');
+    if (btn) {
+      btn.textContent = quoteAmountValue ? LBL.payWithAmount.replace(':amount', quoteAmountValue) : LBL.payButton;
+    }
+  }
+
+  /* ----- C11: draft autosave to shipment_drafts + explicit Save draft ----- */
+  function csrfToken() {
+    var m = document.querySelector('meta[name="csrf-token"]');
+    if (m && m.getAttribute('content')) { return m.getAttribute('content'); }
+    var t = form.querySelector('input[name="_token"]');
+    return t ? t.value : '';
+  }
+  function setDraftStatus(text, kind) {
+    if (!draftStatusEl) { return; }
+    draftStatusEl.textContent = text || '';
+    draftStatusEl.style.color = kind === 'error' ? '#b9002b' : '#00674f';
+  }
+  function collectDraft() {
+    var out = {};
+    $$('input, select, textarea', form).forEach(function (el) {
+      if (!el.name || el.disabled || el.type === 'file' || el.type === 'submit' || el.type === 'button') { return; }
+      if (el.name === '_token' || el.name === 'website' || el.name === 'service_card') { return; }
+      if (el.name.indexOf('card_') === 0 || el.name === 'saved_card_id') { return; }
+      if (el.name === 'package_photos[]') { return; }
+      if (el.type === 'checkbox') { out[el.name] = el.checked ? '1' : ''; return; }
+      if (el.type === 'radio') { if (el.checked) { out[el.name] = el.value; } return; }
+      out[el.name] = el.value;
+    });
+    return out;
+  }
+  function saveDraft() {
+    if (!draftUrl || draftSaving) { return; }
+    var data = collectDraft();
+    var hasAny = Object.keys(data).some(function (key) {
+      return String(data[key] === null || data[key] === undefined ? '' : data[key]) !== '';
+    });
+    if (!hasAny) { return; }
+    draftSaving = true;
+    setDraftStatus(msg('draft-saving', 'Saving\u2026'), 'saving');
+    fetch(draftUrl, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'X-CSRF-TOKEN': csrfToken()
+      },
+      body: JSON.stringify({ data: data, current_step: current })
+    }).then(function (response) {
+      if (!response.ok) { throw new Error('draft'); }
+      return response.json();
+    }).then(function () {
+      draftSaving = false;
+      setDraftStatus(msg('draft-saved', 'Saved') + ' \u2713', 'saved');
+    }).catch(function () {
+      draftSaving = false;
+      setDraftStatus(msg('draft-error', 'Could not save draft. Try again.'), 'error');
+    });
+  }
+  function scheduleDraftSave() {
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(saveDraft, 1500);
+  }
+  $$('[data-save-draft]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      clearTimeout(draftTimer);
+      saveDraft();
+    });
+  });
+
+  /* ----- optional package photos (up to 3; JPG/PNG/WEBP, 5 MB each) ----- */
+  function photoInputEl() { return document.getElementById('package_photos'); }
+  function photoFiles() {
+    var input = photoInputEl();
+    return input && input.files ? Array.prototype.slice.call(input.files) : [];
+  }
+  function setPhotoError(message) {
+    var box = document.getElementById('package_photo_error');
+    var input = photoInputEl();
+    if (box) { box.textContent = message || ''; box.style.display = message ? 'block' : 'none'; }
+    if (input) {
+      if (message) { input.setAttribute('aria-invalid', 'true'); } else { input.removeAttribute('aria-invalid'); }
+    }
+  }
+  function validatePhotoSelection() {
+    var files = photoFiles();
+    if (!files.length) { setPhotoError(''); return true; }
+    if (files.length > PHOTO_MAX) { setPhotoError(msg('photos-max', 'You can add up to 3 photos.')); return false; }
+    for (var i = 0; i < files.length; i++) {
+      if (files[i].size > PHOTO_MAX_BYTES) { setPhotoError(msg('photo-size', 'Each photo must be 5 MB or smaller.')); return false; }
+      if (PHOTO_TYPES.indexOf(files[i].type) === -1) { setPhotoError(msg('photo-type', 'Photos must be JPG, PNG or WEBP images.')); return false; }
+    }
+    setPhotoError('');
+    return true;
+  }
+  function renderPhotoPreviews() {
+    var files = photoFiles();
+    photoUrls.forEach(function (url) { try { URL.revokeObjectURL(url); } catch (e) {} });
+    photoUrls = [];
+    var wrap = document.getElementById('package_photo_previews');
+    if (wrap) { wrap.innerHTML = ''; }
+    files.slice(0, PHOTO_MAX).forEach(function (file, index) {
+      var url = URL.createObjectURL(file);
+      photoUrls.push(url);
+      if (wrap) {
+        var img = document.createElement('img');
+        img.src = url;
+        img.alt = 'Package photo ' + (index + 1);
+        img.loading = 'lazy';
+        img.style.cssText = 'width:76px;height:76px;object-fit:cover;border:1px solid #dfe0e8;border-radius:4px;background:#fff';
+        wrap.appendChild(img);
+      }
+    });
+  }
+  function photoCountText(count) {
+    if (!count) { return LBL.photosNone; }
+    return LBL.photosAttached.replace(':count', String(count));
+  }
 
   function showStep(n) {
     current = n;
@@ -352,10 +618,11 @@
       var s = parseInt(d.getAttribute('data-step-dot'), 10);
       d.classList.toggle('active', s === n);
       d.classList.toggle('done', s < n);
-      d.querySelector('.ship-dot').textContent = s < n ? '✓' : String(s);
+      d.querySelector('.ship-dot').textContent = s < n ? '\u2713' : String(s);
     });
-    if (n === 6) { buildReview(); fetchQuote(); }
-    if (n === 4) fetchQuote();
+    syncStateFields();
+    if (n === 6) { buildReview(); fetchQuote(); applySavedCardUI(); }
+    if (n === 4) { fetchQuote(); }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -363,15 +630,17 @@
     var panel = form.querySelector('[data-panel="' + n + '"]');
     var ok = true;
     panel.querySelectorAll('[required]').forEach(function (el) {
-      if (!el.value.trim()) { ok = false; el.style.borderColor = '#b9002b'; }
+      if (el.disabled || el.type === 'radio' || el.type === 'checkbox') { return; }
+      if (!String(el.value || '').trim()) { ok = false; el.style.borderColor = '#b9002b'; }
       else { el.style.borderColor = ''; }
     });
     if (n === 3) {
       var ct = document.getElementById('contents_type');
       if (ct && ct.value === 'other') {
         var det = document.getElementById('contents_detail');
-        if (!det.value.trim()) { ok = false; det.style.borderColor = '#b9002b'; }
+        if (det && !det.value.trim()) { ok = false; det.style.borderColor = '#b9002b'; }
       }
+      if (!validatePhotoSelection()) { ok = false; }
     }
     return ok;
   }
@@ -379,12 +648,12 @@
   form.querySelectorAll('[data-next]').forEach(function (b) {
     b.addEventListener('click', function () {
       var next = parseInt(b.getAttribute('data-next'), 10);
-      if (panelValid(current)) showStep(next);
-      else { var f = form.querySelector('[data-panel="' + current + '"] [required]'); if (f) f.focus(); }
+      if (panelValid(current)) { showStep(next); scheduleDraftSave(); }
+      else { var f = form.querySelector('[data-panel="' + current + '"] [required]:not([disabled])'); if (f) { f.focus(); } }
     });
   });
   form.querySelectorAll('[data-back]').forEach(function (b) {
-    b.addEventListener('click', function () { showStep(parseInt(b.getAttribute('data-back'), 10)); });
+    b.addEventListener('click', function () { showStep(parseInt(b.getAttribute('data-back'), 10)); scheduleDraftSave(); });
   });
 
   // Step dots clickable (go back to completed steps)
@@ -392,60 +661,77 @@
     d.style.cursor = 'pointer';
     d.addEventListener('click', function () {
       var s = parseInt(d.getAttribute('data-step-dot'), 10);
-      if (s < current) showStep(s);
+      if (s < current) { showStep(s); scheduleDraftSave(); }
     });
   });
 
-  function field(name) { var el = form.querySelector('[name="' + name + '"]'); return el ? el.value.trim() : ''; }
   function addr(prefix) {
-    return [field(prefix + '_name'), field(prefix + '_address'), field(prefix + '_city'), field(prefix + '_state'), field(prefix + '_postal'), field(prefix + '_country')].filter(Boolean).join(', ');
+    return [val(prefix + '_name'), val(prefix + '_address'), val(prefix + '_city'), val(prefix + '_state'), val(prefix + '_postal'), val(prefix + '_country')].filter(Boolean).join(', ');
   }
+
+  /* Itemized breakdown: Service (base) + Fuel surcharge + Other fees = Total. */
+  function breakdownHtml(b) {
+    if (!b) { return ''; }
+    return '<div style="margin:12px 0 0;padding:10px 12px;background:#faf7fd;border:1px solid #e3dcf0;border-radius:4px;font-size:14px">' +
+      '<p style="margin:0 0 4px;display:flex;justify-content:space-between;gap:12px"><span>' + LBL.service + '</span><span>' + b.service_formatted + '</span></p>' +
+      '<p style="margin:0 0 4px;display:flex;justify-content:space-between;gap:12px"><span>' + b.fuel_label + '</span><span>' + b.fuel_surcharge_formatted + '</span></p>' +
+      '<p style="margin:0 0 4px;display:flex;justify-content:space-between;gap:12px"><span>' + LBL.other + '</span><span>' + b.other_fees_formatted + '</span></p>' +
+      '<p style="margin:6px 0 0;padding-top:6px;border-top:1px solid #dfe0e8;display:flex;justify-content:space-between;gap:12px;font-weight:700"><span>' + LBL.total + '</span><span>' + b.total_formatted + '</span></p>' +
+      '</div>';
+  }
+
   function buildReview() {
     var svc = form.querySelector('#service_id');
-    var svcText = svc.options[svc.selectedIndex] ? svc.options[svc.selectedIndex].textContent : '';
+    var svcText = svc && svc.options[svc.selectedIndex] ? svc.options[svc.selectedIndex].textContent : '';
+    var photos = photoFiles();
     var html = '<p style="margin:0 0 8px"><b>Service:</b> ' + svcText + '</p>' +
-      '<p style="margin:0 0 8px"><b>Package:</b> ' + field('weight_kg') + ' kg, ' + (field('packages') || '1') + ' package(s)' +
-      (field('length_cm') ? ' · ' + field('length_cm') + ' × ' + field('width_cm') + ' × ' + field('height_cm') + ' cm' : '') +
-      (field('contents_type') ? ' · ' + field('contents_type') + (field('contents_type') === 'other' && field('contents_detail') ? ' (' + field('contents_detail') + ')' : '') : '') + '</p>' +
+      '<p style="margin:0 0 8px"><b>Package:</b> ' + val('weight_kg') + ' kg, ' + (val('packages') || '1') + ' package(s)' +
+      (val('length_cm') ? ' \u00b7 ' + val('length_cm') + ' \u00d7 ' + val('width_cm') + ' \u00d7 ' + val('height_cm') + ' cm' : '') +
+      (val('contents_type') ? ' \u00b7 ' + val('contents_type') + (val('contents_type') === 'other' && val('contents_detail') ? ' (' + val('contents_detail') + ')' : '') : '') + '</p>' +
+      '<p style="margin:0 0 8px"><b>' + LBL.photos + ':</b> ' + photoCountText(photos.length) + '</p>' +
       '<p style="margin:0 0 8px"><b>From:</b> ' + addr('sender') + '</p>' +
       '<p style="margin:0"><b>To:</b> ' + addr('recipient') + '</p>';
-    if (field('cod_amount') && parseFloat(field('cod_amount')) > 0) html += '<p style="margin:8px 0 0"><b>COD on delivery:</b> $' + field('cod_amount') + '</p>';
-    if (field('insurance_amount') && parseFloat(field('insurance_amount')) > 0) html += '<p style="margin:8px 0 0"><b>Insurance coverage:</b> $' + field('insurance_amount') + '</p>';
-    if (quoteAmountValue) html += '<p style="margin:12px 0 0"><b>Estimated rate:</b> ' + quoteAmountValue + '</p>';
+    if (val('cod_amount') && parseFloat(val('cod_amount')) > 0) { html += '<p style="margin:8px 0 0"><b>COD on delivery:</b> $' + val('cod_amount') + '</p>'; }
+    if (val('insurance_amount') && parseFloat(val('insurance_amount')) > 0) { html += '<p style="margin:8px 0 0"><b>Insurance coverage:</b> $' + val('insurance_amount') + '</p>'; }
+    if (quoteBreakdown) { html += breakdownHtml(quoteBreakdown); }
+    if (quoteAmountValue) { html += '<p style="margin:12px 0 0"><b>Estimated rate:</b> ' + quoteAmountValue + '</p>'; }
     document.getElementById('reviewBox').innerHTML = html;
-    @if($cardCapture)
-    var btn = document.getElementById('payBtn');
-    if (btn) btn.textContent = quoteAmountValue ? ('Pay ' + quoteAmountValue + ' & Create Shipment') : 'Pay & Create Shipment';
-    @endif
+    if (cardCapture) {
+      var btn = document.getElementById('payBtn');
+      if (btn) { btn.textContent = quoteAmountValue ? LBL.payWithAmount.replace(':amount', quoteAmountValue) : LBL.payButton; }
+    }
   }
 
   function fetchQuote() {
     var svc = document.getElementById('service_id').value;
     var w = document.getElementById('weight_kg').value;
-    if (!svc || !w || parseFloat(w) <= 0) return;
+    if (!svc || !w || parseFloat(w) <= 0) { return; }
     var qs = new URLSearchParams({
       service_id: svc, weight_kg: w, packages: document.getElementById('packages').value || '1',
-      length_cm: field('length_cm'), width_cm: field('width_cm'), height_cm: field('height_cm'),
-      insurance_amount: field('insurance_amount')
+      length_cm: val('length_cm'), width_cm: val('width_cm'), height_cm: val('height_cm'),
+      insurance_amount: val('insurance_amount')
     });
-    fetch('{{ $quoteUrl }}?' + qs.toString(), { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+    fetch(quoteUrl + '?' + qs.toString(), { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
       .then(function (r) { return r.json(); })
       .then(function (j) {
         if (j && j.formatted) {
           quoteAmountValue = j.formatted;
+          quoteBreakdown = j.breakdown || null;
           document.getElementById('quoteAmount').textContent = j.formatted;
-          document.getElementById('quoteNote').textContent = j.service + ' · ~' + j.estimated_days + ' day(s) · final rate confirmed on creation';
+          document.getElementById('quoteNote').textContent = j.service + ' \u00b7 ~' + j.estimated_days + ' day(s) \u00b7 final rate confirmed on creation';
           document.getElementById('quoteBox').style.display = 'block';
+          var qb = document.getElementById('quoteBreakdown');
+          if (qb) { qb.innerHTML = breakdownHtml(j.breakdown); qb.style.display = j.breakdown ? 'block' : 'none'; }
           var priceEl = document.querySelector('[data-price-for="' + svc + '"]');
-          if (priceEl) priceEl.textContent = j.formatted;
-          if (current === 6) buildReview();
+          if (priceEl) { priceEl.textContent = j.formatted; }
+          if (current === 6) { buildReview(); }
         }
       }).catch(function () {});
   }
   ['service_id', 'weight_kg', 'packages', 'length_cm', 'width_cm', 'height_cm', 'insurance_amount'].forEach(function (name) {
     var el = form.querySelector('[name="' + name + '"]');
-    if (el) el.addEventListener('input', function () { clearTimeout(quoteTimer); quoteTimer = setTimeout(fetchQuote, 450); });
-    if (el) el.addEventListener('change', fetchQuote);
+    if (el) { el.addEventListener('input', function () { clearTimeout(quoteTimer); quoteTimer = setTimeout(fetchQuote, 450); }); }
+    if (el) { el.addEventListener('change', fetchQuote); }
   });
 
   // Service cards sync
@@ -455,23 +741,23 @@
       var on = c.getAttribute('data-service-id') === String(sel);
       c.classList.toggle('sel', on);
       var r = c.querySelector('input[type=radio]');
-      if (r) r.checked = on;
+      if (r) { r.checked = on; }
     });
   }
   var svcSel = document.getElementById('service_id');
-  if (svcSel) svcSel.addEventListener('change', function () { syncServiceCards(); fetchQuote(); });
+  if (svcSel) { svcSel.addEventListener('change', function () { syncServiceCards(); fetchQuote(); scheduleDraftSave(); }); }
   document.querySelectorAll('.service-card input[type=radio]').forEach(function (r) {
-    r.addEventListener('change', function () { svcSel.value = r.value; syncServiceCards(); fetchQuote(); });
+    r.addEventListener('change', function () { svcSel.value = r.value; syncServiceCards(); fetchQuote(); scheduleDraftSave(); });
   });
   syncServiceCards();
 
   var ins = document.getElementById('insurance_amount');
-  if (ins) ins.addEventListener('input', function () {
+  if (ins) { ins.addEventListener('input', function () {
     var amt = parseFloat(ins.value) || 0;
     document.getElementById('insuranceNote').textContent = amt > 0
       ? 'Estimated premium: $' + (amt * insuranceRate / 100).toFixed(2) + ' (' + insuranceRate + '% of coverage), added to the rate.'
-      : 'Premium ≈ ' + insuranceRate + '% of coverage, added to the rate.';
-  });
+      : 'Premium \u2248 ' + insuranceRate + '% of coverage, added to the rate.';
+  }); }
 
   // Address check buttons (client-side completeness check, FedEx-style)
   form.querySelectorAll('[data-address-check]').forEach(function (btn) {
@@ -479,7 +765,7 @@
       var step = btn.getAttribute('data-address-check');
       var out = form.querySelector('[data-check="' + step + '"]');
       var ok = panelValid(parseInt(step, 10));
-      out.textContent = ok ? 'Address check complete — address verified.' : 'Address incomplete — please complete the required fields above.';
+      out.textContent = ok ? 'Address check complete \u2014 address verified.' : 'Address incomplete \u2014 please complete the required fields above.';
       out.style.color = ok ? '#00674f' : '#b9002b';
       out.style.fontWeight = '600';
     });
@@ -490,64 +776,107 @@
   function syncOther() {
     var wrap = document.getElementById('contents_other_wrap');
     var det = document.getElementById('contents_detail');
-    if (!wrap) return;
+    if (!wrap) { return; }
     var show = ctSel.value === 'other';
     wrap.style.display = show ? 'block' : 'none';
-    if (det) { if (show) det.setAttribute('required', 'required'); else det.removeAttribute('required'); }
+    if (det) { if (show) { det.setAttribute('required', 'required'); } else { det.removeAttribute('required'); } }
   }
   if (ctSel) { ctSel.addEventListener('change', syncOther); syncOther(); }
 
-  // Package photo preview
-  var photo = document.getElementById('package_photo');
-  if (photo) photo.addEventListener('change', function () {
-    var f = photo.files && photo.files[0];
-    var img = document.getElementById('package_photo_preview');
-    if (f && img) { img.src = URL.createObjectURL(f); img.style.display = 'block'; }
+  // Package photos: previews (up to 3) + validation
+  var photoInput = photoInputEl();
+  if (photoInput) {
+    photoInput.addEventListener('change', function () {
+      validatePhotoSelection();
+      renderPhotoPreviews();
+      if (current === 6) { buildReview(); }
+    });
+  }
+
+  // Country change â†’ US state select vs international free-text State/Province/Region
+  form.addEventListener('change', function (event) {
+    var el = event.target;
+    if (!el || !el.name) { return; }
+    if (el.name === 'sender_country' || el.name === 'recipient_country') {
+      syncStateFields();
+      if (current === 6) { buildReview(); }
+    }
+    if (el.name === 'saved_card_id') {
+      applySavedCardUI();
+      buildReview();
+      return;
+    }
+    if (el.type !== 'file' && el.name.indexOf('card_') !== 0 && el.name !== 'saved_card_id' && el.name !== 'service_card' && el.name !== '_token') {
+      scheduleDraftSave();
+    }
+  });
+  form.addEventListener('input', function (event) {
+    var el = event.target;
+    if (!el || !el.name) { return; }
+    if (el.type === 'file' || el.name.indexOf('card_') === 0 || el.name === 'saved_card_id' || el.name === '_token' || el.name === 'website' || el.name === 'service_card') { return; }
+    scheduleDraftSave();
   });
 
   // Card formatting + brand + final validation
-  @if($cardCapture)
-  var numEl = document.getElementById('card_number');
-  var expEl = document.getElementById('card_exp');
-  var brandEl = document.getElementById('card-brand');
-  function brandFor(d) {
-    if (/^4/.test(d)) return 'Visa';
-    if (/^(5[1-5]|2[2-7])/.test(d)) return 'Mastercard';
-    if (/^3[47]/.test(d)) return 'American Express';
-    if (/^6/.test(d)) return 'Discover';
-    return '';
-  }
-  if (numEl) numEl.addEventListener('input', function () {
-    var d = numEl.value.replace(/\D/g, '').slice(0, 19);
-    numEl.value = d.replace(/(\d{4})(?=\d)/g, '$1 ');
-    if (brandEl) brandEl.textContent = brandFor(d);
-  });
-  if (expEl) expEl.addEventListener('input', function () {
-    var d = expEl.value.replace(/\D/g, '').slice(0, 4);
-    expEl.value = d.length > 2 ? d.slice(0, 2) + ' / ' + d.slice(2) : d;
-  });
-  var cvcEl = document.getElementById('card_cvc');
-  if (cvcEl) cvcEl.addEventListener('input', function () { cvcEl.value = cvcEl.value.replace(/\D/g, '').slice(0, 4); });
+  if (cardCapture) {
+    var numEl = document.getElementById('card_number');
+    var expEl = document.getElementById('card_exp');
+    var brandEl = document.getElementById('card-brand');
+    function brandFor(d) {
+      if (/^4/.test(d)) { return 'Visa'; }
+      if (/^(5[1-5]|2[2-7])/.test(d)) { return 'Mastercard'; }
+      if (/^3[47]/.test(d)) { return 'American Express'; }
+      if (/^6/.test(d)) { return 'Discover'; }
+      return '';
+    }
+    if (numEl) { numEl.addEventListener('input', function () {
+      var d = numEl.value.replace(/\D/g, '').slice(0, 19);
+      numEl.value = d.replace(/(\d{4})(?=\d)/g, '$1 ');
+      if (brandEl) { brandEl.textContent = brandFor(d); }
+    }); }
+    if (expEl) { expEl.addEventListener('input', function () {
+      var d = expEl.value.replace(/\D/g, '').slice(0, 4);
+      expEl.value = d.length > 2 ? d.slice(0, 2) + ' / ' + d.slice(2) : d;
+    }); }
+    var cvcEl = document.getElementById('card_cvc');
+    if (cvcEl) { cvcEl.addEventListener('input', function () { cvcEl.value = cvcEl.value.replace(/\D/g, '').slice(0, 4); }); }
 
+    form.addEventListener('submit', function (e) {
+      // Saved card selected: raw card inputs are disabled and not validated.
+      if (usingSavedCard()) { return; }
+      var err = document.getElementById('card-error');
+      if (!err) { return; }
+      function fail(message) {
+        e.preventDefault();
+        err.textContent = message;
+        err.style.display = 'block';
+        err.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      var digits = (numEl.value || '').replace(/\D/g, '');
+      if (digits.length < 13 || digits.length > 19) { return fail('Please enter a valid card number.'); }
+      var sum = 0, alt = false;
+      for (var i = digits.length - 1; i >= 0; i--) { var n = parseInt(digits[i], 10); if (alt) { n *= 2; if (n > 9) { n -= 9; } } sum += n; alt = !alt; }
+      if (sum % 10 !== 0) { return fail('That card number doesn\u2019t look right \u2014 please check it and try again.'); }
+      var m = (expEl.value || '').match(/^(\d{2})\s*\/\s*(\d{2})$/);
+      if (!m) { return fail('Please enter the expiry date as MM / YY.'); }
+      var mm = parseInt(m[1], 10);
+      if (mm < 1 || mm > 12) { return fail('Please enter a valid expiry month.'); }
+      var end = new Date(2000 + parseInt(m[2], 10), mm, 0, 23, 59, 59);
+      if (end < new Date()) { return fail('This card has expired \u2014 please use a different card.'); }
+      if ((cvcEl.value || '').length < 3) { return fail('Please enter the 3-digit security code (CVC) on the back of the card.'); }
+      var nm = document.getElementById('card_name');
+      if (!nm.value.trim()) { return fail('Please enter the name on the card.'); }
+    });
+  }
+
+  // Photos are validated client-side before submit (server re-validates).
   form.addEventListener('submit', function (e) {
-    var err = document.getElementById('card-error');
-    function fail(msg) { e.preventDefault(); err.textContent = msg; err.style.display = 'block'; err.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-    var digits = (numEl.value || '').replace(/\D/g, '');
-    if (digits.length < 13 || digits.length > 19) return fail('Please enter a valid card number.');
-    var sum = 0, alt = false;
-    for (var i = digits.length - 1; i >= 0; i--) { var n = parseInt(digits[i], 10); if (alt) { n *= 2; if (n > 9) n -= 9; } sum += n; alt = !alt; }
-    if (sum % 10 !== 0) return fail('That card number doesn’t look right — please check it and try again.');
-    var m = (expEl.value || '').match(/^(\d{2})\s*\/\s*(\d{2})$/);
-    if (!m) return fail('Please enter the expiry date as MM / YY.');
-    var mm = parseInt(m[1], 10);
-    if (mm < 1 || mm > 12) return fail('Please enter a valid expiry month.');
-    var end = new Date(2000 + parseInt(m[2], 10), mm, 0, 23, 59, 59);
-    if (end < new Date()) return fail('This card has expired — please use a different card.');
-    if ((cvcEl.value || '').length < 3) return fail('Please enter the 3-digit security code (CVC) on the back of the card.');
-    var nm = document.getElementById('card_name');
-    if (!nm.value.trim()) return fail('Please enter the name on the card.');
+    if (!validatePhotoSelection()) {
+      e.preventDefault();
+      showStep(3);
+      setPhotoError(msg('photos-max', 'You can add up to 3 photos.'));
+    }
   });
-  @endif
 
   var abDataEl = document.getElementById('address-book-data');
   if (abDataEl) {
@@ -556,18 +885,27 @@
     form.querySelectorAll('[data-address-picker]').forEach(function (sel) {
       sel.addEventListener('change', function () {
         var a = book[sel.value];
-        if (!a) return;
+        if (!a) { return; }
         var prefix = sel.getAttribute('data-address-picker');
-        var map = { name: prefix + '_name', address: prefix + '_address', city: prefix + '_city', state: prefix + '_state', postal: prefix + '_postal', country: prefix + '_country', phone: prefix + '_phone', email: prefix + '_email' };
-        Object.keys(map).forEach(function (k) {
-          var el = form.querySelector('[name="' + map[k] + '"]');
-          if (el && a[k]) el.value = a[k];
+        // Country first so the state control (US select / international text) is
+        // the right one before the state value is applied.
+        var c = form.querySelector('[name="' + prefix + '_country"]');
+        if (c && a.country) { c.value = a.country; syncStateFields(); }
+        ['name', 'address', 'city', 'postal', 'phone', 'email', 'state'].forEach(function (k) {
+          var el = field(prefix + '_' + k);
+          if (el && a[k] !== undefined && a[k] !== null && a[k] !== '') { el.value = a[k]; }
         });
+        syncStateFields();
+        if (current === 6) { buildReview(); }
+        scheduleDraftSave();
       });
     });
   }
 
+  // Init: restore international state controls, saved card UI, quote and draft step.
+  syncStateFields();
+  applySavedCardUI();
   fetchQuote();
-  showStep(1);
+  showStep(current);
 })();
 </script>

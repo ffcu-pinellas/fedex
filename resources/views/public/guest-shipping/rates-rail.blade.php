@@ -22,6 +22,13 @@
           <div class="guest-rate" id="guest-rate" aria-live="polite" hidden>
             <p class="guest-rate__label">{{ __('ui.public.guest_shipping.estimated_total') }}</p>
             <p class="guest-rate__amount" id="guest-rate-amount">&mdash;</p>
+            {{-- Itemized before payment; Total always equals the quoted/charged rate. --}}
+            <div class="guest-rate__breakdown" data-breakdown-block hidden>
+              <div class="guest-rate__line"><span>{{ __('ship.form.service_base') }}</span><span data-breakdown="service">&mdash;</span></div>
+              <div class="guest-rate__line"><span>{{ __('ship.form.fuel_surcharge') }} <span data-breakdown="fuel-pct"></span></span><span data-breakdown="fuel">&mdash;</span></div>
+              <div class="guest-rate__line"><span>{{ __('ship.form.other_fees') }}</span><span data-breakdown="other">&mdash;</span></div>
+              <div class="guest-rate__line guest-rate__line--total"><span>{{ __('ship.form.total') }}</span><span data-breakdown="total">&mdash;</span></div>
+            </div>
             <p class="guest-rate__meta"><span id="guest-rate-service"></span><span id="guest-rate-eta"></span></p>
             <p class="guest-rate__note">{{ __('ui.public.guest_shipping.final_rate_confirmed_when_you_create_the_shipm') }}</p>
           </div>
