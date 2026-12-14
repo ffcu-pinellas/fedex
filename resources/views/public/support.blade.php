@@ -64,6 +64,8 @@
   <div id="support-lookup-result" style="margin-top:16px"></div>
 </div>
 
+@include('public.partials.support-chat')
+
 <div class="card support-faq-card" style="max-width:960px;margin:0 auto 20px">
   <div class="support-faq-head">
     <div>
@@ -106,6 +108,16 @@
       <div class="claim-actions">
         <a class="btn orange" href="{{ $signedInUrl }}">{{ __('claims.support.open_ticket') }}</a>
         <a class="btn light" href="{{ route('user.tickets.index') }}">{{ __('claims.support.my_tickets') }}</a>
+        <button type="button" class="btn light" data-support-chat-open>{{ __('support.chat.open') }}</button>
+      </div>
+      {{-- Always-available message form, prefilled with the signed-in customer's name + email. --}}
+      <div style="margin-top:18px">
+        @include('public.partials.support-contact-form', [
+            'prefill' => ['name' => $qName, 'email' => $qEmail, 'subject' => $qSubject, 'tracking_number' => $qTracking, 'message' => $qMessage],
+            'heading' => __('support.contact.send_message'),
+            'honeypotName' => 'company_website',
+            'idPrefix' => 'account-support-contact',
+        ])
       </div>
     @else
       <h2 style="margin-top:0;color:var(--purple-dark)">{{ __('claims.support.contact_heading') }}</h2>
@@ -139,6 +151,7 @@
         @endif
         <button class="btn orange" style="margin-top:16px" type="submit">{{ __('ui.common.actions.send_to_support') }}</button>
       </form>
+      <p style="margin-top:12px"><button type="button" class="btn light" data-support-chat-open>{{ __('support.chat.open') }}</button></p>
       <p class="small" style="margin-top:12px">{!! __('claims.support.guest_sign_in') !!}</p>
     @endauth
   </div>
@@ -153,6 +166,7 @@
     @endauth
     <p><a href="/portal/ship">{{ __('ui.public.support.rates_ship') }}</a></p>
     <p><a href="/portal/locations">{{ __('ui.common.nav.find_a_location') }}</a></p>
+    <p><button type="button" class="btn light sm" data-support-chat-open>{{ __('support.chat.open') }}</button></p>
     <p class="small">{{ __('claims.support.claims_promise_note', ['hours' => $claimsHours]) }}</p>
     <p class="small">{{ __('ui.public.locations.phone') }} {{ \App\Models\Setting::getValue('support_phone', '1-800-463-3339') }}<br>{{ __('ui.public.support.email') }} {{ \App\Models\Setting::getValue('support_email', 'support@fedex.local') }}</p>
   </div>
@@ -170,6 +184,24 @@
   var msgNoneTitle = @json(__('claims.support.lookup_none_title'));
   var msgSeeTracking = @json(__('claims.support.lookup_see_tracking'));
   var msgOpenTicket = @json(__('claims.support.lookup_open_ticket'));
+  var msgContact = @json(__('support.contact.heading'));
+
+  // Lookup failure: show the inline contact form right in the result area so
+  // the visitor can contact support immediately (prefilled with the query).
+  function showInlineContact(query) {
+    if (window.FedexSupportChat && typeof window.FedexSupportChat.showContactForm === 'function') {
+      window.FedexSupportChat.showContactForm(host, { query: query, fromLookup: true });
+      return;
+    }
+    var fallback = document.createElement('p');
+    fallback.style.marginTop = '12px';
+    var a = document.createElement('a');
+    a.className = 'btn';
+    a.href = '/portal/support#support-chat';
+    a.textContent = msgContact;
+    fallback.appendChild(a);
+    host.appendChild(fallback);
+  }
 
   form.addEventListener('submit', function (e) {
     e.preventDefault();
@@ -200,9 +232,13 @@
         }
         html += '</div>';
         host.innerHTML = html;
+        if (!j.found) {
+          showInlineContact(q);
+        }
       })
       .catch(function (err) {
         host.innerHTML = '<div class="flash-err" role="alert"><b>' + msgError + '</b><br><span class="small">' + String(err && err.message ? err.message : err).replace(/</g, '&lt;') + '</span></div>';
+        showInlineContact(q);
       });
   });
 

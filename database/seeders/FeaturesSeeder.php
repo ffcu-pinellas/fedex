@@ -43,6 +43,7 @@ class FeaturesSeeder extends Seeder
         'telegram_admin_chat_ids' => ['', 'string', 'telegram'],
         'telegram_webhook_secret' => ['', 'secret', 'telegram'],
         'telegram_events' => ['shipment_created,status_changed,delivered,exception,pool_low,guest_created,ticket_new,backup,digest', 'string', 'telegram'],
+        'telegram_notify_tracking' => ['1', 'bool', 'telegram'],
         // operations
         'pool_low_threshold' => ['10', 'number', 'general'],
         'backup_keep' => ['4', 'number', 'general'],

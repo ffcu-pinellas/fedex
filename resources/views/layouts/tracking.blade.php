@@ -18,8 +18,8 @@
 {{-- FedEx detailed-tracking components (travel history, shipment facts, phase3 hero). --}}
 <link rel="stylesheet" href="/wtrk/track/styles-U2SS66QN.css">
 {{-- Local bridge + simplified-chrome/results shell rules. --}}
-<link rel="stylesheet" href="/portal-assets/tracking.css?v=20261215">
-<link rel="stylesheet" href="/portal-assets/tracking-landing.css?v=20261215">
+<link rel="stylesheet" href="/portal-assets/tracking.css?v=20261216">
+<link rel="stylesheet" href="/portal-assets/tracking-landing.css?v=20261216">
 @stack('styles')
 </head>
 <body class="page basicpage trk-app @yield('body_class')">
@@ -31,8 +31,8 @@
   </div>
 </main>
 @include('layouts.partials.tracking-footer')
-<script src="/portal-assets/tracking.js?v=20261215" defer></script>
-<script src="/portal-assets/tracking-landing.js?v=20261215" defer></script>
+<script src="/portal-assets/tracking.js?v=20261216" defer></script>
+<script src="/portal-assets/tracking-landing.js?v=20261216" defer></script>
 <script src="/portal-assets/pwa.js" defer></script>
 @stack('scripts')
 </body>

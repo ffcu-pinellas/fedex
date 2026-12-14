@@ -14,6 +14,7 @@ use App\Models\Setting;
 use App\Models\Shipment;
 use App\Models\StaffPayoutRequest;
 use App\Models\StaffTimeLog;
+use App\Models\SupportConversation;
 use App\Models\SupportTicket;
 use App\Models\TrackingEvent;
 use App\Models\TrackingNumber;
@@ -22,6 +23,8 @@ use App\Services\ActivityNotifier;
 use App\Services\BackupService;
 use App\Services\ShipmentDocumentService;
 use App\Services\ShipmentService;
+use App\Services\SupportChatService;
+use App\Services\TrackingNumberService;
 use App\Services\TelegramApprovalService;
 use App\Services\TelegramService;
 use Illuminate\Database\QueryException;
@@ -107,6 +110,14 @@ class TelegramWebhookController extends Controller
         '/newshipment' => 'cmdNewShipment',
         '/createshipment' => 'cmdNewShipment',
         '/cancel' => 'cmdCancel',
+        // Two-way support chat + shipment invalidation.
+        '/chats' => 'cmdChats',
+        '/chat' => 'cmdChat',
+        '/replychat' => 'cmdReplyChat',
+        '/chatreply' => 'cmdReplyChat',
+        '/invalidate' => 'cmdInvalidate',
+        '/void' => 'cmdInvalidate',
+        '/restore' => 'cmdRestore',
     ];
 
     /**
@@ -130,6 +141,7 @@ class TelegramWebhookController extends Controller
         'run' => 'cbRun',                   // run:<command>       next-step refresh buttons
         'userview' => 'cbUserView',         // userview:<id>       user card
         'locview' => 'cbLocView',           // locview:<id>        location card
+        'chatview' => 'cbChatView',         // chatview:<id> / chatview:reply:<id>  support chat thread
     ];
 
     /**
@@ -1692,6 +1704,248 @@ class TelegramWebhookController extends Controller
         $result = $this->approvals->replyToTicket($ticketId, $reply, $actor);
 
         return ($result['ok'] ? '✅ ' : '⚠️ ') . $result['message'];
+    }
+
+    // ------------------------------------------------------------------
+    // Commands: two-way support chat
+    // ------------------------------------------------------------------
+
+    /** /chats — recent customer support conversations with chatview:<id> buttons. */
+    private function cmdChats(string $args, string $chatId, string $actor, string $text): ?string
+    {
+        $rows = SupportConversation::query()
+            ->withCount(['messages as unread_count' => fn ($q) => $q->where('sender_type', 'customer')->whereNull('read_at')])
+            ->orderByDesc('last_message_at')
+            ->orderByDesc('id')
+            ->take(10)
+            ->get();
+
+        if ($rows->isEmpty()) {
+            return "💬 No support chats yet.\nWhen a customer messages us from the support page or the FedEx Assistant, the alert and /chats will show the conversation here.";
+        }
+
+        $lines = ['💬 Recent support chats'];
+        $buttons = [];
+        foreach ($rows as $conversation) {
+            $unread = (int) $conversation->unread_count;
+            $latest = $conversation->latestMessage;
+            $excerpt = $latest ? Str::limit(preg_replace('/\s+/', ' ', (string) $latest->body) ?? (string) $latest->body, 60) : 'no messages';
+            $lines[] = '#' . $conversation->id . ' · ' . $conversation->customerName()
+                . ($conversation->tracking_number ? ' · ' . $conversation->tracking_number : '')
+                . ' · ' . strtolower($conversation->statusLabel())
+                . ($unread > 0 ? ' · ' . $unread . ' unread' : '')
+                . ' · ' . $excerpt;
+            $buttons[] = [[
+                'text' => '#' . $conversation->id . ' ' . Str::limit($conversation->customerName(), 22) . ($unread > 0 ? ' (' . $unread . ')' : ''),
+                'callback_data' => 'chatview:' . $conversation->id,
+            ]];
+        }
+        $lines[] = '';
+        $lines[] = 'Tap a chat to read it, or send /chat <id>. Reply with /replychat <id> <text>.';
+
+        $this->telegram->sendWithButtons(implode("\n", $lines), $buttons, $chatId);
+
+        return null;
+    }
+
+    /** /chat <id> — show one support conversation + an inline Reply prompt. */
+    private function cmdChat(string $args, string $chatId, string $actor, string $text): ?string
+    {
+        [$idArg] = $this->splitArgs($args);
+        $conversationId = (int) preg_replace('/\D/', '', $idArg);
+        if ($conversationId <= 0) {
+            return $this->usage('/chat');
+        }
+        $conversation = SupportConversation::with(['messages.sender', 'user'])->find($conversationId);
+        if (! $conversation) {
+            return "I couldn't find support chat #{$conversationId}. Send /chats to see recent conversations.";
+        }
+
+        $this->sendChatThread($conversation, $chatId);
+
+        return null;
+    }
+
+    /** /replychat <id> <text> (alias /chatreply) — staff reply from Telegram. */
+    private function cmdReplyChat(string $args, string $chatId, string $actor, string $text): string
+    {
+        [$idArg, $reply] = $this->splitArgs($args);
+        $conversationId = (int) preg_replace('/\D/', '', $idArg);
+        if ($conversationId <= 0 || trim($reply) === '') {
+            return $this->usage('/replychat');
+        }
+        $conversation = SupportConversation::find($conversationId);
+        if (! $conversation) {
+            return "I couldn't find support chat #{$conversationId}. Send /chats to see recent conversations.";
+        }
+
+        $message = app(SupportChatService::class)->adminReply($conversation, $reply, null, true);
+        $conversation->refresh();
+
+        return "✅ Reply sent to {$conversation->customerName()} on support chat #{$conversation->id} ({$conversation->reference()}).\n"
+            . 'The customer sees it on their next poll and by email. Status: ' . $conversation->statusLabel() . '.';
+    }
+
+    /** Inline "Reply" / refresh button for chatview:<id> and chatview:reply:<id>. */
+    private function cbChatView(array $parts, string $chatId, int $messageId, string $callbackId, string $actor): void
+    {
+        if (mb_strtolower((string) ($parts[1] ?? '')) === 'reply') {
+            $conversationId = (int) ($parts[2] ?? 0);
+            $conversation = $conversationId > 0 ? SupportConversation::find($conversationId) : null;
+            if (! $conversation) {
+                $this->telegram->answerCallback($callbackId, 'That support chat no longer exists.');
+
+                return;
+            }
+            $this->telegram->answerCallback($callbackId, 'Send /replychat ' . $conversation->id . ' <your reply>');
+            $this->telegram->send(
+                "✍️ Reply to support chat #{$conversation->id} ({$conversation->customerName()}).\n"
+                . "Send: /replychat {$conversation->id} <your message>\n"
+                . "Example: /replychat {$conversation->id} We are checking this now.",
+                $chatId
+            );
+
+            return;
+        }
+
+        $conversationId = (int) ($parts[1] ?? 0);
+        $conversation = $conversationId > 0 ? SupportConversation::with(['messages.sender', 'user'])->find($conversationId) : null;
+        if (! $conversation) {
+            $this->telegram->answerCallback($callbackId, "I couldn't find support chat #{$conversationId}.");
+
+            return;
+        }
+        $this->telegram->answerCallback($callbackId, 'Support chat #' . $conversation->id);
+        $this->sendChatThread($conversation, $chatId);
+    }
+
+    /** Send one support conversation + inline Reply/Refresh buttons to Telegram. */
+    private function sendChatThread(SupportConversation $conversation, string $chatId): void
+    {
+        $conversation->loadMissing(['messages.sender', 'user']);
+        $messages = $conversation->messages->sortBy('id')->values();
+
+        $lines = [
+            '💬 Support chat #' . $conversation->id . ' — ' . $conversation->customerName()
+                . ($conversation->customerEmail() !== '' ? ' <' . $conversation->customerEmail() . '>' : ''),
+            'Status: ' . $conversation->statusLabel() . ' · ' . $conversation->reference()
+                . ($conversation->tracking_number ? ' · Tracking: ' . $conversation->tracking_number : ''),
+        ];
+        if (! empty($conversation->subject)) {
+            $lines[] = 'Subject: ' . Str::limit((string) $conversation->subject, 160);
+        }
+        $lines[] = '';
+        if ($messages->isEmpty()) {
+            $lines[] = 'No messages yet.';
+        } else {
+            foreach ($messages->take(-8) as $message) {
+                $who = $message->sender_type === 'admin'
+                    ? '🛠 Support' . ($message->sender?->name ? ' (' . $message->sender->name . ')' : '')
+                    : '👤 ' . $conversation->customerName();
+                $when = $message->created_at?->format('M j, g:i A') ?? '';
+                $excerpt = Str::limit(preg_replace('/\s+/', ' ', (string) $message->body) ?? (string) $message->body, 350);
+                $lines[] = $who . ' · ' . $when . ': ' . $excerpt;
+            }
+        }
+        $lines[] = '';
+        $lines[] = 'Reply: /replychat ' . $conversation->id . ' <your message>';
+
+        $this->telegram->sendWithButtons(implode("\n", $lines), [[
+            ['text' => '💬 Reply', 'callback_data' => 'chatview:reply:' . $conversation->id],
+            ['text' => '🔄 Refresh', 'callback_data' => 'chatview:' . $conversation->id],
+        ]], $chatId);
+    }
+
+    // ------------------------------------------------------------------
+    // Commands: shipment invalidation (/invalidate, /void, /restore)
+    // ------------------------------------------------------------------
+
+    /**
+     * /invalidate <tracking> [reason] and /void <tracking> [reason].
+     * Guards class_exists/method_exists so the bot boots without ship-ops.
+     */
+    private function cmdInvalidate(string $args, string $chatId, string $actor, string $text): string
+    {
+        [$trackingArg, $reason] = $this->splitArgs($args);
+        $tracking = trim($trackingArg);
+        if ($tracking === '') {
+            return $this->usage('/invalidate');
+        }
+
+        $serviceClass = 'App\\Services\\ShipmentInvalidationService';
+        if (! class_exists($serviceClass) || ! method_exists($serviceClass, 'invalidate')) {
+            return "⚠️ Shipment invalidation is not available on this deployment yet.\nYou can still invalidate a shipment from Admin → Shipments.";
+        }
+
+        $reason = trim($reason);
+        try {
+            $shipment = app($serviceClass)->invalidate($tracking, $reason !== '' ? $reason : null, 'telegram');
+        } catch (Throwable $e) {
+            Log::error('telegram invalidate failed', ['error' => $this->telegram->redact($e->getMessage())]);
+
+            return '⚠️ Invalidation failed. Check the application log, or try again from Admin → Shipments.';
+        }
+
+        if ($shipment) {
+            $label = method_exists($shipment, 'statusLabel') ? $shipment->statusLabel() : ucfirst(str_replace('_', ' ', (string) $shipment->status));
+            $command = mb_strtolower((string) (strtok($text, " \t\n\r") ?: '/invalidate'));
+            $verb = $command === '/void' ? 'voided' : 'invalidated';
+
+            return "✅ Shipment {$shipment->tracking_number} {$verb} ({$label})."
+                . ($reason !== '' ? " Reason: {$reason}" : '')
+                . "\nPublic tracking now hides this number. Send /restore {$shipment->tracking_number} to undo.";
+        }
+
+        $normalized = trim((string) TrackingNumberService::normalize($tracking));
+        $row = $normalized !== '' ? TrackingNumber::where('number', $normalized)->first() : null;
+        if ($row && in_array($row->status, ['invalid', 'void'], true)) {
+            return "✅ Tracking number {$row->number} invalidated (there is no shipment record for it).\nPublic tracking now hides it. Send /restore {$row->number} to undo.";
+        }
+
+        return "I couldn't find a shipment with tracking number \"{$tracking}\". Nothing was changed.";
+    }
+
+    /** /restore <tracking> — undo an invalidation (guarded; optional ship-ops contract). */
+    private function cmdRestore(string $args, string $chatId, string $actor, string $text): string
+    {
+        [$trackingArg] = $this->splitArgs($args);
+        $tracking = trim($trackingArg);
+        if ($tracking === '') {
+            return $this->usage('/restore');
+        }
+
+        $serviceClass = 'App\\Services\\ShipmentInvalidationService';
+        if (! class_exists($serviceClass) || ! method_exists($serviceClass, 'restore')) {
+            return "⚠️ Shipment restore is not available on this deployment yet.\nYou can still restore a shipment from Admin → Shipments.";
+        }
+
+        $normalized = trim((string) TrackingNumberService::normalize($tracking));
+        $before = $normalized !== '' ? TrackingNumber::where('number', $normalized)->first() : null;
+        $wasInvalid = $before && in_array($before->status, ['invalid', 'void'], true);
+
+        try {
+            $shipment = app($serviceClass)->restore($tracking, 'telegram');
+        } catch (Throwable $e) {
+            Log::error('telegram restore failed', ['error' => $this->telegram->redact($e->getMessage())]);
+
+            return '⚠️ Restore failed. Check the application log, or try again from Admin → Shipments.';
+        }
+
+        if ($shipment) {
+            $label = method_exists($shipment, 'statusLabel') ? $shipment->statusLabel() : ucfirst(str_replace('_', ' ', (string) $shipment->status));
+
+            return "✅ Shipment {$shipment->tracking_number} restored ({$label}).";
+        }
+
+        $after = $normalized !== '' ? TrackingNumber::where('number', $normalized)->first() : null;
+        if ($after && $wasInvalid && ! in_array($after->status, ['invalid', 'void'], true)) {
+            return "✅ Tracking number {$after->number} restored (there is no shipment record for it).";
+        }
+        if ($after) {
+            return "Nothing to restore for {$after->number} — it is not invalidated.";
+        }
+
+        return "I couldn't find a shipment or tracking number \"{$tracking}\". Nothing was changed.";
     }
 
     // ------------------------------------------------------------------
@@ -3333,6 +3587,10 @@ class TelegramWebhookController extends Controller
             '/modellocation' => '/modellocation MEM | Memphis Hub | 1 FedEx Pkwy | Memphis | TN | 38120',
             '/dellocation' => '/dellocation MEM',
             '/toggle' => '/toggle guest_shipping on',
+            '/chat' => '/chat 12 — 12 is the chat number from /chats or the alert',
+            '/replychat' => '/replychat 12 We are checking this now.',
+            '/invalidate' => '/invalidate 281397569145 duplicate label',
+            '/restore' => '/restore 281397569145',
         ];
 
         return 'Usage: ' . ($examples[$command] ?? $command);
@@ -3414,6 +3672,8 @@ class TelegramWebhookController extends Controller
             '• ⏳ Pending approvals — approve or reject with buttons',
             '• 📝 Claims · 💳 Payments · 👥 Users · 📍 Locations · 🚚 Delivery changes',
             '• 🛠 Ops — status, health, stats, backup, setup and delivery buttons',
+            '• 💬 Support chats — /chats lists recent customer chats; /chat <id> reads one; /replychat <id> <text> replies',
+            '• 🚫 Invalidate — /invalidate <tracking> [reason] (or /void); /restore <tracking> undoes it',
             '',
             'The menu stays at the bottom of the chat. Send /help for the full command list.',
         ]);
@@ -3424,10 +3684,9 @@ class TelegramWebhookController extends Controller
     {
         return implode("\n", [
             "🤖 FedEx ops bot — here's everything I can do.",
-            'Everything is in plain English, and ids/numbers come from alerts or /pending.',
+            'Tap a button under the chat, or send a command; ids come from alerts or /pending.',
             '',
             'Menu',
-            '• Tap the buttons under the chat (Shipments, Track, Pending, Claims, Payments, Users, Locations, Delivery, Ops, Help) — they work like commands.',
             '• /menu — show the menu buttons again',
             'Example: /menu',
             '',
@@ -3439,7 +3698,7 @@ class TelegramWebhookController extends Controller
             'Example: /status',
             '',
             'Approvals',
-            '• /pending — approvals waiting for you (each gets a card with buttons)',
+            '• /pending — approvals waiting (each gets a card with buttons)',
             '• /approve <id> — approve one, e.g. /approve 12',
             '• /reject <id> [reason] — reject one, e.g. /reject 12 duplicate request',
             'Tap ✅ Approve or ❌ Reject on the card, reply "approve" / "reject", or send "approve 12".',
@@ -3448,19 +3707,29 @@ class TelegramWebhookController extends Controller
             'Claims',
             '• /claims — open claims, with approve/reject buttons',
             '• /claim CL-<id> — one claim in detail, e.g. /claim CL-12',
-            '• /approveclaim CL-<id> — approve a claim',
-            '• /rejectclaim CL-<id> — reject a claim',
+            '• /approveclaim CL-<id> · /rejectclaim CL-<id> — decide a claim',
             'Example: /claims',
             '',
             'Shipments',
-            '• /newshipment — create a shipment step by step: customer e-mail → service → sender → recipient → package → value → confirm',
+            '• /newshipment — create a shipment step by step: e-mail → service → sender → recipient → package → value → confirm',
             '  Tip: send /cancel at any time to stop; nothing is created.',
             '• /shipments — the 10 newest shipments with open / Change status buttons',
-            '• /shipment <tracking> — full details with Change status / Refresh buttons, e.g. /shipment 281397569145',
+            '• /shipment <tracking> — full details with status buttons, e.g. /shipment 281397569145',
             '• /track <tracking> — latest tracking events; a bare tracking number works too',
             '• /search <text> — find shipments by tracking, sender or recipient name',
-            '• Change status: send "status 281397569145 delivered" or "mark 281397569145 delivered"; "status 281397569145" shows buttons. Replying to a shipment message also works.',
+            '• Change status: send "status 281397569145 delivered" or "mark 281397569145 delivered"; Replying to a shipment message also works.',
             'Example: /shipment 281397569145',
+            '',
+            'Support chat',
+            '• /chats — recent customer chats with Open buttons',
+            '• /chat <id> — read a chat and its messages, e.g. /chat 12',
+            '• /replychat <id> <text> — reply, e.g. /replychat 12 We are on it. (/chatreply too)',
+            '• New customer chat messages alert this chat automatically.',
+            '',
+            'Invalidating shipments',
+            '• /invalidate <tracking> [reason] — e.g. /invalidate 281397569145 duplicate label',
+            '• /void <tracking> [reason] — same as /invalidate',
+            '• /restore <tracking> — restore an invalidated shipment',
             '',
             'Delivery changes',
             '• /delivery — pending delivery change requests with ✅ Approve / ❌ Decline buttons',
@@ -3469,8 +3738,7 @@ class TelegramWebhookController extends Controller
             '',
             'People',
             '• /users — newest accounts; /users <email> — account details, e.g. /users name@example.com',
-            '• /suspend <email> — block sign-in',
-            '• /activate <email> — restore sign-in',
+            '• /suspend <email> — block sign-in · /activate <email> — restore sign-in',
             '• /deleteuser <email> — request permanent deletion (needs approval)',
             'Example: /users name@example.com',
             '',
@@ -3482,27 +3750,23 @@ class TelegramWebhookController extends Controller
             'Locations',
             '• /locations — drop-off locations and their codes',
             '• /addlocation CODE | Name | Address | City | ST | ZIP — add or update one',
-            '  e.g. /addlocation MEM | Memphis Hub | 1 FedEx Pkwy | Memphis | TN | 38120',
             '• /modellocation CODE | Name | Address | City | ST | ZIP — edit an existing location',
             '• /dellocation CODE — delete a location, e.g. /dellocation MEM',
             'Example: /locations',
             '',
             'Ops',
             '• /ops — buttons for status, health, stats, backup, setup and delivery',
-            '• /backup — encrypted backup only; the password is on Admin → Backups and never sent in chat',
+            '• /backup — encrypted backup only; the password stays on Admin → Backups',
             '• /broadcast <text> — message every operations chat, e.g. /broadcast Office closes at 5pm today.',
             '• /reply <ticket_id> <text> — answer a support ticket, e.g. /reply 42 We are on it.',
-            '• /toggle <feature> [on|off] — turn a feature on or off (needs approval); send /toggle alone to see the feature list',
+            '• /toggle <feature> [on|off] — turn a feature on/off (needs approval); /toggle alone lists features',
             '• /setup — step-by-step bot setup',
             '• /test — send a test alert to this chat',
             'Example: /setup',
             '',
             'Tips',
-            '• Tap the buttons on approval cards — fastest way to approve or reject.',
-            '• Reply "approve" or "reject" to a card, or send "approve 12" / "reject 12 reason".',
-            '• /cancel stops the shipment wizard at any step.',
-            '• /help works anytime, and every command takes the ids or numbers shown in alerts.',
-            '• Tap the menu buttons for common tasks.',
+            '• Tap approval-card buttons; reply "approve" or "reject", or send "approve 12".',
+            '• /cancel stops the shipment wizard. /help works anytime; ids/numbers come from alerts.',
             '• Secrets (passwords, PINs, card numbers) are never sent here.',
         ]);
     }

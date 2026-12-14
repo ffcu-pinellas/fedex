@@ -111,7 +111,8 @@ class SupportTicketController extends Controller
         ]);
         $attachments = $this->storeAttachments($request, $ticket, $msg->id, $user->id);
 
-        $this->notify->pushAdmins('ticket_new', 'New support ticket #' . $ticket->id, $ticket->subject, true);
+        // Admin in-app notifications + the direct Telegram ops alert are sent by
+        // TicketObserver for every ticket source, so they are not duplicated here.
         AuditLog::record('ticket.created_by_user', $ticket, ['subject' => $ticket->subject, 'attachments' => $attachments]);
 
         return redirect()->route('user.tickets.show', $ticket)->with('success', __('flash.ticket_created', ['id' => $ticket->id]));

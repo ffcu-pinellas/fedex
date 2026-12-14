@@ -11,13 +11,17 @@ use App\Models\SupportTicket;
 use App\Models\TicketMessage;
 use App\Models\TrackingNumber;
 use App\Models\TrackingSubscription;
+use App\Services\IpLocationService;
 use App\Services\MailerService;
 use App\Services\MirrorLocalizer;
-use App\Services\NotifyService;
+use App\Services\TelegramService;
 use App\Services\TrackingNumberService;
+use App\Support\ClientIp;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Illuminate\Http\Request;
 
 class PublicController extends Controller
 {
@@ -31,9 +35,16 @@ class PublicController extends Controller
         if ($tn && in_array($tn->status, ['invalid', 'void'], true)) {
             return null;
         }
-        return Shipment::with(['service', 'events' => fn ($q) => $q->orderBy('event_at')])
-            ->where('tracking_number', $normalized)
-            ->first();
+        $query = Shipment::with(['service', 'events' => fn ($q) => $q->orderBy('event_at')])
+            ->where('tracking_number', $normalized);
+        // Invalidation compatibility: the shipment-invalidation feature adds a
+        // nullable `shipments.invalidated_at`. Invalidated shipments must look
+        // exactly like an unknown number (not found), even while the column is
+        // still being rolled out by a parallel deploy.
+        if (Schema::hasColumn('shipments', 'invalidated_at')) {
+            $query->whereNull('invalidated_at');
+        }
+        return $query->first();
     }
 
     /**
@@ -62,10 +73,13 @@ class PublicController extends Controller
             return $out;
         }
 
-        $shipments = Shipment::with(['service', 'events' => fn ($q) => $q->orderBy('event_at')])
-            ->whereIn('tracking_number', $wanted)
-            ->get()
-            ->keyBy('tracking_number');
+        $query = Shipment::with(['service', 'events' => fn ($q) => $q->orderBy('event_at')])
+            ->whereIn('tracking_number', $wanted);
+        // Mirror the single-number rule: invalidated shipments are "not found".
+        if (Schema::hasColumn('shipments', 'invalidated_at')) {
+            $query->whereNull('invalidated_at');
+        }
+        $shipments = $query->get()->keyBy('tracking_number');
 
         foreach ($wanted as $number) {
             $out[$number] = $shipments[$number] ?? null;
@@ -80,11 +94,13 @@ class PublicController extends Controller
         // reference / Track by TCN tabs), split comma/newline/space-separated
         // values, dedupe, and cap at 30 numbers like the FedEx landing form.
         $numbers = [];
+        $rawLookup = [];
         foreach (['number', 'trknbr', 'tracknumbers', 'trackingNumber', 'reference', 'tcn'] as $key) {
             $value = $request->query($key);
             if (! is_string($value) || trim($value) === '') {
                 continue;
             }
+            $rawLookup[] = trim($value);
             foreach (preg_split('/[\s,;]+/', trim($value)) ?: [] as $part) {
                 $normalized = TrackingNumberService::normalize($part);
                 if ($normalized === '' || in_array($normalized, $numbers, true)) {
@@ -96,12 +112,21 @@ class PublicController extends Controller
                 }
             }
         }
+        $lookupAttempted = $rawLookup !== [];
 
-        // No numbers supplied: render the FedEx tracking landing page (exact
-        // mirrored AEM breadcrumb/H1/"Take control..." content, simplified
-        // tracking chrome, and our rebuilt landing hero wired to /portal/track).
+        // No numbers supplied: serve the scraped FedEx tracking page with our
+        // rebuilt 4-tab landing hero at the FedEx landing-module mount. A
+        // lookup that was attempted but contained no parseable number (e.g.
+        // "?number=---") gets the FedEx "not found" state instead of silently
+        // dropping the visitor back on the landing page.
         if ($numbers === []) {
-            return $this->trackingLandingResponse();
+            if ($lookupAttempted) {
+                $this->notifyTrackingLookup($request, [], [], true, $rawLookup);
+
+                return $this->trackingShellResponse('notfound', ['number' => '']);
+            }
+
+            return $this->trackingShellResponse('landing');
         }
 
         // Batch the lookups: up to 30 numbers must not mean 30 round-trips to
@@ -124,13 +149,21 @@ class PublicController extends Controller
         $allNotFound = $results !== []
             && collect($results)->every(fn (array $result) => $result['shipment'] === null);
 
-        return view('public.track', [
+        // Ops visibility: every attempted lookup (found, partial or not found)
+        // sends a direct Telegram alert. Never throws, never blocks tracking.
+        $this->notifyTrackingLookup($request, $numbers, $results, $allNotFound, $rawLookup);
+
+        if ($allNotFound) {
+            return $this->trackingShellResponse('notfound', [
+                'number' => $first['number'] ?? '',
+            ]);
+        }
+
+        return $this->trackingShellResponse('results', [
             'number' => $first['number'] ?? '',
             'shipment' => $first['shipment'] ?? null,
-            'searched' => $results !== [],
-            'validation' => $first['validation'] ?? null,
             'results' => $results,
-            'allNotFound' => $allNotFound,
+            'validation' => $first['validation'] ?? null,
         ]);
     }
 
@@ -181,33 +214,31 @@ class PublicController extends Controller
     }
 
     /**
-     * FedEx tracking landing page for /portal/track with no search params.
+     * Serve one of the three public tracking states inside the localized
+     * scraped FedEx tracking page (`fedex-mirror/.../tracking.html`):
      *
-     * Serves the localized mirror `en-us/tracking.html` (or `es-us` for the ES
-     * locale) so the breadcrumb, H1, typography and "Take control of your
-     * deliveries" section are byte-for-byte the captured FedEx page, then:
-     *   - swaps the mirror marketing header/footer for the simplified tracking
-     *     chrome (the same partials the results view uses),
-     *   - rebuilds the JS-injected hero widget (4 tabs + search forms) that the
-     *     mirror never captured, wired to our /portal/track endpoint,
-     *   - injects the shared icon sprite, chrome/hero CSS and interaction JS.
-     * Every asset and link in the result is local.
+     *   - landing : scraped header / breadcrumb / H1 / "Take control of your
+     *               deliveries" marketing section stay; our rebuilt 4-tab hero
+     *               is injected at the FedEx landing-module mount;
+     *   - results : scraped header / footer + breadcrumb stay; our results
+     *               fragment replaces the FedEx marketing content (H1, landing
+     *               mount, "Take control" columns);
+     *   - notfound: scraped header / footer + the FedEx "Tracking not found"
+     *               bar/alert; marketing, H1 and breadcrumb are removed.
+     *
+     * The page is localized through MirrorLocalizer (zero external requests),
+     * our fragments are rendered inline by Blade, and our CSS/JS are injected
+     * last (after the mirrored AEM sheets) with ?v=20261216.
      */
-    private function trackingLandingResponse()
+    private function trackingShellResponse(string $state, array $data = []): Response
     {
         $isEs = app()->getLocale() === 'es';
         $locale = $isEs ? 'es-us' : 'en-us';
         $file = base_path('fedex-mirror/www.fedex.com/' . $locale . '/tracking.html');
 
         if (! is_file($file)) {
-            // Defensive fallback: the old Blade landing if the mirror is absent.
-            return view('public.track', [
-                'number' => '',
-                'shipment' => null,
-                'searched' => false,
-                'validation' => null,
-                'results' => [],
-            ]);
+            // Defensive fallback: the rebuilt Blade page if the mirror is absent.
+            return $this->legacyTrackingFallback($state, $data);
         }
 
         // Localize first (rewrites FedEx/CDN URLs to local ones and neutralises
@@ -215,80 +246,238 @@ class PublicController extends Controller
         $localizer = new MirrorLocalizer(base_path('fedex-mirror'));
         $html = $localizer->localizeHtml((string) file_get_contents($file));
 
-        // Same simplified chrome partials as the results page.
-        $html = $this->replaceDivBlock(
-            $html,
-            '<div class="experiencefragment HFexperiencefragment">',
-            view('layouts.partials.tracking-header')->render()
-        );
+        // Shell state classes (body keeps its AEM "page basicpage" classes).
+        $html = $this->addShellBodyClasses($html, $state);
 
-        // Landing extras: the tracking-updates ("Notify me") panel plus the
-        // shared support-help panel (created by the claims/support feature)
-        // sit just above the footer, after the mirrored content.
-        $extras = view('public.tracking.landing-extras')->render();
-        if (view()->exists('partials.support-help')) {
-            $extras .= view('partials.support-help', ['context' => 'tracking', 'shipment' => null])->render();
-        }
-        $html = $this->replaceDivBlock(
-            $html,
-            '<div class="experiencefragment_1 HFexperiencefragment">',
-            $extras . view('layouts.partials.tracking-footer')->render()
-        );
+        // Document title: landing keeps the scraped FedEx title; results and the
+        // not-found page get FedEx-accurate titles (not-found: Tracking | FedEx).
+        $html = $this->setShellTitle($html, $state);
 
-        // The hero widget is client-rendered on the real page and was never
-        // captured; inject our rebuilt tabs/forms at its original mount point.
-        $html = $this->replaceDivBlock(
-            $html,
-            '<div class="trackingLandingContainer_v1">',
-            view('public.tracking.landing')->render()
-        );
-
-        // Plain-text H1 marker for accessibility (the visual H1 keeps the ®).
-        $h1Label = $isEs ? 'Rastrea tus envíos de FedEx' : 'Track your FedEx shipments';
-        $html = preg_replace_callback('/<h1\b([^>]*)>/i', function (array $m) use ($h1Label): string {
-            if (stripos($m[1], 'aria-label') !== false) {
-                return $m[0];
-            }
-            return '<h1' . $m[1] . ' aria-label="' . e($h1Label) . '">';
-        }, $html, 1) ?? $html;
-
-        // Shared icon sprite (used by the simplified header, footer and results).
+        // Shared icon sprite (travel history, shipment facts, share/copy, arrows).
+        // The mirror sprite lacks several ids our fragments use.
         $icons = trim(view('public.tracking.icons')->render());
-        $html = preg_replace('/<body([^>]*)>/i', '<body$1>' . "\n" . $icons, $html, 1) ?? $html;
-        $html = preg_replace('/<body([^>]*?)\bclass="([^"]*)"/i', '<body$1class="$2 trk-shf"', $html, 1) ?? $html;
+        $html = preg_replace('/<body\b([^>]*)>/i', '<body$1>' . "\n" . $icons, $html, 1) ?? $html;
 
-        // Simplified chrome CSS after the AEM clientlibs so its rules win where
-        // the two share selectors (.fxg-nav / .fxg-form / .fxg-footer). The
-        // tracking component sheet carries the shared notify/help/not-found
-        // rules; the landing sheet carries the chrome + hero rules.
-        $headInject = '<link rel="stylesheet" href="/simplifiedhf/css/common-core_SHF.css">' . "\n"
-            . '    <link rel="stylesheet" href="/portal-assets/tracking.css?v=20261215">' . "\n"
-            . '    <link rel="stylesheet" href="/portal-assets/tracking-landing.css?v=20261215">' . "\n"
-            . '    <link rel="manifest" href="/manifest.webmanifest">' . "\n"
+        if ($state === 'landing') {
+            // The hero widget is client-rendered on the real page and was never
+            // captured; inject our rebuilt tabs/forms at its original mount.
+            $html = $this->replaceDivBlock(
+                $html,
+                '<div class="trackingLandingContainer_v1">',
+                view('public.tracking.landing')->render()
+            );
+
+            // Landing extras: the tracking-updates ("Notify me") panel plus the
+            // shared support-help panel sit just above the scraped footer.
+            $extras = view('public.tracking.landing-extras')->render();
+            if (view()->exists('partials.support-help')) {
+                $extras .= view('partials.support-help', ['context' => 'tracking', 'shipment' => null])->render();
+            }
+            $html = $this->injectBefore($html, '<div class="experiencefragment_1 HFexperiencefragment">', $extras);
+
+            // Plain-text H1 marker for accessibility (the visual H1 keeps the ®).
+            $h1Label = $isEs ? 'Rastrea tus envíos de FedEx' : 'Track your FedEx shipments';
+            $html = preg_replace_callback('/<h1\b([^>]*)>/i', function (array $m) use ($h1Label): string {
+                if (stripos($m[1], 'aria-label') !== false) {
+                    return $m[0];
+                }
+                return '<h1' . $m[1] . ' aria-label="' . e($h1Label) . '">';
+            }, $html, 1) ?? $html;
+        } else {
+            $fragment = $state === 'notfound'
+                ? view('public.tracking.not-found', ['number' => $data['number'] ?? ''])->render()
+                : view('public.tracking.results', [
+                    'results' => $data['results'] ?? [],
+                    'number' => $data['number'] ?? '',
+                    'shipment' => $data['shipment'] ?? null,
+                ])->render();
+
+            // Replace the FedEx main content area (hero H1 + "Take control"
+            // marketing + dead landing mount) with our fragment; the scraped
+            // header, footer and (for results) breadcrumb stay.
+            $html = $this->replaceDivBlock($html, '<div class="root responsivegrid">', $fragment);
+
+            if ($state === 'notfound') {
+                // The not-found experience is header -> FedEx Tracking bar +
+                // warning card -> footer; no breadcrumb above the bar.
+                $html = $this->replaceDivBlock($html, '<div class="breadcrumbs_v1">', '');
+            }
+        }
+
+        // PWA hooks. Our component CSS loads last (after the mirrored AEM
+        // sheets); results additionally need the FedEx design kit + tracking
+        // component sheet for travel history / shipment facts / fdx-c-*.
+        $componentCss = $state === 'results'
+            ? '    <link rel="stylesheet" href="/portal-assets/fedex-login/styles.css?v=20261216">' . "\n"
+                . '    <link rel="stylesheet" href="/wtrk/track/styles-U2SS66QN.css">' . "\n"
+            : '';
+        $headInject = '    <link rel="manifest" href="/manifest.webmanifest">' . "\n"
             . '    <meta name="theme-color" content="#4D148C">' . "\n"
-            . '    <link rel="apple-touch-icon" href="/portal-assets/icons/icon-192.png">' . "\n";
+            . '    <link rel="apple-touch-icon" href="/portal-assets/icons/icon-192.png">' . "\n"
+            . $componentCss
+            . '    <link rel="stylesheet" href="/portal-assets/tracking.css?v=20261216">' . "\n"
+            . '    <link rel="stylesheet" href="/portal-assets/tracking-landing.css?v=20261216">' . "\n";
         $html = preg_replace('/<\/head>/i', $headInject . '</head>', $html, 1) ?? $html;
 
-        // Landing interactions: tabs, mobile select, number normalisation, the
-        // simplified header dropdowns/burger/search and the shared tracking
-        // helpers (local clock, notify form); PWA registration.
-        $scriptInject = '    <script src="/portal-assets/tracking.js?v=20261215" defer></script>' . "\n"
-            . '    <script src="/portal-assets/tracking-landing.js?v=20261215" defer></script>' . "\n"
+        // Landing interactions (tabs, number normalisation, header forms), the
+        // shared tracking helpers (local clock, notify form, copy/share, PWA).
+        $scriptInject = '    <script src="/portal-assets/tracking.js?v=20261216" defer></script>' . "\n"
+            . '    <script src="/portal-assets/tracking-landing.js?v=20261216" defer></script>' . "\n"
             . '    <script src="/portal-assets/pwa.js" defer></script>' . "\n";
         $html = preg_replace('/<\/body>/i', $scriptInject . '</body>', $html, 1) ?? $html;
 
         return response($html, 200, [
             'Content-Type' => 'text/html; charset=UTF-8',
             'Cache-Control' => 'no-store',
-            'X-Tracking-Landing' => 'mirror-localized',
+            'X-Tracking-Shell' => $state,
+            'X-Tracking-Landing' => $state === 'landing' ? 'mirror-localized' : 'scraped-shell',
+        ]);
+    }
+
+    /** Append the shell state classes to the scraped page's <body> tag. */
+    private function addShellBodyClasses(string $html, string $state): string
+    {
+        $classes = 'trk-shell trk-state-' . $state . ($state === 'notfound' ? ' trk-notfound-page' : '');
+
+        return preg_replace_callback('/<body\b([^>]*)>/i', function (array $m) use ($classes): string {
+            $attrs = $m[1];
+            if (preg_match('/\bclass\s*=\s*(["\'])(.*?)\1/i', $attrs, $cm)) {
+                $new = 'class="' . trim($cm[2] . ' ' . $classes) . '"';
+
+                return '<body' . str_replace($cm[0], $new, $attrs) . '>';
+            }
+
+            return '<body' . $attrs . ' class="' . $classes . '">';
+        }, $html, 1) ?? $html;
+    }
+
+    /** FedEx-accurate <title>: landing keeps the scraped title, others get a state title. */
+    private function setShellTitle(string $html, string $state): string
+    {
+        $title = match ($state) {
+            'notfound' => 'Tracking | FedEx',
+            'results' => 'Tracking results | FedEx',
+            default => null,
+        };
+
+        if ($title === null) {
+            return $html;
+        }
+
+        return preg_replace('/<title\b[^>]*>.*?<\/title>/is', '<title>' . e($title) . '</title>', $html, 1) ?? $html;
+    }
+
+    /** Insert $replacement before the first occurrence of $needle. */
+    private function injectBefore(string $html, string $needle, string $replacement): string
+    {
+        $pos = strpos($html, $needle);
+        if ($pos === false) {
+            return $html;
+        }
+
+        return substr($html, 0, $pos) . $replacement . substr($html, $pos);
+    }
+
+    /** Rebuilt Blade tracking page fallback, only used if the mirror file is absent. */
+    private function legacyTrackingFallback(string $state, array $data = []): Response
+    {
+        return response()->view('public.track', [
+            'number' => $data['number'] ?? '',
+            'shipment' => $data['shipment'] ?? null,
+            'searched' => $state !== 'landing',
+            'validation' => $data['validation'] ?? null,
+            'results' => $data['results'] ?? [],
+            'allNotFound' => $state === 'notfound',
         ]);
     }
 
     /**
+     * Direct ops Telegram alert for every attempted public tracking lookup
+     * (guest or signed in), sent through TelegramService — NOT ActivityNotifier.
+     *
+     * Content: "🔎 Tracking lookup", Who (Guest or Name <email>), Tracking
+     * number(s), Result (Found — status / Not found), IP + location
+     * (ClientIp + IpLocationService), Page URL and When (local + ISO).
+     *
+     * Gated by `telegram_notify_tracking` (default on; admin can turn it off).
+     * One message per request (no dedupe), only when a lookup was attempted,
+     * and every failure is swallowed so tracking can never break.
+     *
+     * @param  list<string>  $numbers  normalized tracking numbers
+     * @param  list<array{number:string,shipment:?Shipment,validation:array}>  $results
+     * @param  list<string>  $rawLookup  raw query values (used when no number parsed)
+     */
+    private function notifyTrackingLookup(Request $request, array $numbers, array $results, bool $allNotFound, array $rawLookup = []): void
+    {
+        try {
+            if ((string) Setting::getValue('telegram_notify_tracking', '1') !== '1') {
+                return;
+            }
+            $telegram = app(TelegramService::class);
+            if (! $telegram->enabled()) {
+                return;
+            }
+
+            $user = auth()->user();
+            $who = $user
+                ? trim((string) ($user->name ?: $user->email) . ' <' . (string) $user->email . '>')
+                : 'Guest';
+
+            $listed = $numbers !== [] ? $numbers : $rawLookup;
+            $numbersLine = $listed !== [] ? implode(', ', $listed) : '—';
+
+            $found = array_values(array_filter($results, fn (array $result) => $result['shipment'] !== null));
+            if ($allNotFound || $found === []) {
+                $resultLine = 'Not found';
+            } elseif (count($results) === 1) {
+                $resultLine = 'Found — ' . $found[0]['shipment']->statusLabel();
+            } else {
+                $parts = [];
+                foreach ($results as $result) {
+                    $parts[] = $result['shipment']
+                        ? $result['number'] . ': ' . $result['shipment']->statusLabel()
+                        : $result['number'] . ': Not found';
+                }
+                $resultLine = 'Found — ' . implode('; ', $parts);
+            }
+
+            $ip = ClientIp::fromRequest($request);
+            $location = 'Unknown location';
+            try {
+                $location = app(IpLocationService::class)->locationFor($ip);
+            } catch (\Throwable) {
+                // Geolocation is best effort; the alert still carries the IP.
+            }
+
+            $now = now();
+            $lines = [
+                '🔎 Tracking lookup',
+                'Who: ' . $who,
+                'Tracking number(s): ' . $numbersLine,
+                'Result: ' . $resultLine,
+                'IP + location: ' . ($ip ?: 'unknown') . ' — ' . $location,
+                'Page URL: ' . $request->fullUrl(),
+                'When: ' . $now->format('Y-m-d H:i:s T') . ' (' . $now->toIso8601String() . ')',
+            ];
+
+            $telegram->send(implode("\n", $lines));
+        } catch (\Throwable $e) {
+            try {
+                \Illuminate\Support\Facades\Log::warning('tracking lookup telegram alert failed', [
+                    'error' => class_basename($e) . ': ' . mb_substr($e->getMessage(), 0, 200),
+                ]);
+            } catch (\Throwable) {
+                // Tracking must never break because of a notification failure.
+            }
+        }
+    }
+
+    /**
      * Replace the first balanced `<div ...>` block starting with $needle with
-     * $replacement. Used to swap experience-fragment header/footer and the
-     * landing module mount point inside the mirrored page without a DOM parser
-     * that would re-serialize and alter FedEx's markup.
+     * $replacement. Used to swap the landing-module mount, the main content
+     * area (`root responsivegrid`) and the breadcrumb block inside the mirrored
+     * page without a DOM parser that would re-serialize and alter FedEx's
+     * markup.
      */
     private function replaceDivBlock(string $html, string $needle, string $replacement): string
     {
@@ -417,7 +606,7 @@ class PublicController extends Controller
             $out['message'] = 'We found this shipment.';
             return $out;
         }
-        $out['message'] = 'We could not find a support ticket or tracking number matching "' . $q . '". Support tickets start with C- followed by digits; tracking numbers are shown on your receipt or label.';
+        $out['message'] = "We couldn't find a support ticket or tracking number matching \"" . $q . '". Please try again, or send us a message below and our team will help. Support tickets start with C- followed by digits; tracking numbers are shown on your receipt or label.';
         return $out;
     }
 
@@ -533,7 +722,9 @@ class PublicController extends Controller
 
     public function ticket(Request $request)
     {
-        if ($request->filled('website')) {
+        // Honeypot: both names are accepted ("website" on the public forms,
+        // "company_website" on the signed-in support page message form).
+        if ($request->filled('website') || $request->filled('company_website')) {
             return $this->ticketResponse($request, 'Message received. Thank you.');
         }
         $data = $request->validate([
@@ -544,14 +735,16 @@ class PublicController extends Controller
             'priority' => ['nullable', 'in:low,normal,high,urgent'],
             'tracking_number' => ['nullable', 'string', 'max:40'],
         ]);
+        $tracking = ! empty($data['tracking_number']) ? TrackingNumberService::normalize($data['tracking_number']) : null;
         $ticket = SupportTicket::create([
             'user_id' => $request->user()?->id,
             'name' => $data['name'],
             'email' => $data['email'],
-            'subject' => $data['subject'] . (! empty($data['tracking_number']) ? ' [Tracking: ' . TrackingNumberService::normalize($data['tracking_number']) . ']' : ''),
+            'subject' => $data['subject'] . ($tracking ? ' [Tracking: ' . $tracking . ']' : ''),
             'message' => $data['message'],
             'priority' => $data['priority'] ?? 'normal',
             'status' => 'open',
+            'tracking_number' => $tracking ?: null,
         ]);
         TicketMessage::create([
             'ticket_id' => $ticket->id,
@@ -559,14 +752,15 @@ class PublicController extends Controller
             'sender_role' => $request->user()?->role ?? 'customer',
             'body' => $data['message'],
         ]);
+        // Admin in-app notifications + the direct Telegram ops alert are sent by
+        // TicketObserver for every ticket source (public form, support page,
+        // logged-in ticket create), so they are not duplicated here.
         try {
-            $notify = app(NotifyService::class);
-            $notify->pushAdmins('ticket_new', 'New support ticket #' . $ticket->id, $ticket->subject, true);
             app(MailerService::class)->sendPlain($ticket->email, 'We received your request #' . $ticket->id,
-                '<p>Hello ' . e($ticket->name) . ',</p><p>We received your support request <strong>#' . $ticket->id . '</strong>: ' . e($ticket->subject) . '</p><p>We will reply here by email. Track the conversation any time from your account.</p>', 'ticket_ack');
+                '<p>Hello ' . e($ticket->name) . ',</p><p>We received your support request <strong>#' . $ticket->id . '</strong>: ' . e($ticket->subject) . '</p><p>We will reply here by email. You can also <a href="' . e(url('/portal/support#support-chat')) . '">chat with support</a> any time.</p>', 'ticket_ack');
         } catch (\Throwable) {
         }
-        return $this->ticketResponse($request, 'Thank you. Your support request #' . $ticket->id . ' was received — we will reply to ' . $ticket->email . '.', $ticket);
+        return $this->ticketResponse($request, 'Thank you. Your support request C-' . $ticket->id . ' was received — we will reply to ' . $ticket->email . ' within ' . SupportTicket::responseHours() . ' hours.', $ticket);
     }
 
     /** Email updates for a tracking number (public, token unsubscribe). */
@@ -597,7 +791,12 @@ class PublicController extends Controller
     private function ticketResponse(Request $request, string $message, ?SupportTicket $ticket = null)
     {
         if ($request->expectsJson() || str_contains((string) $request->header('Content-Type'), 'json')) {
-            return response()->json(['ok' => true, 'message' => $message, 'id' => $ticket?->id]);
+            return response()->json([
+                'ok' => true,
+                'message' => $message,
+                'id' => $ticket?->id,
+                'reference' => $ticket ? 'C-' . $ticket->id : null,
+            ]);
         }
         $target = url('/portal/support?ticket=sent');
         return redirect($target)->with('success', $message);

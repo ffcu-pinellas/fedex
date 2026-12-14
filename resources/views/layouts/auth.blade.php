@@ -99,7 +99,7 @@ main#main:focus{outline:none}
 @include('layouts.partials.fedex-footer')
 @include('layouts.partials.fedex-footer-bottom')
 @include('layouts.partials.language-switcher')
-<script src="/portal-assets/fedex-bridge.js?v=20261214b" defer></script>
+<script src="/portal-assets/fedex-bridge.js?v=20261216b" defer></script>
 @stack('scripts')
 </body>
 </html>

@@ -1,0 +1,95 @@
+/* Two-way support chat: support page widget, floating Ava "Talk to support"
+   panel, inline lookup contact form and the staff inbox helpers. */
+
+/* ---------- Support page chat card ---------- */
+.support-chat-card { max-width: 960px; margin: 0 auto 20px; }
+.sc-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.sc-head h2 { margin: 0; color: var(--purple-dark, #4d148c); }
+.sc-promise { margin: 6px 0 0; font-size: 13.5px; color: #370d68; font-weight: 600; }
+.sc-identity { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; margin: 6px 0 10px; }
+.sc-identity label { display: block; font-size: 12.5px; font-weight: 600; color: #4a4a4a; }
+.sc-identity input { width: 100%; margin-top: 4px; box-sizing: border-box; }
+.sc-identity-hint { grid-column: 1 / -1; margin: 0; }
+.sc-messages { display: flex; flex-direction: column; gap: 10px; max-height: 380px; overflow-y: auto; padding: 14px; border: 1px solid #e3e3ea; border-radius: 10px; background: #faf9fc; -webkit-overflow-scrolling: touch; }
+.sc-messages:empty { display: none; }
+.sc-empty { margin: 10px 0 2px; padding: 14px; border: 1px dashed #d8d5e4; border-radius: 10px; background: #fbfaff; color: #555; font-size: 13.5px; }
+.sc-msg { max-width: 86%; padding: 10px 14px; border-radius: 16px; font-size: 14px; line-height: 1.5; box-shadow: 0 1px 2px rgba(0, 0, 0, .05); overflow-wrap: anywhere; }
+.sc-msg-body { white-space: pre-wrap; }
+.sc-msg-meta { margin-top: 4px; font-size: 11.5px; opacity: .72; }
+.sc-msg.customer { align-self: flex-end; background: #4d148c; color: #fff; border-bottom-right-radius: 5px; }
+.sc-msg.admin { align-self: flex-start; background: #fff; color: #1a202c; border: 1px solid #e3e3ea; border-bottom-left-radius: 5px; }
+.sc-msg.system { align-self: center; background: #f0ecf8; color: #4d148c; font-size: 12.5px; text-align: center; }
+.sc-msg.admin .sc-msg-meta { color: #6b6b7b; }
+.sc-form { display: flex; gap: 10px; align-items: flex-end; margin-top: 12px; }
+.sc-form textarea { flex: 1; min-height: 46px; resize: vertical; margin: 0; font-family: inherit; font-size: 14px; line-height: 1.45; }
+.sc-form .btn { flex: 0 0 auto; min-height: 46px; }
+.sc-form .btn[disabled] { opacity: .6; cursor: default; }
+.sc-error { margin: 8px 0 0; color: #b3261e; font-weight: 600; }
+.sc-note { margin: 10px 0 0; color: #666; }
+.sc-hp { position: absolute !important; left: -9999px !important; width: 1px !important; height: 1px !important; opacity: 0 !important; pointer-events: none !important; }
+
+/* ---------- Inline contact form (lookup failure) ---------- */
+.sc-contact { margin-top: 14px; padding: 16px 18px; border: 1px solid #e3e3ea; border-left: 5px solid #ff6200; border-radius: 10px; background: #fff; }
+.sc-contact h3 { margin: 0 0 4px; color: #370d68; font-size: 18px; }
+.sc-contact-intro { margin: 0 0 10px; font-size: 13.5px; color: #4a4a4a; }
+.sc-contact-form { display: flex; flex-direction: column; gap: 10px; }
+.sc-contact-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.sc-contact-form label { display: block; font-size: 12.5px; font-weight: 600; color: #4a4a4a; }
+.sc-contact-form input, .sc-contact-form textarea { width: 100%; margin-top: 4px; box-sizing: border-box; }
+.sc-contact-form textarea { min-height: 96px; resize: vertical; }
+.sc-contact-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 2px; }
+.sc-contact-success { padding: 12px 14px; border: 1px solid #b7e2c3; border-radius: 8px; background: #f1fbf4; color: #14532d; }
+.sc-contact-success h4 { margin: 0 0 4px; font-size: 15px; }
+.sc-contact-success p { margin: 4px 0 0; font-size: 13.5px; overflow-wrap: anywhere; }
+.sc-contact-success .sc-ref { display: inline-block; margin-top: 6px; padding: 3px 9px; border-radius: 999px; background: #4d148c; color: #fff; font-weight: 700; font-size: 12.5px; letter-spacing: .02em; }
+
+/* ---------- Floating support chat panel (fallback when Ava is absent) ---------- */
+.sc-panel { position: fixed; right: 24px; bottom: 24px; z-index: 99998; width: 390px; height: 540px; max-width: calc(100vw - 24px); max-height: calc(100vh - 90px); background: #fff; border-radius: 24px; box-shadow: 0 20px 40px rgba(0, 0, 0, .22); overflow: hidden; display: none; font-family: FedExSans, Arial, sans-serif; color: #232323; }
+.sc-panel.open { display: block; }
+.sc-panel .sc-ava-support { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.sc-panel-close { position: absolute; top: 10px; right: 12px; z-index: 2; background: none; border: 0; color: #fff; font-size: 24px; line-height: 1; cursor: pointer; }
+
+/* ---------- Ava ("Talk to support") support mode inside #fxg-support-panel ---------- */
+#fxg-support-panel[data-sc-mode="support"] { background: #fff; }
+.sc-ava-support { position: absolute; inset: 0; display: flex; flex-direction: column; background: #fff; font-family: FedExSans, Arial, sans-serif; color: #232323; overflow: hidden; }
+.sc-ava-head { display: flex; align-items: center; gap: 12px; padding: 16px 18px; background: linear-gradient(135deg, #4d148c, #6e329c); color: #fff; flex: 0 0 auto; }
+.sc-ava-avatar { position: relative; width: 42px; height: 42px; border-radius: 50%; background: #ff6200; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 19px; border: 2px solid rgba(255, 255, 255, .5); flex-shrink: 0; }
+.sc-ava-dot { position: absolute; bottom: 0; right: 0; width: 11px; height: 11px; background: #28a745; border: 2px solid #fff; border-radius: 50%; }
+.sc-ava-title { font-size: 15.5px; font-weight: 700; line-height: 1.2; }
+.sc-ava-sub { font-size: 11.5px; color: rgba(255, 255, 255, .78); }
+.sc-ava-close { margin-left: auto; background: none; border: 0; color: #fff; font-size: 24px; cursor: pointer; line-height: 1; padding: 0 2px; }
+.sc-ava-body { flex: 1 1 auto; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; -webkit-overflow-scrolling: touch; }
+.sc-ava-promise { flex: 0 0 auto; padding: 9px 12px; border-radius: 10px; background: #f3eefb; color: #370d68; font-size: 12.5px; font-weight: 600; line-height: 1.4; }
+.sc-ava-body .sc-messages { max-height: none; overflow: visible; border: 0; background: transparent; padding: 0; gap: 10px; }
+.sc-ava-body .sc-empty { margin: 0; padding: 12px; font-size: 13px; }
+.sc-ava-body .sc-msg { font-size: 13.5px; padding: 9px 13px; max-width: 90%; }
+.sc-ava-identity { flex: 0 0 auto; margin: 0; padding: 8px 14px 0; border-top: 1px solid #eee; grid-template-columns: 1fr; gap: 6px; }
+.sc-ava-identity input { padding: 7px 10px; font-size: 13px; }
+.sc-ava-form { flex: 0 0 auto; margin: 0; padding: 10px 14px 12px; align-items: flex-end; }
+.sc-ava-form textarea { min-height: 42px; max-height: 110px; padding: 9px 12px; border: 1px solid #dcd9e6; border-radius: 14px; font-size: 13.5px; }
+.sc-ava-form .btn { min-height: 42px; padding: 8px 16px; }
+.sc-ava-support .sc-error { padding: 0 14px 8px; margin: 0; font-size: 12.5px; }
+.sc-ava-support .sc-note { display: none; }
+.sc-ava-identity[hidden], .sc-identity[hidden] { display: none !important; }
+
+/* ---------- Staff inbox helpers ---------- */
+.sc-admin-meta { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: 13px; color: #555; }
+.sc-admin-meta b { color: #232323; }
+.sc-unread { display: inline-block; min-width: 20px; padding: 1px 7px; border-radius: 999px; background: #ff6200; color: #fff; font-size: 11.5px; font-weight: 700; text-align: center; }
+.sc-unread.zero { background: #e6e4ee; color: #555; }
+.sc-thread-card { max-width: 900px; }
+.sc-reply-form textarea { width: 100%; box-sizing: border-box; min-height: 110px; margin-top: 4px; }
+.sc-reply-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+.sc-msg-admin-meta { font-size: 12px; color: #6b6b7b; margin-top: 4px; }
+.sc-admin-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.sc-truncate { max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-pill-open { background: #e8f2ff; color: #1d4ed8; }
+.sc-pill-closed { background: #eceaea; color: #555; }
+
+@media (max-width: 720px) {
+  .sc-identity, .sc-contact-row { grid-template-columns: 1fr; }
+  .sc-form { flex-direction: column; align-items: stretch; }
+  .sc-form .btn { width: 100%; }
+  .sc-panel { right: 12px; bottom: 12px; width: calc(100vw - 24px); height: 70vh; }
+  .sc-truncate { max-width: 220px; }
+}

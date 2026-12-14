@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="/etc.clientlibs/fedex-core/clientlibs/clientlib-base-aem.min.9ced7f1ab0330d5b64423b5131368f70.css">
 <link rel="stylesheet" href="/etc.clientlibs/fedex-core/clientlibs/clientlib-dependencies.min.6ef67b4a2125cd92e76e16eabe89393c.css">
 <link rel="stylesheet" href="/portal-assets/portal.css?v=20261214b">
+<link rel="stylesheet" href="/portal-assets/support-chat.css?v=20261214a">
 @stack('styles')
 </head>
 <body>
@@ -38,8 +39,29 @@
 @include('layouts.partials.fedex-footer')
 @include('layouts.partials.fedex-footer-bottom')
 @include('layouts.partials.language-switcher')
-<script src="/portal-assets/fedex-bridge.js?v=20261214b" defer></script>
+<script src="/portal-assets/fedex-bridge.js?v=20261216b" defer></script>
 <script src="/portal-assets/portal.js?v=20261214b" defer></script>
+@php
+  // Two-way support chat bootstrap: identity, endpoints, promise hours and copy
+  // for support-chat.js (support page widget + floating Ava "Talk to support" panel).
+  $supportChatUser = auth()->user();
+  $supportChatConfig = [
+    'user' => $supportChatUser ? ['name' => $supportChatUser->name, 'email' => $supportChatUser->email] : null,
+    'responseHours' => \App\Models\SupportTicket::responseHours(),
+    'tracking' => mb_substr((string) (request()->query('tracking') ?: request()->query('number') ?: ''), 0, 40),
+    'endpoints' => [
+      'state' => url('/portal/support/chat/state'),
+      'send' => url('/portal/support/chat/send'),
+      'poll' => url('/portal/support/chat/poll'),
+      'ticket' => url('/portal/support/ticket'),
+    ],
+    'csrf' => csrf_token(),
+    'token' => (string) (session('support_chat_token') ?: ''),
+    'i18n' => ['chat' => trans('support.chat'), 'contact' => trans('support.contact')],
+  ];
+@endphp
+<script type="application/json" id="support-chat-config">{!! json_encode($supportChatConfig, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}</script>
+<script src="/portal-assets/support-chat.js?v=20261214a" defer></script>
 @php
   $pwaI18n = [
     'install' => __('ship.pwa.install'), 'install_title' => __('ship.pwa.install_title'), 'install_copy' => __('ship.pwa.install_copy'),

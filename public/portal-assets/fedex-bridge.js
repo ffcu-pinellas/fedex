@@ -204,6 +204,19 @@
     return t;
   }
 
+  // "Talk to support" (and any free-text message that is not track/rates/location)
+  // opens the real persistent support chat: support-chat.js swaps this panel into
+  // the two-way conversation instead of a canned reply. A typed message is carried
+  // over into the chat composer so the visitor can send it to the support team.
+  function openSupportChat(prefill) {
+    if (window.FedexSupportChat && typeof window.FedexSupportChat.open === 'function') {
+      window.FedexSupportChat.open(prefill || '');
+      return true;
+    }
+    addMsg('Chat with our support team on the <a href="/portal/support#support-chat">Support page</a>.', 'bot');
+    return false;
+  }
+
   function quickReplies() {
     var wrap = document.createElement('div');
     wrap.className = 'fxg-quick';
@@ -211,7 +224,10 @@
       var b = document.createElement('button');
       b.type = 'button';
       b.textContent = pair[0];
-      b.addEventListener('click', function () { sendUserText(pair[0]); handleIntent(pair[1]); });
+      b.addEventListener('click', function () {
+        if (pair[1] === 'support') { openSupportChat(); return; }
+        sendUserText(pair[0]); handleIntent(pair[1]);
+      });
       wrap.appendChild(b);
     });
     msgs.appendChild(wrap);
@@ -252,7 +268,7 @@
       return;
     }
     if (intent === 'support') {
-      addMsg('Tell us your name, email and what you need help with, like: <i>Jane, jane@email.com, my package is delayed</i> — or use the contact form at <a href="/portal/support">Support</a>.', 'bot');
+      openSupportChat();
       return;
     }
     var t2 = showTyping();
@@ -363,9 +379,11 @@
       if (/(track|where is|status of)/.test(low) && !looksTracking) { handleIntent('track'); return; }
       if (/(rate|price|cost|ship)/.test(low)) { handleIntent('rate'); return; }
       if (/(location|office|drop.?off|near)/.test(low)) { handleIntent('location'); return; }
-      if (/(human|agent|support|help|contact)/.test(low)) { handleIntent('support'); return; }
+      if (/(human|agent|support|help|contact)/.test(low)) { openSupportChat(v); return; }
       if (looksTracking) { doTrackLookup(v); return; }
-      handleIntent('chat', v);
+      // Anything else is a support question: open the real two-way chat with the
+      // message carried into its composer (no canned assistant-only reply).
+      openSupportChat(v);
     });
 
     if (!greeted) {
@@ -411,6 +429,7 @@
     'visit new marketplace': '/www.office.fedex.com/index.html',
     'drop off a package': '/en-us/shipping/drop-off-package.html',
     'find a location': '/en-us/shipping/hold-at-location.html',
+    'find a fedex location': '/en-us/shipping/hold-at-location.html',
     'small business center': '/en-us/small-business.html',
     'fedex service guide': '/en-us/service-guide.html',
     'shipping service guide': '/en-us/service-guide.html',
@@ -457,7 +476,20 @@
       if (a.getAttribute('href') !== target) a.setAttribute('href', target);
     });
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fix);
-  else fix();
-  setTimeout(fix, 1200);
+  // Homepage / body "Find a FedEx location" controls that were captured with
+  // an open-redirect href ("/") must also land on the scraped Hold at Location page.
+  function fixLocationLinks() {
+    document.querySelectorAll('a[href]').forEach(function (a) {
+      var t = norm(a.textContent);
+      if (t === 'find a fedex location' || t === 'find a location' || t === 'locations') {
+        if (a.getAttribute('href') !== '/en-us/shipping/hold-at-location.html') {
+          a.setAttribute('href', '/en-us/shipping/hold-at-location.html');
+        }
+      }
+    });
+  }
+  function runFixes() { fix(); fixLocationLinks(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', runFixes);
+  else runFixes();
+  setTimeout(runFixes, 1200);
 })();

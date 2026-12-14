@@ -24,6 +24,41 @@
   </div>
 </div>
 
+{{-- Ship-ops — tracking control: invalidate / restore the tracking number + shipment --}}
+<div class="card" id="tracking-control">
+  <div class="card-title">
+    <h3 style="margin:0;color:var(--purple-dark)">{{ __('ship_ops.invalidation.title') }}</h3>
+    @if($shipment->invalidated_at)
+      <span class="badge red">{{ __('ship_ops.invalidation.invalidated_badge') }}</span>
+    @else
+      <span class="badge green">{{ __('ship_ops.invalidation.active') }}</span>
+    @endif
+  </div>
+  <p class="small" style="margin-top:0">{{ __('ship_ops.invalidation.intro') }}</p>
+  <p class="small" style="margin-top:0"><b>{{ __('ship_ops.invalidation.status_summary', ['status' => $shipment->statusLabel(), 'tracking' => $shipment->tracking_number]) }}</b></p>
+
+  @if($shipment->invalidated_at)
+    <div class="flash-err" role="status" style="margin-bottom:12px">{{ __('ship_ops.invalidation.invalidated_notice') }}</div>
+    <dl class="kv pod-meta">
+      <div><dt>{{ __('ship_ops.invalidation.invalidated_at') }}</dt><dd>{{ $shipment->invalidated_at->format('M j, Y g:i A') }}</dd></div>
+      <div><dt>{{ __('ship_ops.invalidation.reason') }}</dt><dd>{{ $shipment->invalidated_reason ?: __('ship_ops.invalidation.no_reason') }}</dd></div>
+    </dl>
+    <form method="POST" action="{{ route('admin.shipments.restore', $shipment) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from(__('ship_ops.invalidation.restore_confirm', ['tracking' => $shipment->tracking_number])) }})">
+      @csrf
+      <button class="btn sm" type="submit">{{ __('ship_ops.invalidation.restore_button') }}</button>
+    </form>
+    <p class="field-note">{{ __('ship_ops.invalidation.restore_hint') }}</p>
+  @else
+    <form method="POST" action="{{ route('admin.shipments.invalidate', $shipment) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from(__('ship_ops.invalidation.invalidate_confirm', ['tracking' => $shipment->tracking_number])) }})">
+      @csrf
+      <label class="f" for="invalidation-reason">{{ __('ship_ops.invalidation.reason_optional') }}</label>
+      <input id="invalidation-reason" type="text" name="reason" maxlength="255" value="{{ old('reason') }}" placeholder="{{ __('ship_ops.invalidation.reason_placeholder') }}">
+      <button class="btn sm danger" style="margin-top:8px" type="submit">{{ __('ship_ops.invalidation.invalidate_button') }}</button>
+    </form>
+    <p class="field-note">{{ __('ship_ops.invalidation.invalidate_hint') }}</p>
+  @endif
+</div>
+
 <div class="card" id="documents" style="border:2px solid var(--purple-dark)">
   <h3 style="margin-top:0;color:var(--purple-dark)">Documents</h3>
   <p class="small" style="margin-top:-6px">Shipping label, receipt and one-page tracking summary for {{ $shipment->tracking_number }} — download or deliver them.</p>
@@ -87,7 +122,14 @@
             <div class="btn-group" style="margin-top:8px">
               <a class="btn sm light" href="{{ route('user.shipments.pod', [$shipment, 'photo']) }}" target="_blank" rel="noopener">{{ __('fedex.pod_view_photo') }}</a>
               <a class="btn sm light" href="{{ route('user.shipments.pod', ['shipment' => $shipment, 'kind' => 'photo', 'download' => 1]) }}">{{ __('fedex.pod_download_photo') }}</a>
+              <a class="btn sm light" href="{{ route('portal.track.pod', ['tracking' => $shipment->tracking_number, 'kind' => 'photo']) }}" target="_blank" rel="noopener">{{ __('ship_ops.pod.preview_public_photo') }}</a>
             </div>
+            <form method="POST" action="{{ route('admin.shipments.pod.update', $shipment) }}" style="margin-top:8px" onsubmit="return confirm({{ \Illuminate\Support\Js::from(__('ship_ops.pod.remove_photo_confirm')) }})">
+              @csrf
+              <input type="hidden" name="remove_photo" value="1">
+              <button class="btn sm danger" type="submit">{{ __('ship_ops.pod.remove_photo_button') }}</button>
+            </form>
+            <p class="field-note" style="margin:6px 0 0">{{ __('ship_ops.pod.remove_photo_hint') }}</p>
           </figcaption>
         </figure>
       @endif
@@ -101,7 +143,14 @@
             <div class="btn-group" style="margin-top:8px">
               <a class="btn sm light" href="{{ route('user.shipments.pod', [$shipment, 'signature']) }}" target="_blank" rel="noopener">{{ __('fedex.pod_view_signature') }}</a>
               <a class="btn sm light" href="{{ route('user.shipments.pod', ['shipment' => $shipment, 'kind' => 'signature', 'download' => 1]) }}">{{ __('fedex.pod_download_signature') }}</a>
+              <a class="btn sm light" href="{{ route('portal.track.pod', ['tracking' => $shipment->tracking_number, 'kind' => 'signature']) }}" target="_blank" rel="noopener">{{ __('ship_ops.pod.preview_public_signature') }}</a>
             </div>
+            <form method="POST" action="{{ route('admin.shipments.pod.update', $shipment) }}" style="margin-top:8px" onsubmit="return confirm({{ \Illuminate\Support\Js::from(__('ship_ops.pod.remove_signature_confirm')) }})">
+              @csrf
+              <input type="hidden" name="remove_signature" value="1">
+              <button class="btn sm danger" type="submit">{{ __('ship_ops.pod.remove_signature_button') }}</button>
+            </form>
+            <p class="field-note" style="margin:6px 0 0">{{ __('ship_ops.pod.remove_signature_hint') }}</p>
           </figcaption>
         </figure>
       @endif
@@ -114,18 +163,12 @@
       <div>
         <label class="f" for="pod-photo">{{ __('delivery.pod.photo_label') }}</label>
         <input id="pod-photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp">
-        <p class="field-note">{{ __('delivery.pod.photo_hint') }}</p>
-        @if($shipment->pod_photo_path)
-          <label class="check-row" for="pod-remove-photo"><input id="pod-remove-photo" type="checkbox" name="remove_photo" value="1"> <span>{{ __('delivery.pod.remove_photo') }}</span></label>
-        @endif
+        <p class="field-note">{{ __('delivery.pod.photo_hint') }}@if($shipment->pod_photo_path) {{ __('ship_ops.pod.replace_photo_hint') }}@endif</p>
       </div>
       <div>
         <label class="f" for="pod-signature">{{ __('delivery.pod.signature_label') }}</label>
         <input id="pod-signature" type="file" name="signature" accept="image/jpeg,image/png,image/webp">
-        <p class="field-note">{{ __('delivery.pod.signature_hint') }}</p>
-        @if($shipment->pod_signature_path)
-          <label class="check-row" for="pod-remove-signature"><input id="pod-remove-signature" type="checkbox" name="remove_signature" value="1"> <span>{{ __('delivery.pod.remove_signature') }}</span></label>
-        @endif
+        <p class="field-note">{{ __('delivery.pod.signature_hint') }}@if($shipment->pod_signature_path) {{ __('ship_ops.pod.replace_signature_hint') }}@endif</p>
       </div>
     </div>
     <div class="frow">
@@ -153,9 +196,32 @@
     <div class="btn-group" style="margin-top:12px">
       <button class="btn orange sm" type="submit">{{ __('delivery.pod.save') }}</button>
       <a class="btn light sm" href="/portal/track?number={{ rawurlencode($shipment->tracking_number) }}" target="_blank" rel="noopener">{{ __('delivery.pod.view_public') }}</a>
+      @if($shipment->pod_photo_path)
+        <a class="btn light sm" href="{{ route('portal.track.pod', ['tracking' => $shipment->tracking_number, 'kind' => 'photo']) }}" target="_blank" rel="noopener">{{ __('ship_ops.pod.preview_public_photo') }}</a>
+      @endif
+      @if($shipment->pod_signature_path)
+        <a class="btn light sm" href="{{ route('portal.track.pod', ['tracking' => $shipment->tracking_number, 'kind' => 'signature']) }}" target="_blank" rel="noopener">{{ __('ship_ops.pod.preview_public_signature') }}</a>
+      @endif
     </div>
     <p class="field-note">{{ __('delivery.pod.save_hint') }}</p>
+    <p class="field-note">{{ __('ship_ops.pod.upload_not_delivered_note') }}</p>
+    @if($hasPodFiles && $shipment->status !== 'delivered')
+      <p class="field-note">{{ __('ship_ops.pod.public_preview_hint') }}</p>
+    @endif
   </form>
+
+  @if($hasPodAny)
+    <div id="pod-remove" style="border-top:1px dashed var(--line);margin-top:16px;padding-top:12px">
+      <h4 style="margin:0 0 6px;color:var(--purple-dark)">{{ __('ship_ops.pod.remove_all_title') }}</h4>
+      <p class="field-note" style="margin-top:0">{{ __('ship_ops.pod.remove_all_hint') }}</p>
+      <form method="POST" action="{{ route('admin.shipments.pod.update', $shipment) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from(__('ship_ops.pod.remove_all_confirm', ['tracking' => $shipment->tracking_number])) }})">
+        @csrf
+        <input type="hidden" name="remove_all" value="1">
+        <button class="btn sm danger" type="submit">{{ __('ship_ops.pod.remove_all_button') }}</button>
+      </form>
+      <p class="field-note" style="margin:6px 0 0">{{ __('ship_ops.pod.remove_section_note') }}</p>
+    </div>
+  @endif
 </div>
 
 {{-- C1 — Delivery change requests for this shipment (review + link to the full queue) --}}

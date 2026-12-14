@@ -31,6 +31,7 @@ class Shipment extends Model
         'guest_name', 'guest_email', 'guest_phone', 'pod_photo_path', 'pod_signature_path', 'pod_location', 'pod_by', 'pod_at',
         'hold_location_id', 'delivery_instructions', 'remote_sign', 'contents_type',
         'billing_ref_po', 'billing_ref_dept', 'billing_ref_invoice', 'insurance_amount', 'hold_reason', 'package_photo_path', 'contents_detail',
+        'invalidated_at', 'invalidated_reason',
     ];
 
     protected function casts(): array
@@ -51,6 +52,7 @@ class Shipment extends Model
             'sender_residential' => 'boolean',
             'recipient_residential' => 'boolean',
             'insurance_amount' => 'decimal:2',
+            'invalidated_at' => 'datetime',
         ];
     }
 
@@ -84,6 +86,9 @@ class Shipment extends Model
 
         return (string) $raw;
     }
+
+    /** True when the tracking number / shipment was nullified (see ShipmentInvalidationService). */
+    public function isInvalidated(): bool { return $this->invalidated_at !== null; }
 
     public function isGuest(): bool { return $this->user_id === null; }
     public function contactEmail(): ?string { return $this->recipient_email ?: $this->guest_email ?: $this->sender_email; }

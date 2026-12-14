@@ -1,12 +1,14 @@
 /* ==========================================================================
-   FedEx tracking landing + simplified tracking chrome behaviour.
+   FedEx tracking landing + header form behaviour (v20261216).
 
    - Landing hero tabs, mobile tab select, TRACK button state and number
-     normalisation (up to 30 comma/newline separated numbers).
+     normalisation (up to 30 comma/newline separated numbers). The landing
+     hero is mounted into the scraped FedEx tracking shell.
+   - Scraped FedEx header tracking / site-search forms are handled in the
+     capture phase so they navigate locally (to /en-us/tracking.html or
+     /portal/search) even if a mirror script or the bridge tries to intercept.
    - Simplified header/footer interactions (mega-menu dropdowns, mobile
-     burger, search overlay) for /portal/track (landing + results).
-   - Header tracking / site-search forms are handled in the capture phase so
-     they always navigate locally even if a mirror script tries to intercept.
+     burger, search overlay) remain for the Blade fallback layout.
 
    Every search form is a plain GET to /portal/track, so the page works with
    JavaScript disabled; this file only enhances it.

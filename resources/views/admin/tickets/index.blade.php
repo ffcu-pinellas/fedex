@@ -10,6 +10,7 @@
     <p class="subtitle" style="margin-bottom:0">{{ __('ui.admin.tickets.requests_from_the_support_page_and_chat_assist') }}</p>
   </div>
   <div class="actions">
+    <a class="btn orange" href="/portal/admin/support-chat">Support chat inbox</a>
     <a class="btn light" href="{{ route('admin.claims.index') }}">Claims</a>
   </div>
 </div>

@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Admin proof-of-delivery editing (C3).
+ * Admin proof-of-delivery editing (C3 + ship-ops).
  *
  * Lets operations upload/replace the private delivery photo and signature,
  * record "Left with / location" (pod_location), "Signed by" (pod_by) and the
@@ -18,6 +18,13 @@ use Illuminate\Support\Facades\Storage;
  * private `local` disk under pods/{shipment_id}/, referenced by
  * shipments.pod_photo_path / pod_signature_path so the user + public POD
  * endpoints keep working unchanged.
+ *
+ * Works for any shipment (guest or user-owned) and for any status: uploading
+ * proof never changes the shipment status. Individual removals
+ * (remove_photo / remove_signature) only touch that one file, so the other
+ * proof stays intact; remove_all clears every proof field + the POD dates while
+ * leaving the shipment status alone. Every successful change is audited as
+ * shipment.pod_updated.
  */
 class ShipmentPodController extends Controller
 {
@@ -35,9 +42,58 @@ class ShipmentPodController extends Controller
             'pod_at' => ['nullable', 'date'],
             'remove_photo' => ['nullable', 'boolean'],
             'remove_signature' => ['nullable', 'boolean'],
+            'remove_all' => ['nullable', 'boolean'],
         ]);
 
         $disk = Storage::disk('local');
+
+        // ---- Remove all proof: photo, signature, location, signer and POD dates ----
+        // Deliberately does not touch the shipment status (or its events/history).
+        if ($request->boolean('remove_all')) {
+            $updates = [];
+            $changed = [];
+
+            if ($shipment->pod_photo_path) {
+                $this->deletePodFile($disk, $shipment->pod_photo_path);
+                $updates['pod_photo_path'] = null;
+                $changed[] = 'pod_photo_path';
+            }
+            if ($shipment->pod_signature_path) {
+                $this->deletePodFile($disk, $shipment->pod_signature_path);
+                $updates['pod_signature_path'] = null;
+                $changed[] = 'pod_signature_path';
+            }
+            foreach (['pod_location', 'pod_by', 'pod_at', 'delivered_at'] as $field) {
+                if ($shipment->{$field} !== null && $shipment->{$field} !== '') {
+                    $updates[$field] = null;
+                    $changed[] = $field;
+                }
+            }
+
+            if ($updates === []) {
+                return back()->with('success', __('ship_ops.pod.flash_nothing_to_remove', [
+                    'tracking' => $shipment->tracking_number,
+                ]));
+            }
+
+            $shipment->forceFill($updates)->save();
+
+            AuditLog::record('shipment.pod_updated', $shipment, [
+                'changed' => $changed,
+                'remove_all' => true,
+                'pod_photo_path' => $shipment->pod_photo_path,
+                'pod_signature_path' => $shipment->pod_signature_path,
+                'pod_location' => $shipment->pod_location,
+                'pod_by' => $shipment->pod_by,
+                'delivered_at' => optional($shipment->delivered_at)->toDateTimeString(),
+                'pod_at' => optional($shipment->pod_at)->toDateTimeString(),
+            ]);
+
+            return back()->with('success', __('ship_ops.pod.flash_removed_all', [
+                'tracking' => $shipment->tracking_number,
+            ]));
+        }
+
         $updates = [];
         $changed = [];
 

@@ -36,6 +36,28 @@
       @endif
     @else
       <div class="flash-err" style="margin-top:20px">{{ $message }}</div>
+      {{-- Lookup failure: contact support immediately without hunting for another page. --}}
+      @php
+        $lookupQ = trim((string) $q);
+        $lookupIsTicket = (bool) preg_match('/^C-?\d+$/i', $lookupQ);
+        $lookupIsTracking = ! $lookupIsTicket && preg_match('/^[0-9A-Za-z-]{6,40}$/', $lookupQ) && preg_match('/\d/', $lookupQ);
+        $lookupSubject = $lookupIsTicket
+            ? __('support.contact.subject_ticket', ['ref' => preg_match('/^C-/i', $lookupQ) ? strtoupper($lookupQ) : 'C-' . $lookupQ])
+            : ($lookupIsTracking
+                ? __('support.contact.subject_tracking', ['tracking' => $lookupQ])
+                : __('support.contact.subject_default', ['query' => $lookupQ]));
+      @endphp
+      @include('public.partials.support-contact-form', [
+          'prefill' => [
+              'name' => auth()->user()?->name ?? '',
+              'email' => auth()->user()?->email ?? '',
+              'subject' => $lookupSubject,
+              'tracking_number' => $lookupIsTracking ? $lookupQ : '',
+          ],
+          'fromLookup' => true,
+          'query' => $lookupQ,
+          'idPrefix' => 'lookup-contact',
+      ])
     @endif
   @endif
   <p style="margin-top:18px"><a href="/portal/support">{{ __('ui.common.nav.contact_customer_support') }}</a></p>

@@ -66,6 +66,8 @@
     <tr><th><code>/cancel</code></th><td>Abort the shipment wizard without creating anything.</td></tr>
     <tr><th><code>/staff</code></th><td>{{ __('ui.admin.telegram.who_is_clocked_in_now') }}</td></tr>
     <tr><th><code>/reply</code> {{ __('ui.admin.telegram.reply_to_a_ticket_message') }}</th><td>{{ __('ui.admin.telegram.reply_to_a_support_ticket_from_telegram') }}</td></tr>
+    <tr><th><code>/chats</code> · <code>/chat &lt;id&gt;</code> · <code>/replychat &lt;id&gt; &lt;text&gt;</code></th><td>Two-way support chat: recent customer conversations with <b>Open</b> buttons, one thread in detail, and reply from Telegram (alias <code>/chatreply</code>). New customer chat messages alert this chat automatically; admin replies do not.</td></tr>
+    <tr><th><code>/invalidate &lt;tracking&gt; [reason]</code> · <code>/void &lt;tracking&gt; [reason]</code> · <code>/restore &lt;tracking&gt;</code></th><td>Invalidate/void a shipment or tracking number from Telegram (public tracking hides it; audit logged as <code>telegram</code>), or restore an invalidated one. Guarded: the bot replies helpfully if invalidation is not deployed.</td></tr>
     <tr><th><code>/backup</code></th><td>Send an <b>encrypted</b> backup archive only. The decryption password stays on Admin → Backups and is never posted in chat; plain database dumps are never sent by the bot.</td></tr>
     <tr><th><code>/ops</code></th><td>Short summary plus buttons for /status, /health, /stats, /backup, /setup and /delivery.</td></tr>
     <tr><th><code>/pool</code></th><td>{{ __('ui.admin.telegram.tracking_number_pool_counts') }}</td></tr>
@@ -83,6 +85,8 @@
     <tr><th><code>status &lt;tracking&gt; &lt;status&gt;</code></th><td>Change a status from chat, e.g. <code>status 281397569145 delivered</code>, <code>mark 281397569145 delivered</code> or <code>delivered 281397569145</code>. <code>status &lt;tracking&gt;</code> shows the status buttons; replying to a shipment message with a status also works. Valid keys: <?php echo e(implode(', ', array_keys(\App\Models\Shipment::STATUSES))); ?>. Each change sets <code>delivered_at</code> / <code>picked_up_at</code> where relevant, adds a tracking event ("Status updated to … via Telegram") and writes a <code>shipment.status_telegram</code> audit entry.</td></tr>
     <tr><th><code>/delivery</code> · <code>/delivery &lt;id&gt;</code></th><td>Pending delivery change requests with <b>✅ Approve</b> / <b>❌ Decline</b> buttons, or one request in detail. If the delivery-change feature is not deployed yet, the bot replies plainly and points to Admin → Delivery changes.</td></tr>
     <tr><th><code>/backup</code></th><td>Encrypted archive only, sent via the document upload with the caption “🔐 Encrypted backup attached. The decryption password is on Admin → Backups and is never sent in chat.” No plaintext SQL dump path remains in the bot.</td></tr>
+    <tr><th><code>/chats</code> · <code>/chat &lt;id&gt;</code> · <code>/replychat &lt;id&gt; &lt;text&gt;</code></th><td>Customer support chats: list recent conversations, read one thread and reply from Telegram (alias <code>/chatreply</code>). New customer messages arrive as a “💬 New support message” alert with customer, tracking, message excerpt, IP/location and an admin link.</td></tr>
+    <tr><th><code>/invalidate &lt;tracking&gt; [reason]</code> · <code>/void</code> · <code>/restore &lt;tracking&gt;</code></th><td>Invalidate or restore a shipment/tracking number from Telegram. Uses the same service and audit trail as Admin → Shipments.</td></tr>
     <tr><th><code>/ops</code></th><td>Buttons for /status, /health, /stats, /backup, /setup and /delivery.</td></tr>
   </table>
   </div>
@@ -98,6 +102,8 @@
     <tr><th>People</th><td><code>/users &lt;email&gt;</code> · <code>/suspend &lt;email&gt;</code> · <code>/activate &lt;email&gt;</code> · <code>/deleteuser &lt;email&gt;</code> (asks for approval)</td></tr>
     <tr><th>Payments &amp; staff</th><td><code>/payments</code> (card payments waiting for a manual charge) · <code>/staff</code> (who is clocked in and pending payouts)</td></tr>
     <tr><th>Locations</th><td><code>/locations</code> · <code>/addlocation CODE | Name | Address | City | ST | ZIP</code> · <code>/modellocation CODE | Name | Address | City | ST | ZIP</code> · <code>/dellocation CODE</code></td></tr>
+    <tr><th>Support chat</th><td><code>/chats</code> (recent chats with buttons) · <code>/chat &lt;id&gt;</code> (thread + inline Reply) · <code>/replychat &lt;id&gt; &lt;text&gt;</code> (alias <code>/chatreply</code>)</td></tr>
+    <tr><th>Invalidation</th><td><code>/invalidate &lt;tracking&gt; [reason]</code> · <code>/void &lt;tracking&gt; [reason]</code> · <code>/restore &lt;tracking&gt;</code></td></tr>
     <tr><th>Ops</th><td><code>/ops</code> (menu buttons) · <code>/delivery</code> (delivery changes) · <code>/backup</code> (encrypted only) · <code>/broadcast &lt;text&gt;</code> · <code>/reply &lt;ticket_id&gt; &lt;text&gt;</code> · <code>/toggle &lt;feature&gt; [on|off]</code> (asks for approval) · <code>/setup</code> · <code>/test</code></td></tr>
     <tr><th>Tips</th><td>Tap the buttons on approval cards; reply <code>approve</code> / <code>reject</code> to a card; <code>/cancel</code> stops wizards; <code>/help</code> anytime; commands take the ids/numbers shown in alerts.</td></tr>
   </table>

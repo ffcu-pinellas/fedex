@@ -118,7 +118,6 @@ Route::get('/fedextrack/{path}', [PublicController::class, 'trackPage'])->where(
 Route::get('/wtrk/track', [PublicController::class, 'trackPage'])->name('wtrk.track');
 // Exact FedEx tracking URL, served by our tracking page (the scraped HTML is a dead widget shell).
 Route::get('/en-us/tracking.html', [PublicController::class, 'trackPage'])->name('fedex.tracking');
-Route::get('/en-us/tracking/advanced.html', [PublicController::class, 'advancedTrackPage'])->name('fedex.advancedTrack');
 // FedEx Office pages: serve the scraped office site (no rebuilt marketplace).
 Route::redirect('/office', '/www.office.fedex.com/index.html');
 Route::redirect('/office/print-products', '/www.office.fedex.com/index.html');
@@ -178,6 +177,7 @@ Route::prefix('portal')->group(function () {
     // "Create a shipment" entry point = FedEx's own scraped shipping-tools options
     // page (LOG IN / CREATE AN ACCOUNT / SHIP AS A GUEST), exactly like fedex.com.
     Route::get('/ship', fn () => redirect('/en-us/shipping/ship-manager/login.html'))->name('portal.ship.options');
+    Route::get('/ship/start', fn () => auth()->check() ? redirect('/portal/ship/create') : redirect('/portal/login'))->name('portal.ship.start');
 
     // Session probe used by the Ship Manager bridge (logged-in aware CTAs).
     Route::get('/api/session', function (\Illuminate\Http\Request $request) {

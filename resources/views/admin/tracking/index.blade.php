@@ -45,20 +45,20 @@
       @else<span class="badge">{{ ucfirst($r->status) }}</span>@endif
       @if($r->invalid_reason)<div class="small">{{ $r->invalid_reason }} — {{ $r->invalidator->name ?? '' }} {{ $r->invalidated_at?->format('M j, Y') }}</div>@endif
     </td>
-    <td>@if($r->shipment)<a href="{{ route('admin.shipments.show', $r->shipment) }}">{{ $r->shipment->tracking_number }}</a> <span class="badge">{{ $r->shipment->statusLabel() }}</span>@else—@endif</td>
+    <td>@if($r->shipment)<a href="{{ route('admin.shipments.show', $r->shipment) }}">{{ $r->shipment->tracking_number }}</a> <span class="badge">{{ $r->shipment->statusLabel() }}</span>@if($r->shipment->invalidated_at) <span class="badge red">{{ __('ship_ops.invalidation.invalidated_badge') }}</span>@endif @else—@endif</td>
     <td>{{ $r->generator->name ?? '—' }}</td>
     <td>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
         <a class="btn sm light" href="/portal/track?number={{ urlencode($r->number) }}">{{ __('ui.common.actions.track') }}</a>
         @if(!in_array($r->status, ['invalid','void']))
-        <form method="POST" action="{{ route('admin.tracking.invalidate', $r) }}" onsubmit="return confirm('{{ __('ui.admin.tracking.invalidate_this_number_it_will_no_longer_track') }}')">
+        <form method="POST" action="{{ route('admin.tracking.invalidate', $r) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from(__('ship_ops.invalidation.list_invalidate_confirm')) }})">
           @csrf
-          <input type="text" name="reason" placeholder="{{ __('ui.admin.tracking.reason_required') }}" required style="width:170px;display:inline-block">
+          <input type="text" name="reason" placeholder="{{ __('ship_ops.invalidation.list_reason_placeholder') }}" required style="width:170px;display:inline-block">
           <select name="status" style="width:auto;display:inline-block"><option value="invalid">{{ __('ui.admin.tracking.invalidate') }}</option><option value="void">{{ __('ui.common.status.void') }}</option></select>
           <button class="btn sm danger" type="submit">{{ __('ui.admin.tracking.invalidate') }}</button>
         </form>
         @elseif(auth()->user()->isSuperAdmin())
-        <form method="POST" action="{{ route('admin.tracking.reactivate', $r) }}">
+        <form method="POST" action="{{ route('admin.tracking.reactivate', $r) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from(__('ship_ops.invalidation.list_reactivate_confirm')) }})">
           @csrf<button class="btn sm" type="submit">{{ __('ui.common.actions.reactivate') }}</button>
         </form>
         @endif

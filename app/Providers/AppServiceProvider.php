@@ -3,8 +3,10 @@
 namespace App\Providers;
 
 use App\Models\Shipment;
+use App\Models\SupportTicket;
 use App\Models\TrackingEvent;
 use App\Observers\ShipmentObserver;
+use App\Observers\TicketObserver;
 use App\Observers\TrackingEventObserver;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\ServiceProvider;
@@ -33,6 +35,10 @@ class AppServiceProvider extends ServiceProvider
         // changes fan out to subscribers and (optionally) the shipment owner.
         TrackingEvent::observe(TrackingEventObserver::class);
         Shipment::observe(ShipmentObserver::class);
+
+        // Support tickets: every source (public contact form, support page,
+        // logged-in ticket create) notifies admins in-app + ops Telegram.
+        SupportTicket::observe(TicketObserver::class);
 
         $request = request();
         if ($request->hasSession()) {

@@ -1,14 +1,15 @@
 /* ==========================================================================
-   FedEx public tracking helpers (v20261215).
+   FedEx public tracking helpers (v20261216).
 
    - "Local Scan Time" live local clock on the tracking-not-found page.
    - "Notify me" form: channel-aware required fields, mute unselected channel
      inputs, and enforce at least one channel + one event before submit.
+   - Copy tracking number + share result actions (results hero, latest scan).
    - Local Scan Time popover closes on outside click / Escape.
 
-   Loaded on both the mirrored /portal/track landing page and the detailed
-   results page. Everything is progressive enhancement: all forms still work
-   as plain POSTs and the page is readable without JavaScript.
+   Loaded on every state of the scraped tracking shell (landing, results and
+   not-found) and on the Blade fallback. Everything is progressive enhancement:
+   all forms still work as plain POSTs and the page is readable without JS.
    ========================================================================== */
 (function () {
     'use strict';
@@ -156,6 +157,59 @@
         });
     }
 
+    /* ------------------------------------------------------------------ *
+     * Copy tracking number + share result
+     * ------------------------------------------------------------------ */
+    function announce(message) {
+        var live = doc.querySelector('[data-trk-announce]');
+        if (live) { live.textContent = message; }
+    }
+
+    function initCopyButtons() {
+        each(doc.querySelectorAll('[data-trk-copy]'), function (button) {
+            button.addEventListener('click', function () {
+                var number = button.getAttribute('data-trk-copy') || '';
+                var done = function () {
+                    button.classList.add('is-copied');
+                    announce('Copied tracking number ' + number);
+                    window.setTimeout(function () { button.classList.remove('is-copied'); }, 2000);
+                };
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(number).then(done).catch(function () { announce('Copy failed'); });
+                    return;
+                }
+                var field = doc.createElement('textarea');
+                field.value = number;
+                field.setAttribute('readonly', '');
+                field.style.position = 'absolute';
+                field.style.left = '-9999px';
+                doc.body.appendChild(field);
+                field.select();
+                try { doc.execCommand('copy'); done(); } catch (error) { announce('Copy failed'); }
+                doc.body.removeChild(field);
+            });
+        });
+    }
+
+    function initShareButtons() {
+        each(doc.querySelectorAll('[data-trk-share]'), function (button) {
+            button.addEventListener('click', function () {
+                var number = button.getAttribute('data-trk-share') || '';
+                var raw = button.getAttribute('data-trk-share-url') || window.location.href;
+                var url = raw;
+                try { url = new URL(raw, window.location.origin).href; } catch (error) { /* keep raw */ }
+                if (navigator.share) {
+                    navigator.share({ title: 'Track ' + number, url: url }).catch(function () {});
+                } else {
+                    announce('Share this link: ' + url);
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(url).catch(function () {});
+                    }
+                }
+            });
+        });
+    }
+
     function ready(fn) {
         if (doc.readyState === 'loading') {
             doc.addEventListener('DOMContentLoaded', fn);
@@ -168,5 +222,7 @@
         try { initLocalClock(); } catch (error) { /* keep the page usable */ }
         try { initLocalTimePopover(); } catch (error) { /* keep the page usable */ }
         try { initNotifyForms(); } catch (error) { /* keep the page usable */ }
+        try { initCopyButtons(); } catch (error) { /* keep the page usable */ }
+        try { initShareButtons(); } catch (error) { /* keep the page usable */ }
     });
 })();

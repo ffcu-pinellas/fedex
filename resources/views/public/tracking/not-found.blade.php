@@ -1,9 +1,12 @@
-{{-- FedEx "Tracking not found" page state (matches the FedEx error screenshot).
-     Simplified tracking header/footer come from layouts.tracking; this partial
-     adds the white "FedEx® Tracking" bar, the exact alert sentence, and keeps
-     the page free of the landing hero/search form. "Track Another Shipment"
-     goes to /portal/track, "Help" to /portal/support and "Local Scan Time" is
-     a live local clock enhanced by tracking.js. --}}
+{{-- FedEx "Tracking not found" state (matches the FedEx error screenshot).
+     Mounted inside the localized scraped FedEx tracking shell
+     (PublicController::trackingShellResponse): the scraped marketing header and
+     footer stay, while the landing module, H1, breadcrumb and "Take control"
+     marketing content are removed. This fragment adds the white "FedEx®
+     Tracking" bar (Track Another Shipment / Local Scan Time / Help) and the
+     exact warning card sentence. "Track Another Shipment" goes to /portal/track,
+     "Help" to /portal/support and "Local Scan Time" is a live local clock
+     enhanced by tracking.js. --}}
 <h1 class="trk-visually-hidden">Tracking not found</h1>
 
 <div class="trk-notfound" data-trk-notfound>

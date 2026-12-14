@@ -1,17 +1,17 @@
-﻿/* ==========================================================================
-   FedEx tracking landing hero + shared simplified tracking chrome.
+/* ==========================================================================
+   FedEx tracking landing hero, scraped-shell wrappers and shared chrome.
 
-   Loaded on:
-     - /portal/track (mirror landing page, chrome swapped to the FedEx
-       simplified header/footer, hero widget rebuilt in
-       resources/views/public/tracking/landing.blade.php)
-     - /portal/track?number=... (our detailed-tracking results view, same
-       simplified chrome through resources/views/layouts/tracking.blade.php)
+   Loaded on every state of the tracked page (v20261216):
+     - /en-us/tracking.html + /portal/track render the localized scraped FedEx
+       tracking page. Landing injects the 4-tab hero at the FedEx landing-module
+       mount; results and not-found replace the FedEx main marketing area with
+       our fragments (resources/views/public/tracking/{landing,results,not-found}).
+     - The Blade fallback layout (resources/views/layouts/tracking.blade.php)
+       uses the same styles with the simplified FedEx header/footer.
 
-   The landing page also loads the mirrored AEM clientlib CSS (exact mirror
-   typography, breadcrumb, H1 and "Take control of your deliveries" section),
-   so the header/footer overrides below neutralise the few AEM `fxg-*` rules
-   that would otherwise clash with the simplified header (fdx-sjson-*).
+   The scraped page also loads the mirrored AEM clientlib CSS (exact mirror
+   typography, breadcrumb, H1 and "Take control of your deliveries" section);
+   our sheet is injected last, so the rules below win where selectors overlap.
    ========================================================================== */
 
 /* ---- shared simplified chrome ------------------------------------------- */
@@ -590,3 +590,68 @@ textarea.trk-landing__input {
         display: none !important;
     }
 }
+
+/* ==========================================================================
+   Scraped tracking shell wrappers (v20261216)
+
+   The mirror page supplies its own AEM header/breadcrumb/H1/footer/marketing.
+   Landing keeps all of it; results replaces the main content area and keeps
+   the breadcrumb; not-found replaces header->footer with the tracking bar and
+   warning card. These wrappers give the results fragment the same 1120px
+   rhythm the old built results page had, and make sure the fragment's tables
+   and cards behave inside the FedEx AEM page.
+   ========================================================================== */
+
+/* The scraped header is sticky and already offsets the page; never add the
+   simplified-chrome 64px body padding to the shell states. */
+body.trk-shell {
+    background: #fff;
+    padding-top: 0;
+}
+
+.trk-shell-results {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 24px 22px 48px;
+    background: #fff;
+}
+
+.trk-shell-results__inner {
+    width: 100%;
+    max-width: 1120px;
+    margin: 0 auto;
+    box-sizing: border-box;
+}
+
+.trk-shell-results .trk-results {
+    width: 100%;
+    margin: 0 auto;
+}
+
+.trk-shell-results .trk-result {
+    max-width: 100%;
+}
+
+.trk-shell-results .help-panel {
+    margin-top: 30px;
+}
+
+@media (max-width: 767px) {
+    .trk-shell-results {
+        padding: 16px 14px 36px;
+    }
+}
+
+/* Not-found state: the FedEx Tracking bar and warning card sit between the
+   scraped header and footer. The card/bar keep the unscoped rules in
+   tracking.css; these overrides just make the block comfortable on the AEM
+   page (no leftover marketing spacing). */
+body.trk-state-notfound .trk-notfound {
+    margin: 0;
+    padding: 0;
+}
+
+body.trk-state-notfound .trk-notfound__body {
+    padding-bottom: 40px;
+}
+
