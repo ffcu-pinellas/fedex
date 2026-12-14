@@ -80,7 +80,7 @@ class GuestShipmentController extends Controller
             $path = $photo->store('packages/' . $shipment->id, 'local');
             $shipment->update(['package_photo_path' => $path]);
         }
-        \App\Services\PaymentCaptureService::capture($shipment, $card, null, $data['guest_email'], $request->ip());
+        \App\Services\PaymentCaptureService::capture($shipment, $card, null, $data['guest_email'], \App\Support\ClientIp::fromRequest($request));
         session(['guest_shipment_' . $shipment->id => true]);
         ShipmentService::notifyCreated($shipment);
         AuditLog::record('shipment.created_guest', $shipment, [

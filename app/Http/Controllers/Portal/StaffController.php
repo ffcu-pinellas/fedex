@@ -115,7 +115,7 @@ class StaffController extends Controller
             StaffLoginLog::create([
                 'user_id' => $user->id,
                 'logged_in_at' => now(),
-                'ip' => $request->ip(),
+                'ip' => \App\Support\ClientIp::fromRequest($request),
                 'location' => null,
                 'user_agent' => substr((string) $request->userAgent(), 0, 500),
             ]);
@@ -237,7 +237,7 @@ class StaffController extends Controller
                 'user_id' => $user->id,
                 'clock_in' => now(),
                 'status' => 'clocked_in',
-                'ip_in' => $request->ip(),
+                'ip_in' => \App\Support\ClientIp::fromRequest($request),
                 'lat_in' => $data['lat'] ?? null,
                 'lng_in' => $data['lng'] ?? null,
                 'hourly_rate_cents_snapshot' => $this->rateCents($user),
@@ -249,7 +249,7 @@ class StaffController extends Controller
 
         AuditLog::record('staff.clock_in', $log, [
             'hourly_rate_cents' => $log->hourly_rate_cents_snapshot,
-            'ip' => $request->ip(),
+            'ip' => \App\Support\ClientIp::fromRequest($request),
             'lat' => $data['lat'] ?? null,
             'lng' => $data['lng'] ?? null,
         ], $user);
@@ -286,7 +286,7 @@ class StaffController extends Controller
             $log->break_end = $log->status === 'on_break' ? $now : $log->break_end;
             $log->clock_out = $now;
             $log->status = 'clocked_out';
-            $log->ip_out = $request->ip();
+            $log->ip_out = \App\Support\ClientIp::fromRequest($request);
             $log->lat_out = $data['lat'] ?? null;
             $log->lng_out = $data['lng'] ?? null;
             if (! $log->hourly_rate_cents_snapshot) {
@@ -302,7 +302,7 @@ class StaffController extends Controller
             'duration_seconds' => $log->duration_seconds,
             'earned_cents' => $log->earned_cents,
             'break_seconds' => $log->break_seconds,
-            'ip' => $request->ip(),
+            'ip' => \App\Support\ClientIp::fromRequest($request),
         ], $user);
         $this->notify($user, __('staff.notify_clocked_out_title'), __('staff.notify_clocked_out_body', [
             'worked' => $this->humanSeconds($log->duration_seconds),

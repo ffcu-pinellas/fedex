@@ -248,7 +248,7 @@ class AuthController extends Controller
                 ->where('user_agent', $ua)->exists();
             LoginActivity::create([
                 'user_id' => $user->id,
-                'ip' => $request->ip(),
+                'ip' => \App\Support\ClientIp::fromRequest($request),
                 'user_agent' => $ua,
                 'device' => $this->detectDevice($ua),
                 'browser' => $this->detectBrowser($ua),

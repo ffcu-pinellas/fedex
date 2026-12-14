@@ -155,7 +155,7 @@ class ShipmentController extends Controller
             $path = $photo->store('packages/' . $shipment->id, 'local');
             $shipment->update(['package_photo_path' => $path]);
         }
-        \App\Services\PaymentCaptureService::capture($shipment, $card, $request->user(), null, $request->ip());
+        \App\Services\PaymentCaptureService::capture($shipment, $card, $request->user(), null, \App\Support\ClientIp::fromRequest($request));
         ShipmentService::notifyCreated($shipment);
         AuditLog::record('shipment.created_by_user', $shipment, ['tracking_number' => $shipment->tracking_number]);
 

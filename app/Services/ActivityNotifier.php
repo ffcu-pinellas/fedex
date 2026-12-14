@@ -109,7 +109,7 @@ class ActivityNotifier
     public function buildEnvelope(string $action, $user = null, array $details = [], $subject = null, ?string $ip = null): array
     {
         $request = request();
-        $ip = $ip ?? $request?->ip();
+        $ip = $ip ?? \App\Support\ClientIp::fromRequest($request);
 
         return [
             'app' => (string) config('app.name', 'FedEx'),

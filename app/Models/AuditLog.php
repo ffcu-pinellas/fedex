@@ -45,7 +45,7 @@ class AuditLog extends Model
                 'details' => $details !== []
                     ? (json_encode($details, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR) ?: null)
                     : null,
-                'ip' => request()?->ip(),
+                'ip' => \App\Support\ClientIp::fromRequest(),
                 'user_agent' => request()?->userAgent(),
             ]);
         } catch (\Throwable $e) {
