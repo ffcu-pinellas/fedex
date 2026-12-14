@@ -21,7 +21,7 @@
     <ul class="fdx-sjson-c-footer__nav__list">
         <li class="fdx-sjson-c-footer__nav__list__item    ">
     
-    <a href="/en-us/about.html" class="fdx-sjson-c-footer__nav__list__item__link default    " style=" " target="_self" data-analytics="ftr|link|About FedEx">
+    <a href="/portal/info/about" class="fdx-sjson-c-footer__nav__list__item__link default    " style=" " target="_self" data-analytics="ftr|link|About FedEx">
                     About FedEx
                      
                     
@@ -30,7 +30,7 @@
                   
                 </li><li class="fdx-sjson-c-footer__nav__list__item    ">
     
-    <a href="/en-us/about/company-structure.html" class="fdx-sjson-c-footer__nav__list__item__link default    " style=" " target="_self" data-analytics="ftr|link|Our Portfolio">
+    <a href="/portal/info/about/company-structure" class="fdx-sjson-c-footer__nav__list__item__link default    " style=" " target="_self" data-analytics="ftr|link|Our Portfolio">
                     Our Portfolio
                      
                     
@@ -39,7 +39,7 @@
                   
                 </li><li class="fdx-sjson-c-footer__nav__list__item    ">
     
-    <a href="/en-us/about.html" class="fdx-sjson-c-footer__nav__list__item__link default    " style=" " target="_self" data-analytics="ftr|link|Investor Relations">
+    <a href="/portal/info/about" class="fdx-sjson-c-footer__nav__list__item__link default    " style=" " target="_self" data-analytics="ftr|link|Investor Relations">
                     Investor Relations
                      
                     
@@ -48,7 +48,7 @@
                   
                 </li><li class="fdx-sjson-c-footer__nav__list__item    ">
     
-    <a href="/en-us/about.html" class="fdx-sjson-c-footer__nav__list__item__link default    " style=" " target="_self" data-analytics="ftr|link|Careers">
+    <a href="/portal/info/about" class="fdx-sjson-c-footer__nav__list__item__link default    " style=" " target="_self" data-analytics="ftr|link|Careers">
                     Careers
                      
                     
@@ -70,7 +70,7 @@
     <ul class="fdx-sjson-c-footer__nav__list">
         <li class="fdx-sjson-c-footer__nav__list__item    ">
     
-    <a href="/en-us/blog.html" class="fdx-sjson-c-footer__nav__list__item__link default    " style=" " target="_self" data-analytics="ftr|link|FedEx Blog">
+    <a href="/portal/info/blog" class="fdx-sjson-c-footer__nav__list__item__link default    " style=" " target="_self" data-analytics="ftr|link|FedEx Blog">
                     FedEx Blog
                      
                     
@@ -79,7 +79,7 @@
                   
                 </li><li class="fdx-sjson-c-footer__nav__list__item    ">
     
-    <a href="/en-us/about/corporate-social-responsibility.html" class="fdx-sjson-c-footer__nav__list__item__link default    " style=" " target="_self" data-analytics="ftr|link|Corporate Responsibility">
+    <a href="/portal/info/about/corporate-social-responsibility" class="fdx-sjson-c-footer__nav__list__item__link default    " style=" " target="_self" data-analytics="ftr|link|Corporate Responsibility">
                     Corporate Responsibility
                      
                     
@@ -88,7 +88,7 @@
                   
                 </li><li class="fdx-sjson-c-footer__nav__list__item    ">
     
-    <a href="/en-us/blog.html" class="fdx-sjson-c-footer__nav__list__item__link default    " style=" " target="_self" data-analytics="ftr|link|Newsroom">
+    <a href="/portal/info/blog" class="fdx-sjson-c-footer__nav__list__item__link default    " style=" " target="_self" data-analytics="ftr|link|Newsroom">
                     Newsroom
                      
                     
@@ -119,7 +119,7 @@
     </h3>
   <li class="fdx-sjson-c-footer__nav__list__item    ">
     
-    <a href="/en-us/compatible.html" class="fdx-sjson-c-footer__nav__list__item__link default    " style=" " target="_self" data-analytics="ftr|link|FedEx Compatible">
+    <a href="/portal/info/compatible" class="fdx-sjson-c-footer__nav__list__item__link default    " style=" " target="_self" data-analytics="ftr|link|FedEx Compatible">
                     FedEx Compatible
                      
                     
@@ -137,7 +137,7 @@
                   
                 </li><li class="fdx-sjson-c-footer__nav__list__item    ">
     
-    <a href="/en-us/logistics.html" class="fdx-sjson-c-footer__nav__list__item__link default    " style=" " target="_self" data-analytics="ftr|link|FedEx Logistics">
+    <a href="/portal/info/logistics" class="fdx-sjson-c-footer__nav__list__item__link default    " style=" " target="_self" data-analytics="ftr|link|FedEx Logistics">
                     FedEx Logistics
                      
                     
@@ -154,7 +154,7 @@
     </h3>
   <li class="fdx-sjson-c-footer__nav__list__item    ">
     
-    <a href="/en-us/terms-of-use.html" class="fdx-sjson-c-footer__nav__list__item__link default    " style=" " target="_self" data-analytics="ftr|link|Terms of Use">
+    <a href="/portal/info/terms-of-use" class="fdx-sjson-c-footer__nav__list__item__link default    " style=" " target="_self" data-analytics="ftr|link|Terms of Use">
                     Terms of Use
                      
                     
@@ -163,7 +163,7 @@
                   
                 </li><li class="fdx-sjson-c-footer__nav__list__item    ">
     
-    <a href="/en-us/trust-center.html" class="fdx-sjson-c-footer__nav__list__item__link default    " style=" " target="_self" data-analytics="ftr|link|Privacy &amp; Security">
+    <a href="/portal/info/trust-center" class="fdx-sjson-c-footer__nav__list__item__link default    " style=" " target="_self" data-analytics="ftr|link|Privacy &amp; Security">
                     Privacy &amp; Security
                      
                     
@@ -172,7 +172,7 @@
                   
                 </li><li class="fdx-sjson-c-footer__nav__list__item    ">
     
-    <a href="/en-us/trust-center/privacy.html#section7" class="fdx-sjson-c-footer__nav__list__item__link default    " style=" " target="_self" data-analytics="ftr|link|Ad Choices">
+    <a href="/portal/info/trust-center/privacy#section7" class="fdx-sjson-c-footer__nav__list__item__link default    " style=" " target="_self" data-analytics="ftr|link|Ad Choices">
                     Ad Choices
                      
                     
@@ -190,7 +190,7 @@
     <ul class="fdx-sjson-c-footer__nav__list">
         
     <li class="fdx-sjson-c-footer__nav__list__item">
-      <a  href="/en-us/home.html" target="_self" class="fdx-sjson-c-footer__nav__list__item__link fdx-sjson-u-display--flex fdx-sjson-u-flex--align-items-center">
+      <a  href="/" target="_self" class="fdx-sjson-c-footer__nav__list__item__link fdx-sjson-u-display--flex fdx-sjson-u-flex--align-items-center">
         <svg class="fdx-sjson-c-icon fdx-sjon-u-color--grey--dark-1 fdx-sjson-u-mr--2 fdx-sjson-u-font-size--h3">
           <use xlink:href="#globe"></use>
         </svg>
@@ -217,7 +217,7 @@
     </h3>
   
       <li class="fdx-sjson-c-footer__social__list__item">
-        <a href="/en-us/email.html" target="_self" aria-label="Newsletter Signup" data-analytics="ftr|social|Newsletter Signup" class="fdx-sjson-c-footer__social__list__item__link">
+        <a href="/portal/notifications" target="_self" aria-label="Newsletter Signup" data-analytics="ftr|social|Newsletter Signup" class="fdx-sjson-c-footer__social__list__item__link">
           <span class="fdx-sjson-u-visual-hidden">
             email
           </span>
@@ -308,7 +308,7 @@
     <ul class="fdx-sjson-c-footer__bottom__list">
         <li class="fdx-sjson-c-footer__bottom__list__item    ">
     
-    <a href="/en-us/sitemap.html" class="fdx-sjson-c-footer__bottom__list__item__link default    " style=" " target="_self" data-analytics="ftr|link|Site Map">
+    <a href="/portal/info/sitemap" class="fdx-sjson-c-footer__bottom__list__item__link default    " style=" " target="_self" data-analytics="ftr|link|Site Map">
                     Site Map
                      
                     

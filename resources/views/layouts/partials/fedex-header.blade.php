@@ -1789,7 +1789,7 @@
     
         
 
-        <a href="/portal/addresses" aria-label="Address book" title="Address book" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Sign Up or Log In|link|Address book" style="color:inherit;">
+        <a href="/portal/user/addresses" aria-label="Address book" title="Address book" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="hdr|Sign Up or Log In|link|Address book" style="color:inherit;">
 
             
             

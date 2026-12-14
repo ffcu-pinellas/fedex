@@ -108,7 +108,7 @@
     
         
 
-        <a href="/en-us/about.html" aria-label="About FedEx" title="About FedEx" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="ftr|link|About FedEx" style="color:inherit;">
+        <a href="/portal/info/about" aria-label="About FedEx" title="About FedEx" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="ftr|link|About FedEx" style="color:inherit;">
 
             
             
@@ -161,7 +161,7 @@
     
         
 
-        <a href="/en-us/about/company-structure.html" aria-label="Our Portfolio" title="Our Portfolio" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="ftr|link|Our Portfolio" style="color:inherit;">
+        <a href="/portal/info/about/company-structure" aria-label="Our Portfolio" title="Our Portfolio" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="ftr|link|Our Portfolio" style="color:inherit;">
 
             
             
@@ -448,7 +448,7 @@
     
         
 
-        <a href="/en-us/about/corporate-social-responsibility.html" aria-label="Corporate Responsibility" title="Corporate Responsibility" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="ftr|link|Corporate Responsibility" style="color:inherit;">
+        <a href="/portal/info/about/corporate-social-responsibility" aria-label="Corporate Responsibility" title="Corporate Responsibility" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="ftr|link|Corporate Responsibility" style="color:inherit;">
 
             
             
@@ -664,7 +664,7 @@
     
         
 
-        <a href="/en-us/compatible.html" aria-label="FedEx Compatible" title="FedEx Compatible" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="ftr|link|FedEx Compatible" style="color:inherit;">
+        <a href="/portal/info/compatible" aria-label="FedEx Compatible" title="FedEx Compatible" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="ftr|link|FedEx Compatible" style="color:inherit;">
 
             
             
@@ -770,7 +770,7 @@
     
         
 
-        <a href="/en-us/logistics.html" aria-label="FedEx Logistics" title="FedEx Logistics" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="ftr|link|FedEx Logistics" style="color:inherit;">
+        <a href="/portal/info/logistics" aria-label="FedEx Logistics" title="FedEx Logistics" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="ftr|link|FedEx Logistics" style="color:inherit;">
 
             
             
@@ -861,7 +861,7 @@
     
         
 
-        <a href="/en-us/terms-of-use.html" aria-label="Terms of Use" title="Terms of Use" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="ftr|link|Terms of Use" style="color:inherit;">
+        <a href="/portal/info/terms-of-use" aria-label="Terms of Use" title="Terms of Use" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="ftr|link|Terms of Use" style="color:inherit;">
 
             
             
@@ -914,7 +914,7 @@
     
         
 
-        <a href="/en-us/trust-center.html" aria-label="Privacy &amp; Security" title="Privacy &amp; Security" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="ftr|link|Privacy &amp; Security" style="color:inherit;">
+        <a href="/portal/info/trust-center" aria-label="Privacy &amp; Security" title="Privacy &amp; Security" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="ftr|link|Privacy &amp; Security" style="color:inherit;">
 
             
             
@@ -967,7 +967,7 @@
     
         
 
-        <a href="/en-us/trust-center/privacy.html#section7" aria-label="Ad Choices" title="Ad Choices" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="ftr|link|Ad Choices" style="color:inherit;">
+        <a href="/portal/info/trust-center/privacy#section7" aria-label="Ad Choices" title="Ad Choices" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="ftr|link|Ad Choices" style="color:inherit;">
 
             
             
@@ -1453,7 +1453,7 @@
     
         
 
-        <a href="/en-us/sitemap.html" aria-label="Site Map" title="Site Map" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="ftr|link|Site Map" style="color:inherit;">
+        <a href="/portal/info/sitemap" aria-label="Site Map" title="Site Map" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="ftr|link|Site Map" style="color:inherit;">
 
             
             

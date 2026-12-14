@@ -123,6 +123,8 @@ Route::get('/office/print-products', [PublicController::class, 'officePrint'])->
 Route::get('/office/services', [PublicController::class, 'officeServices'])->name('office.services');
 Route::redirect('/default/all-print-products.html', '/office/print-products');
 Route::redirect('/default/services', '/office/services');
+// Scraped FedEx informational pages rendered inside the app shell.
+Route::get('/portal/info/{path?}', [\App\Http\Controllers\Portal\InfoController::class, 'show'])->where('path', '.*')->name('portal.info');
 Route::redirect('/find-location', '/portal/locations');
 Route::get('/local', fn () => redirect('/portal/locations'))->name('local.index');
 Route::get('/local/{path}', fn () => redirect('/portal/locations'))->where('path', '.*')->name('local.catchall');

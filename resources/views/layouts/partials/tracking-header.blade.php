@@ -2,7 +2,7 @@
 <div class="fxg-nav fdx-sjson-c-nav">  
   <div class="fdx-sjson-c-nav__overlay" id="js-overlay"></div>
     <div id="global-nav" class="fdx-sjson-c-nav__main fxg-wrapper">
-      <a class="fdx-sjson-c-nav__main__logo fdx-sjson-u-ml--4@x-small-only fxg-header__logo" href="/en-us/home.html" target="_self" data-analytics="hdr|Logo" aria-label="FedEx Logo" style="background-image:url(/content/dam/fedex-com/logos/logo.png);">
+      <a class="fdx-sjson-c-nav__main__logo fdx-sjson-u-ml--4@x-small-only fxg-header__logo" href="/" target="_self" data-analytics="hdr|Logo" aria-label="FedEx Logo" style="background-image:url(/content/dam/fedex-com/logos/logo.png);">
         <span class="fdx-sjson-u-visual-hidden">Fedex Home</span>
       </a>
 
@@ -38,7 +38,7 @@
                   
                 </li><li class="fdx-sjson-c-nav__main__menu__item__sub__item    ">
     
-    <a href="/en-us/online/rating.html" class="fdx-sjson-c-nav__main__menu__item__sub__item__link default    " style=" " target="_self" data-analytics="hdr|Shipping|link|Shipping Rates &amp; Delivery Times">
+    <a href="/portal/info/online/rating" class="fdx-sjson-c-nav__main__menu__item__sub__item__link default    " style=" " target="_self" data-analytics="hdr|Shipping|link|Shipping Rates &amp; Delivery Times">
                     Shipping Rates &amp; Delivery Times
                      
                     
@@ -47,7 +47,7 @@
                   
                 </li><li class="fdx-sjson-c-nav__main__menu__item__sub__item    ">
     
-    <a href="/en-us/shipping/schedule-manage-pickups.html" class="fdx-sjson-c-nav__main__menu__item__sub__item__link default    " style=" " target="_self" data-analytics="hdr|Shipping|link|Schedule &amp; Manage Pickups">
+    <a href="/portal/support" class="fdx-sjson-c-nav__main__menu__item__sub__item__link default    " style=" " target="_self" data-analytics="hdr|Shipping|link|Schedule &amp; Manage Pickups">
                     Schedule &amp; Manage Pickups
                      
                     
@@ -56,7 +56,7 @@
                   
                 </li><li class="fdx-sjson-c-nav__main__menu__item__sub__item    ">
     
-    <a href="/en-us/shipping/packing.html" class="fdx-sjson-c-nav__main__menu__item__sub__item__link default    " style=" " target="_self" data-analytics="hdr|Shipping|link|Packing &amp; Shipping Supplies">
+    <a href="/office/print-products" class="fdx-sjson-c-nav__main__menu__item__sub__item__link default    " style=" " target="_self" data-analytics="hdr|Shipping|link|Packing &amp; Shipping Supplies">
                     Packing &amp; Shipping Supplies
                      
                     
@@ -65,7 +65,7 @@
                   
                 </li><li class="fdx-sjson-c-nav__main__menu__item__sub__item    ">
     
-    <a href="/en-us/shipping/international.html" class="fdx-sjson-c-nav__main__menu__item__sub__item__link default    " style=" " target="_self" data-analytics="hdr|Shipping|link|International Shipping Guide">
+    <a href="/portal/info/shipping/international" class="fdx-sjson-c-nav__main__menu__item__sub__item__link default    " style=" " target="_self" data-analytics="hdr|Shipping|link|International Shipping Guide">
                     International Shipping Guide
                      
                     
@@ -74,7 +74,7 @@
                   
                 </li><li class="fdx-sjson-c-nav__main__menu__item__sub__item    ">
     
-    <a href="/en-us/shipping/freight.html" class="fdx-sjson-c-nav__main__menu__item__sub__item__link default    " style=" " target="_self" data-analytics="hdr|Shipping|link|Freight">
+    <a href="/portal/info/shipping/freight" class="fdx-sjson-c-nav__main__menu__item__sub__item__link default    " style=" " target="_self" data-analytics="hdr|Shipping|link|Freight">
                     Freight
                      
                     
@@ -83,7 +83,7 @@
                   
                 </li><li class="fdx-sjson-c-nav__main__menu__item__sub__item    ">
     
-    <a href="/en-us/shipping/returns.html" class="fdx-sjson-c-nav__main__menu__item__sub__item__link default    " style=" " target="_self" data-analytics="hdr|Shipping|link|Manage a Return">
+    <a href="/portal/claims" class="fdx-sjson-c-nav__main__menu__item__sub__item__link default    " style=" " target="_self" data-analytics="hdr|Shipping|link|Manage a Return">
                     Manage a Return
                      
                     
@@ -92,7 +92,7 @@
                   
                 </li><li class="fdx-sjson-c-nav__main__menu__item__sub__item    ">
     
-    <a href="/en-us/shipping.html" class="fdx-sjson-c-nav__main__menu__item__sub__item__link fdx-sjson-c-nav__main__menu__item__sub__item__link--primary    " style=" " target="_self" data-analytics="hdr|Shipping|link|ALL SHIPPING SERVICES">
+    <a href="/portal/ship/guest" class="fdx-sjson-c-nav__main__menu__item__sub__item__link fdx-sjson-c-nav__main__menu__item__sub__item__link--primary    " style=" " target="_self" data-analytics="hdr|Shipping|link|ALL SHIPPING SERVICES">
                     ALL SHIPPING SERVICES
                      
                     
@@ -134,7 +134,7 @@
                   
                 </li><li class="fdx-sjson-c-nav__main__menu__item__sub__item    ">
     
-    <a href="/en-us/delivery-manager.html" class="fdx-sjson-c-nav__main__menu__item__sub__item__link default    " style=" " target="_self" data-analytics="hdr|Tracking|link|Manage Your Delivery">
+    <a href="/portal/info/delivery-manager" class="fdx-sjson-c-nav__main__menu__item__sub__item__link default    " style=" " target="_self" data-analytics="hdr|Tracking|link|Manage Your Delivery">
                     Manage Your Delivery
                      
                     
@@ -195,7 +195,7 @@
                       <ul class="fdx-sjson-c-nav__main__menu__item__sub fdx-sjson-c-dropdown">
                         <li class="fdx-sjson-c-nav__main__menu__item__sub__item    ">
     
-    <a href="/en-us/shipping/drop-off-package.html" class="fdx-sjson-c-nav__main__menu__item__sub__item__link default    " style=" " target="_self" data-analytics="hdr|Locations|link|Drop Off a Package">
+    <a href="/portal/locations" class="fdx-sjson-c-nav__main__menu__item__sub__item__link default    " style=" " target="_self" data-analytics="hdr|Locations|link|Drop Off a Package">
                     Drop Off a Package
                      
                     
@@ -221,7 +221,7 @@
                       <ul class="fdx-sjson-c-nav__main__menu__item__sub fdx-sjson-c-dropdown">
                         <li class="fdx-sjson-c-nav__main__menu__item__sub__item    ">
     
-    <a href="/en-us/small-business.html" class="fdx-sjson-c-nav__main__menu__item__sub__item__link default    " style=" " target="_self" data-analytics="hdr|Support|link|Small Business Center">
+    <a href="/portal/info/small-business" class="fdx-sjson-c-nav__main__menu__item__sub__item__link default    " style=" " target="_self" data-analytics="hdr|Support|link|Small Business Center">
                     Small Business Center
                      
                     
@@ -230,7 +230,7 @@
                   
                 </li><li class="fdx-sjson-c-nav__main__menu__item__sub__item    ">
     
-    <a href="/en-us/service-guide.html" class="fdx-sjson-c-nav__main__menu__item__sub__item__link default    " style=" " target="_self" data-analytics="hdr|Support|link|FedEx Service Guide">
+    <a href="/portal/info/service-guide" class="fdx-sjson-c-nav__main__menu__item__sub__item__link default    " style=" " target="_self" data-analytics="hdr|Support|link|FedEx Service Guide">
                     FedEx Service Guide
                      
                     

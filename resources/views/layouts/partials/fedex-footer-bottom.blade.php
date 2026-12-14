@@ -10,7 +10,7 @@
             </ul>
             <ul class="fdx-sjson-c-footer__bottom__list">
                 <li class="fdx-sjson-c-footer__bottom__list__item">
-                    <a href="/en-us/sitemap.html" target="_self"
+                    <a href="/portal/info/sitemap" target="_self"
                        class="fdx-sjson-c-footer__bottom__list__item__link default"
                        data-analytics="ftr|link|Site Map">Site Map</a>
                 </li>
