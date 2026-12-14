@@ -37,7 +37,7 @@
     <select id="approval-action" name="action">
       <option value="">{{ __('fedex.approvals_all') }}</option>
       @foreach($actions as $a)
-        <option value="{{ $a }}" {{ $actionFilter === $a ? 'selected' : '' }}>{{ __('fedex.approval_action_' . $a) }}</option>
+        <option value="{{ $a }}" {{ $actionFilter === $a ? 'selected' : '' }}>@php $actLabel = __('fedex.approval_action_' . $a); @endphp{{ str_starts_with($actLabel, 'fedex.') ? ucwords(str_replace('_',' ', $a)) : $actLabel }}</option>
       @endforeach
     </select>
   </div>

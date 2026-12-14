@@ -554,7 +554,7 @@
     
         
 
-        <a href="/en-us/customer-support.html" aria-label="Contact Us" title="Contact Us" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="ftr|link|Contact Us" style="color:inherit;">
+        <a href="/portal/support" aria-label="Contact Us" title="Contact Us" target="_self" class="  fxg-img-noIcon   fxg-link js-fxgc-init  default        " data-analytics="ftr|link|Contact Us" style="color:inherit;">
 
             
             
@@ -1045,7 +1045,7 @@
     <div class="languagenavigation_v1 aem-GridColumn aem-GridColumn--default--12"><!-- LANGUAGE DROPDOWN START -->
 
     <div class="icon_link parbase">
-        <a href="/?location=home" target="_self" class="fxg-link js-replace-text  ">
+        <a href="/portal/locations" target="_self" class="fxg-link js-replace-text  ">
             <img src="/content/dam/fedex-com/common/sprite-placeholder.png" alt="United States" width="100%" height="100%" class="fxg-icon fxg-icon--flag-default fxg-icon--flag-us"/>
             United States
         </a>
@@ -1065,11 +1065,11 @@
         	<ul class="dropdown-menu" aria-labelledby="dropdownMenu">
             	
                 	<li>
-	                     	<a href="/en-us/home.html" target="_self" class="dropdown-item   ">English</a>
+	                     	<a href="/?lang=en" target="_self" class="dropdown-item   ">English</a>
                 	</li>
             	
                 	<li>
-	                     	<a href="/es-us/home.html" target="_self" class="dropdown-item   ">Español</a>
+	                     	<a href="/?lang=es" target="_self" class="dropdown-item   ">Español</a>
                 	</li>
             	
         	</ul> 
@@ -1160,7 +1160,7 @@
 <div class="icon_link parbase aem-GridColumn aem-GridColumn--default--12">
 
 
-	<a href="/en-us/email.html" target="_self" aria-label="Newsletter Signup" class="fxg-link fxg-icon--email 
+	<a href="/portal/notifications" target="_self" aria-label="Newsletter Signup" class="fxg-link fxg-icon--email 
       
       ">
 		

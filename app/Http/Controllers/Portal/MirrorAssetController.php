@@ -154,8 +154,31 @@ class MirrorAssetController extends Controller
         if ($first === 'accountupdate') {
             return redirect('/portal/account');
         }
-        if ($first === 'fedextrack' && str_contains($path, 'no-results-found')) {
-            return redirect('/portal/track');
+        // Public FedEx marketing/account pages whose functionality lives in our app:
+        // send direct mirror URLs to the app-owned page instead of a scraped shell.
+        $appPages = [
+            'en-us/tracking' => '/portal/track',
+            'en-us/tracking/advanced' => '/portal/track',
+            'en-us/customer-support' => '/portal/support',
+            'en-us/customer-support/faqs' => '/portal/support',
+            'en-us/customer-support/claims' => '/portal/claims',
+            'en-us/manage-account' => '/portal/login',
+            'en-us/billing-online' => $authenticated ? '/portal/account' : '/portal/login',
+            'en-us/shipping' => $authenticated ? '/portal/ship' : '/portal/ship/guest',
+            'en-us/shipping/ship-manager/login' => $authenticated ? '/portal/ship' : '/portal/ship/guest',
+            'en-us/shipping/schedule-manage-pickups' => '/portal/support',
+            'en-us/shipping/packing' => '/office/print-products',
+            'en-us/shipping/international' => '/portal/support',
+            'en-us/shipping/freight' => '/portal/support',
+            'en-us/shipping/returns' => '/portal/claims',
+            'en-us/small-business' => '/portal/register',
+            'en-us/service-guide' => '/portal/support',
+            'en-us/shipping/hold-at-location' => '/portal/locations',
+            'en-us/office' => '/office',
+        ];
+        $appKey = preg_replace('#\.html$#', '', $path);
+        if (isset($appPages[$appKey])) {
+            return redirect($appPages[$appKey]);
         }
 
         return null;

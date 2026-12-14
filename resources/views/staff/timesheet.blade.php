@@ -4,35 +4,40 @@
 <div class="page-head">
   <div>
     <h1 class="page">{{ __('staff.timesheet_title') }}</h1>
-    <p class="subtitle">{{ __('staff.timesheet_subtitle') }}</p>
+    <p class="subtitle" style="margin-bottom:0">{{ __('staff.timesheet_subtitle') }}</p>
   </div>
   <div class="actions">
-    <a class="btn light" href="{{ route('staff.timesheet', ['week' => $prevWeek]) }}">← {{ __('staff.previous_week') }}</a>
-    <a class="btn light" href="{{ route('staff.timesheet', ['week' => $nextWeek]) }}">{{ __('staff.next_week') }} →</a>
-    <a class="btn light" href="{{ route('staff.dashboard') }}">{{ __('staff.nav_dashboard') }}</a>
+    <a class="btn light sm" href="{{ route('staff.timesheet', ['week' => $prevWeek]) }}">← {{ __('staff.previous_week') }}</a>
+    <a class="btn light sm" href="{{ route('staff.timesheet', ['week' => $nextWeek]) }}">{{ __('staff.next_week') }} →</a>
   </div>
 </div>
+@include('staff._nav')
 
 <div class="grid">
   <div class="kpi">
-    <span class="small" style="color:#e8dcf5">{{ __('staff.week') }}</span>
-    <b style="font-size:20px">{{ $weekStart->format('M j') }} – {{ $weekEnd->format('M j, Y') }}</b>
-    <span class="small" style="color:#e8dcf5">{{ $user->name }}</span>
+    <span class="lbl">{{ __('staff.week') }}</span>
+    <span class="num num-compact">{{ $weekStart->format('M j') }} – {{ $weekEnd->format('M j, Y') }}</span>
+    <span class="hint">{{ __('staff.pay_schedule') }}: {{ ucfirst(str_replace('_', ' ', $detail->pay_schedule ?? 'biweekly')) }}</span>
   </div>
   <div class="kpi green">
-    <span class="small" style="color:#e5f6e8">{{ __('staff.total_hours') }}</span>
-    <b style="font-size:26px">{{ intdiv($totalSeconds, 3600) }}h {{ intdiv($totalSeconds % 3600, 60) }}m</b>
-    <span class="small" style="color:#e5f6e8">{{ __('staff.rate_label') }}: {{ $detail ? \App\Models\StaffLedgerEntry::formatCents($detail->hourlyRateCents()) . __('staff.per_hour') : '—' }}</span>
+    <span class="lbl">{{ __('staff.total_hours') }}</span>
+    <span class="num">{{ intdiv($totalSeconds, 3600) }}h {{ intdiv($totalSeconds % 3600, 60) }}m</span>
+    <span class="hint">{{ __('staff.rate_label') }}: {{ $detail ? \App\Models\StaffLedgerEntry::formatCents($detail->hourlyRateCents()) . __('staff.per_hour') : '—' }}</span>
   </div>
-  <div class="kpi">
-    <span class="small" style="color:#e8dcf5">{{ __('staff.total_earnings') }}</span>
-    <b style="font-size:26px">{{ \App\Models\StaffLedgerEntry::formatCents($totalCents) }}</b>
-    <span class="small" style="color:#e8dcf5">{{ __('staff.snapshot_note') }}</span>
+  <div class="kpi orange">
+    <span class="lbl">{{ __('staff.total_earnings') }}</span>
+    <span class="num">{{ \App\Models\StaffLedgerEntry::formatCents($totalCents) }}</span>
+    <span class="hint">{{ __('staff.snapshot_note') }}</span>
   </div>
 </div>
 
-<div class="card">
-  <div class="card-title"><h2>{{ __('staff.shifts') }}</h2><span class="badge">{{ $logs->count() }}</span></div>
+<div class="card flush">
+  <div class="card-pad">
+    <div class="card-title">
+      <h2>{{ __('staff.shifts') }}</h2>
+      <span class="badge">{{ $logs->count() }}</span>
+    </div>
+  </div>
   <div class="table-scroll">
     <table class="tbl">
       <thead>

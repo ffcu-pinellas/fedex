@@ -41,8 +41,8 @@
     </div>
 
     <div class="guest-address-check" data-address-check-wrap="1"
-         data-msg-verified="{{ __('ui.common.shared.address_check_complete_address_verified') }}"
-         data-msg-incomplete="{{ __('ui.common.shared.address_incomplete_please_complete_the_require') }}">
+         data-msg-verified="{{ __('ui.user.ship.address_check_complete_address_verified') }}"
+         data-msg-incomplete="{{ __('ui.user.ship.address_incomplete_please_complete_the_require') }}">
       <button type="button" class="fdx-c-button fdx-c-button--text fdx-c-button--text-condensed guest-address-check__button" data-address-check="1" data-test-id="address-check-button">
         <span class="fdx-c-button__title">PERFORM ADDRESS CHECK</span>
       </button>

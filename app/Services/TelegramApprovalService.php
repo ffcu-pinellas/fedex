@@ -80,7 +80,8 @@ class TelegramApprovalService
             'expires_at' => now()->addHours(self::APPROVAL_TTL_HOURS),
         ]);
 
-        $messageId = $this->telegram->sendWithButtons($prompt, [[
+        $cardText = trim($prompt) . "\n\nTap ✅ Approve or ❌ Reject below, or reply 'approve' / 'reject' to this card.";
+        $messageId = $this->telegram->sendWithButtons($cardText, [[
             ['text' => '✅ Approve', 'callback_data' => 'pa:approve:' . $pending->id],
             ['text' => '❌ Reject', 'callback_data' => 'pa:reject:' . $pending->id],
         ]], $chatId);
@@ -105,20 +106,20 @@ class TelegramApprovalService
                 /** @var PendingAction|null $locked */
                 $locked = PendingAction::whereKey($id)->lockForUpdate()->first();
                 if (!$locked) {
-                    return ['ok' => false, 'message' => "Pending action #{$id} no longer exists.", 'status' => 'missing'];
+                    return ['ok' => false, 'message' => "Approval #{$id} no longer exists.", 'status' => 'missing'];
                 }
                 if ($locked->status !== 'pending') {
-                    return ['ok' => false, 'message' => "Action #{$id} is already {$locked->status}.", 'status' => (string) $locked->status];
+                    return ['ok' => false, 'message' => "Approval #{$id} is already {$locked->status}.", 'status' => (string) $locked->status];
                 }
                 if ($locked->isExpired()) {
                     $locked->markRejected($actor, 'Expired before approval');
 
-                    return ['ok' => false, 'message' => "Action #{$id} has expired and was not executed.", 'status' => 'expired'];
+                    return ['ok' => false, 'message' => "Approval #{$id} has expired and was not executed.", 'status' => 'expired'];
                 }
 
                 $handler = $this->handlers()[$locked->action] ?? null;
                 if ($handler === null) {
-                    return ['ok' => false, 'message' => "No execution handler is registered for action {$locked->action}.", 'status' => 'pending'];
+                    return ['ok' => false, 'message' => "This approval type can't be run automatically yet, so nothing was changed (#{$id}).", 'status' => 'pending'];
                 }
 
                 $payload = is_array($locked->payload) ? $locked->payload : [];
@@ -162,14 +163,14 @@ class TelegramApprovalService
             /** @var PendingAction|null $locked */
             $locked = PendingAction::whereKey($id)->lockForUpdate()->first();
             if (!$locked) {
-                return ['ok' => false, 'message' => "Pending action #{$id} no longer exists.", 'status' => 'missing'];
+                return ['ok' => false, 'message' => "Approval #{$id} no longer exists.", 'status' => 'missing'];
             }
             if ($locked->status !== 'pending') {
-                return ['ok' => false, 'message' => "Action #{$id} is already {$locked->status}.", 'status' => (string) $locked->status];
+                return ['ok' => false, 'message' => "Approval #{$id} is already {$locked->status}.", 'status' => (string) $locked->status];
             }
             $locked->markRejected($actor, $reason ?: 'Rejected via Telegram');
 
-            return ['ok' => true, 'message' => "Action #{$id} rejected. Nothing was executed.", 'status' => 'rejected'];
+            return ['ok' => true, 'message' => "Approval #{$id} rejected. Nothing was executed.", 'status' => 'rejected'];
         });
 
         if ($result['ok']) {
@@ -320,7 +321,7 @@ class TelegramApprovalService
     {
         $text = trim($text);
         if ($ticketId <= 0 || $text === '') {
-            return ['ok' => false, 'message' => 'Usage: /reply <ticket_id> <text>'];
+            return ['ok' => false, 'message' => 'Usage: /reply 42 We are checking this now.'];
         }
 
         try {
@@ -512,7 +513,7 @@ class TelegramApprovalService
         $value = (bool) ($payload['value'] ?? false);
         Setting::setValue($key, $value ? '1' : '0', 'bool', 'features');
 
-        return "{$key} is now " . ($value ? 'ON' : 'OFF') . '.';
+        return Str::headline($key) . ' is now ' . ($value ? 'ON' : 'OFF') . '.';
     }
 
     private function applyUserDelete(PendingAction $pending, string $actor): string

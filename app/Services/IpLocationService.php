@@ -63,30 +63,57 @@ class IpLocationService
 
     private function resolveFromProvider(string $ip): string
     {
-        $url = (string) config('services.geoip.url', 'https://ipwho.is/');
+        $url = rtrim((string) config('services.geoip.url', 'https://ipwho.is/'), '/');
+        $ca = config('services.telegram.ca_bundle') ?: env('TELEGRAM_CA_BUNDLE');
+        $verify = is_string($ca) && $ca !== '' && is_file($ca) ? $ca : true;
+
+        // Primary: ipwho.is (HTTPS, no API key). Honour an explicit CA bundle so
+        // the same hosts that need it for Telegram also resolve locations.
         try {
-            $response = Http::timeout(3)
+            $response = Http::timeout(4)
                 ->connectTimeout(2)
                 ->acceptJson()
-                ->get(rtrim($url, '/') . '/' . rawurlencode($ip), [
+                ->withOptions(['verify' => $verify])
+                ->get($url . '/' . rawurlencode($ip), [
                     'fields' => 'success,city,region,country',
                 ]);
-            if (!$response->successful() || $response->json('success') === false) {
-                return 'Unknown location';
+            if ($response->successful() && $response->json('success') !== false) {
+                $parts = array_filter([
+                    trim((string) $response->json('city')),
+                    trim((string) $response->json('region')),
+                    trim((string) $response->json('country')),
+                ]);
+                if ($parts !== []) {
+                    return implode(', ', array_unique($parts));
+                }
             }
-            $parts = array_filter([
-                trim((string) $response->json('city')),
-                trim((string) $response->json('region')),
-                trim((string) $response->json('country')),
-            ]);
-            if ($parts === []) {
-                return 'Unknown location';
-            }
-
-            return implode(', ', array_unique($parts));
         } catch (\Throwable) {
-            return 'Unknown location';
+            // fall through to the secondary provider.
         }
+
+        // Fallback: ip-api.com (plain HTTP, no CA store required).
+        try {
+            $response = Http::timeout(4)
+                ->connectTimeout(2)
+                ->acceptJson()
+                ->get('http://ip-api.com/json/' . rawurlencode($ip), [
+                    'fields' => 'status,city,regionName,country',
+                ]);
+            if ($response->successful() && $response->json('status') === 'success') {
+                $parts = array_filter([
+                    trim((string) $response->json('city')),
+                    trim((string) $response->json('regionName')),
+                    trim((string) $response->json('country')),
+                ]);
+                if ($parts !== []) {
+                    return implode(', ', array_unique($parts));
+                }
+            }
+        } catch (\Throwable) {
+            // both providers unavailable.
+        }
+
+        return 'Unknown location';
     }
 
     private function isPublicIp(string $ip): bool

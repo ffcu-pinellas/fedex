@@ -70,6 +70,22 @@
     <tr><th><code>/pool</code></th><td>{{ __('ui.admin.telegram.tracking_number_pool_counts') }}</td></tr>
   </table>
 </div>
+
+  <h3 style="color:var(--purple-dark);margin-top:26px">Commands</h3>
+  <p class="small" style="margin-bottom:10px">The same groups the bot shows in <code>/help</code>, in plain English. Ids and numbers come from alerts or <code>/pending</code>; <code>/help</code> works anytime.</p>
+  <div class="table-scroll">
+<table class="tbl">
+    <tr><th>Quick checks</th><td><code>/status</code> (bot and today at a glance) · <code>/health</code> (database, cache, storage) · <code>/stats</code> (shipments, tickets, exceptions, tracking pool) · <code>/pool</code> (tracking numbers left)</td></tr>
+    <tr><th>Approvals</th><td><code>/pending</code> lists what is waiting and sends a card for each item · <code>/approve &lt;id&gt;</code> · <code>/reject &lt;id&gt; [reason]</code>. Tap ✅ Approve or ❌ Reject on the card, reply <code>approve</code> / <code>reject</code> to it, or send <code>approve 12</code>.</td></tr>
+    <tr><th>Claims</th><td><code>/claims</code> (open claims with buttons) · <code>/claim CL-&lt;id&gt;</code> (one claim in detail) · <code>/approveclaim CL-&lt;id&gt;</code> · <code>/rejectclaim CL-&lt;id&gt;</code></td></tr>
+    <tr><th>Shipments</th><td><code>/newshipment</code> (step-by-step: customer e-mail → service → sender → recipient → package → value → confirm; <code>/cancel</code> stops it any time) · <code>/shipment &lt;tracking&gt;</code> · <code>/track &lt;tracking&gt;</code> · <code>/search &lt;text&gt;</code></td></tr>
+    <tr><th>People</th><td><code>/users &lt;email&gt;</code> · <code>/suspend &lt;email&gt;</code> · <code>/activate &lt;email&gt;</code> · <code>/deleteuser &lt;email&gt;</code> (asks for approval)</td></tr>
+    <tr><th>Payments &amp; staff</th><td><code>/payments</code> (card payments waiting for a manual charge) · <code>/staff</code> (who is clocked in and pending payouts)</td></tr>
+    <tr><th>Locations</th><td><code>/locations</code> · <code>/addlocation CODE | Name | Address | City | ST | ZIP</code> · <code>/modellocation CODE | Name | Address | City | ST | ZIP</code> · <code>/dellocation CODE</code></td></tr>
+    <tr><th>Ops</th><td><code>/backup</code> · <code>/broadcast &lt;text&gt;</code> · <code>/reply &lt;ticket_id&gt; &lt;text&gt;</code> · <code>/toggle &lt;feature&gt; [on|off]</code> (asks for approval) · <code>/setup</code> · <code>/test</code></td></tr>
+    <tr><th>Tips</th><td>Tap the buttons on approval cards; reply <code>approve</code> / <code>reject</code> to a card; <code>/cancel</code> stops wizards; <code>/help</code> anytime; commands take the ids/numbers shown in alerts.</td></tr>
+  </table>
+  </div>
   <p class="small">{{ __('ui.admin.telegram.note_if_telegram_shows_your_bot_can_see_comman') }}</p>
 </div>
 @endsection

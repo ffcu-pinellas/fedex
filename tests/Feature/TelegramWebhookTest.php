@@ -117,14 +117,273 @@ class TelegramWebhookTest extends TestCase
         $this->assertDatabaseHas('telegram_updates', ['update_id' => 31, 'handler' => 'command:status']);
     }
 
-    public function test_unknown_command_gets_a_help_pointer(): void
+    public function test_unknown_command_gets_a_friendly_suggestion_and_tip(): void
     {
         $this->configureBot();
 
         $this->postUpdate($this->messageUpdate(41, '/nonsense'))->assertOk();
 
+        $reply = $this->sentTexts()[0] ?? '';
+        $this->assertStringContainsString("I don't know /nonsense", $reply);
+        $this->assertStringContainsString('/help', $reply);
+        $this->assertStringContainsString('/status', $reply);
+        $this->assertStringContainsString('/pending', $reply);
+        $this->assertStringContainsString('/shipment 281397569145', $reply);
+        $this->assertStringContainsString('Tip:', $reply);
+        $this->assertStringNotContainsString('Unknown command', $reply);
+        $this->assertLessThan(4096, mb_strlen($reply));
+        $this->assertDatabaseHas('telegram_updates', ['update_id' => 41, 'handler' => 'message:unknown_command']);
+    }
+
+    public function test_mistyped_command_suggests_the_closest_command(): void
+    {
+        $this->configureBot();
+
+        $this->postUpdate($this->messageUpdate(42, '/shipmnet'))->assertOk();
+
+        $reply = $this->sentTexts()[0] ?? '';
+        $this->assertStringContainsString('Did you mean /shipment', $reply);
+        $this->assertStringContainsString('/help', $reply);
+        $this->assertStringContainsString('Tip:', $reply);
+    }
+
+    public function test_malformed_slash_text_gets_a_friendly_hint(): void
+    {
+        $this->configureBot();
+
+        $this->postUpdate($this->messageUpdate(43, '/shipment!'))->assertOk();
+
+        $reply = $this->sentTexts()[0] ?? '';
+        $this->assertStringContainsString("That doesn't look like a command I know", $reply);
+        $this->assertStringContainsString('Did you mean /shipment', $reply);
+        $this->assertStringContainsString('Tip:', $reply);
+    }
+
+    // ------------------------------------------------------------------
+    // 1b. Usability: /help, /start, tips and usage lines
+    // ------------------------------------------------------------------
+
+    public function test_help_lists_every_group_with_examples_and_fits_one_message(): void
+    {
+        $this->configureBot();
+
+        $this->postUpdate($this->messageUpdate(44, '/help'))->assertOk();
+
+        $texts = $this->sentTexts();
+        $this->assertCount(1, $texts, '/help must fit in a single Telegram message');
+        $help = $texts[0];
+
+        foreach (['Quick checks', 'Approvals', 'Claims', 'Shipments', 'People', 'Payments & staff', 'Locations', 'Ops', 'Tips'] as $group) {
+            $this->assertStringContainsString($group, $help, "missing help group: {$group}");
+        }
+        foreach ([
+            '/status', '/health', '/stats', '/pool',
+            '/pending', '/approve', '/reject',
+            '/claims', '/claim CL-', '/approveclaim', '/rejectclaim',
+            '/newshipment', '/shipment', '/track', '/search', '/cancel',
+            '/users', '/suspend', '/activate', '/deleteuser',
+            '/payments', '/staff',
+            '/locations', '/addlocation', '/modellocation', '/dellocation',
+            '/backup', '/broadcast', '/reply', '/toggle', '/setup', '/test',
+        ] as $command) {
+            $this->assertStringContainsString($command, $help, "missing help command: {$command}");
+        }
+        foreach ([
+            'Example: /status',
+            'Example: /pending',
+            'Example: /claims',
+            'Example: /shipment 281397569145',
+            'Example: /users name@example.com',
+            'Example: /staff',
+            'Example: /locations',
+            'Example: /setup',
+            'Tap ✅ Approve or ❌ Reject on the card',
+            'reply "approve" / "reject"',
+            'Tip: send /cancel at any time to stop',
+            'send "approve 12"',
+        ] as $needle) {
+            $this->assertStringContainsString($needle, $help, "missing help guidance: {$needle}");
+        }
+        foreach (['COMMANDS', 'PendingAction', 'pending_actions', 'registry', 'endpoint', 'cmdHelp', 'cmdStart', 'callback_data'] as $internal) {
+            $this->assertStringNotContainsString($internal, $help, "help leaks internals: {$internal}");
+        }
+        $this->assertLessThan(3800, mb_strlen($help));
+        $this->assertLessThan(4096, mb_strlen($help));
+    }
+
+    public function test_start_welcome_lists_useful_commands_and_points_to_help(): void
+    {
+        $this->configureBot();
+
+        $this->postUpdate($this->messageUpdate(45, '/start'))->assertOk();
+
+        $texts = $this->sentTexts();
+        $this->assertCount(1, $texts, '/start should be one concise message, not the whole help');
+        $welcome = $texts[0];
+
+        $this->assertStringContainsString('👋', $welcome);
+        $this->assertStringContainsString('welcome to the FedEx operations bot', $welcome);
+        foreach (['/pending', '/status', '/newshipment', '/shipment', '/help'] as $needle) {
+            $this->assertStringContainsString($needle, $welcome);
+        }
+        $this->assertStringContainsString('/help anytime', $welcome);
+        $this->assertStringNotContainsString('Quick checks', $welcome);
+        foreach (['COMMANDS', 'PendingAction', 'pending_actions', 'registry', 'endpoint', 'cmdStart', 'cmdHelp'] as $internal) {
+            $this->assertStringNotContainsString($internal, $welcome, "welcome leaks internals: {$internal}");
+        }
+        $this->assertLessThan(4096, mb_strlen($welcome));
+    }
+
+    public function test_status_reply_includes_the_help_tip(): void
+    {
+        $this->configureBot();
+
+        $this->postUpdate($this->messageUpdate(46, '/status'))->assertOk();
+
+        $reply = $this->sentTexts()[0] ?? '';
+        $this->assertStringContainsString('FedEx ops status', $reply);
+        $this->assertStringContainsString('Tip: send /help to see everything I can do.', $reply);
+        $this->assertLessThan(4096, mb_strlen($reply));
+    }
+
+    public function test_pending_reply_includes_the_approve_reject_tip_and_cards(): void
+    {
+        $this->configureBot();
+        PendingAction::create([
+            'chat_id' => self::CHAT,
+            'action' => 'feature_toggle',
+            'subject_type' => Setting::class,
+            'subject_id' => null,
+            'payload' => ['key' => 'guest_shipping', 'value' => true, 'requested_by' => '@ops_admin'],
+            'status' => 'pending',
+            'expires_at' => now()->addHour(),
+        ]);
+
+        $this->postUpdate($this->messageUpdate(47, '/pending'))->assertOk();
+
+        $texts = $this->sentTexts();
+        $summary = $texts[0] ?? '';
+        $this->assertStringContainsString('Pending approvals:', $summary);
+        $this->assertStringContainsString('Turn a feature on or off', $summary);
+        $this->assertStringContainsString("Tip: Tap ✅ Approve or ❌ Reject on a card, or reply 'approve <id>'.", $summary);
+        // The approval card is human-readable and carries the buttons.
+        $this->assertStringContainsString('Approval #', $texts[1] ?? '');
+        $this->assertStringContainsString('Feature: guest shipping', $texts[1] ?? '');
+        $this->assertStringNotContainsString('feature_toggle', $summary . ($texts[1] ?? ''));
         Http::assertSent(fn ($request) => str_contains($request->url(), 'sendMessage')
-            && str_contains((string) ($request['text'] ?? ''), 'Unknown command'));
+            && str_contains(json_encode($request['reply_markup'] ?? []), 'pa:approve:'));
+    }
+
+    public function test_missing_argument_commands_show_usage_with_an_example(): void
+    {
+        $this->configureBot();
+
+        $expected = [
+            '/shipment' => 'Usage: /shipment 281397569145',
+            '/track' => 'Usage: /track 281397569145',
+            '/search' => 'Usage: /search Memphis',
+            '/approve' => 'Usage: /approve 12',
+            '/reject' => 'Usage: /reject 12',
+            '/users' => 'Usage: /users name@example.com',
+            '/suspend' => 'Usage: /suspend name@example.com',
+            '/activate' => 'Usage: /activate name@example.com',
+            '/deleteuser' => 'Usage: /deleteuser name@example.com',
+            '/claim' => 'Usage: /claim CL-12',
+            '/approveclaim' => 'Usage: /approveclaim CL-12',
+            '/rejectclaim' => 'Usage: /rejectclaim CL-12',
+            '/reply' => 'Usage: /reply 42',
+            '/broadcast' => 'Usage: /broadcast Office closes at 5pm today.',
+            '/addlocation' => 'Usage: /addlocation MEM | Memphis Hub | 1 FedEx Pkwy | Memphis | TN | 38120',
+            '/modellocation' => 'Usage: /modellocation MEM | Memphis Hub | 1 FedEx Pkwy | Memphis | TN | 38120',
+            '/dellocation' => 'Usage: /dellocation MEM',
+            '/toggle' => 'Usage: /toggle guest_shipping on',
+        ];
+
+        $updateId = 200;
+        $seen = 0;
+        foreach ($expected as $command => $usage) {
+            $this->postUpdate($this->messageUpdate($updateId, $command))->assertOk();
+            $texts = $this->sentTexts();
+            $reply = $texts[$seen] ?? '';
+            $seen = count($texts);
+            $this->assertStringContainsString($usage, $reply, "missing usage for {$command}");
+            $this->assertLessThan(4096, mb_strlen($reply), "usage reply for {$command} is too long");
+            $updateId++;
+        }
+    }
+
+    public function test_newshipment_start_includes_the_cancel_tip(): void
+    {
+        $this->configureBot();
+        $staff = \App\Models\User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
+        $this->assertTrue($staff->is_active);
+
+        $this->postUpdate($this->messageUpdate(300, '/newshipment'))->assertOk();
+
+        $reply = $this->sentTexts()[0] ?? '';
+        $this->assertStringContainsString('step 1/7', $reply);
+        $this->assertStringContainsString('Tip: send /cancel at any time to stop.', $reply);
+    }
+
+    public function test_toggle_prompt_uses_plain_language_and_a_button_tip(): void
+    {
+        $this->configureBot();
+
+        $this->postUpdate($this->messageUpdate(301, '/toggle guest_shipping on'))->assertOk();
+
+        $pending = PendingAction::first();
+        $this->assertNotNull($pending, 'toggle should queue an approval');
+        $this->assertSame('feature_toggle', $pending->action);
+
+        $prompt = $this->sentTexts()[0] ?? '';
+        $this->assertStringContainsString('Turn guest shipping ON?', $prompt);
+        $this->assertStringContainsString('Tap ✅ Approve or ❌ Reject below', $prompt);
+        $this->assertStringNotContainsString('guest_shipping =', $prompt);
+        $this->assertStringContainsString("Approval requested (#{$pending->id})", $this->sentTexts()[1] ?? '');
+    }
+
+    public function test_plain_approve_and_reject_messages_execute_actions(): void
+    {
+        $this->configureBot();
+        $first = PendingAction::create([
+            'chat_id' => self::CHAT,
+            'action' => 'feature_toggle',
+            'payload' => ['key' => 'sms_enabled', 'value' => true],
+            'status' => 'pending',
+            'expires_at' => now()->addHour(),
+        ]);
+        $second = PendingAction::create([
+            'chat_id' => self::CHAT,
+            'action' => 'feature_toggle',
+            'payload' => ['key' => 'pod_enabled', 'value' => true],
+            'status' => 'pending',
+            'expires_at' => now()->addHour(),
+        ]);
+
+        $this->postUpdate($this->messageUpdate(302, 'approve ' . $first->id))->assertOk();
+        $this->assertSame('done', $first->fresh()->status);
+        $this->assertSame('1', Setting::getValue('sms_enabled'));
+        $this->assertDatabaseHas('telegram_updates', ['update_id' => 302, 'handler' => 'message:plain_approval']);
+
+        $this->postUpdate($this->messageUpdate(303, 'reject ' . $second->id . ' not needed today'))->assertOk();
+        $second->refresh();
+        $this->assertSame('rejected', $second->status);
+        $this->assertSame('not needed today', $second->rejection_reason);
+        $this->assertNotSame('1', Setting::getValue('pod_enabled'));
+
+        $this->assertStringContainsString('is now ON', $this->sentTexts()[0] ?? '');
+        $this->assertStringNotContainsString('sms_enabled', $this->sentTexts()[0] ?? '');
+    }
+
+    public function test_bare_approve_word_gets_a_hint_instead_of_silence(): void
+    {
+        $this->configureBot();
+
+        $this->postUpdate($this->messageUpdate(304, 'approve'))->assertOk();
+
+        $reply = $this->sentTexts()[0] ?? '';
+        $this->assertStringContainsString('/pending', $reply);
+        $this->assertStringContainsString('/approve 12', $reply);
     }
 
     public function test_required_commands_are_all_routed_through_the_registry(): void
@@ -309,6 +568,16 @@ class TelegramWebhookTest extends TestCase
         $headers = ['X-Telegram-Bot-Api-Secret-Token' => (string) $secret];
 
         return $this->withHeaders($headers)->postJson('/api/telegram/webhook', $update);
+    }
+
+    /** @return string[] every sendMessage text recorded by the fake Telegram API, in order */
+    private function sentTexts(): array
+    {
+        return collect(Http::recorded())
+            ->filter(fn ($pair) => str_contains($pair[0]->url(), 'sendMessage'))
+            ->map(fn ($pair) => (string) ($pair[0]['text'] ?? ''))
+            ->values()
+            ->all();
     }
 
     private function messageUpdate(int $updateId, string $text, string $chatId = self::CHAT): array

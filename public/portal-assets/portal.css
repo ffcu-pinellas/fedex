@@ -490,3 +490,80 @@ a.stat:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
 
 .crumb-brand{display:inline-flex;align-items:center;margin-right:6px}
 .crumb-brand img{height:22px;width:auto;display:block;background:#fff;border-radius:3px;padding:3px 6px}
+
+/* ==========================================================================
+   Portal simplification pass — user dashboard + staff portal (additive only)
+   New helpers used by user/dashboard, user/notifications and staff/* views.
+   Existing rules above are unchanged.
+   ========================================================================== */
+.eyebrow{display:block;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--purple);margin:0 0 4px}
+.section-summary{cursor:pointer;font-size:16px;font-weight:700;color:var(--purple-dark);list-style-position:outside;margin:-2px 0}
+details.card>summary{color:var(--purple-dark)}
+details.card[open]>summary{margin-bottom:2px}
+
+/* quick links (user dashboard) */
+.quick-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.quick-link{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:#fff;color:var(--ink);font-size:13.5px;font-weight:600;text-decoration:none}
+.quick-link::after{content:"›";color:var(--purple);font-size:18px;line-height:1;font-weight:700}
+.quick-link:hover{border-color:var(--purple);background:var(--purple-light);color:var(--purple-dark)}
+.quick-link:hover::after{color:var(--purple-dark)}
+
+/* compact rows (dashboard support list, staff task list) */
+.list{display:flex;flex-direction:column;margin:0;padding:0;list-style:none}
+.list-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;padding:11px 0;border-bottom:1px solid var(--line)}
+.list-row:last-child{border-bottom:0}
+.list-row .li-main{display:flex;flex-direction:column;gap:2px;min-width:0}
+.list-row .li-title{color:var(--ink);font-weight:600;text-decoration:none;overflow-wrap:anywhere}
+a.li-title:hover{color:var(--purple);text-decoration:underline}
+.list-row .meta{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+
+/* staff portal sub-navigation (reuses the shared status-tab pills) */
+.staff-tabs{margin-bottom:18px}
+.card-title form select{width:auto;min-width:160px;min-height:40px;padding:8px 34px 8px 10px;font-size:13.5px}
+
+/* staff time clock */
+.clock-timer{font-size:34px;font-weight:700;color:var(--purple);font-variant-numeric:tabular-nums;line-height:1.15;margin:10px 0 2px}
+
+/* compact KPI number (date ranges / short labels) */
+.kpi .num.num-compact{font-size:22px;line-height:1.25;overflow-wrap:anywhere}
+
+/* staff task list */
+.task-list{display:flex;flex-direction:column;gap:12px}
+.task-item{border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;background:#fff;min-width:0}
+.task-item-head{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.task-item-meta{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:6px;overflow-wrap:anywhere}
+.task-item-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.task-submit{margin-top:12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:#fafafd;padding:10px 12px}
+.task-submit summary{cursor:pointer;font-weight:700;font-size:13px;color:var(--purple)}
+.task-submit[open] summary{margin-bottom:4px}
+.task-submit .f{margin-top:10px}
+
+/* staff chat */
+.chat-list{display:flex;flex-direction:column;gap:10px;max-height:58vh;overflow-y:auto;padding:4px 2px;margin-bottom:16px}
+.chat-msg{max-width:78%;padding:10px 14px;border-radius:12px;background:var(--purple-light);font-size:14px;overflow-wrap:anywhere}
+.chat-msg.mine{margin-left:auto;background:var(--purple);color:#fff}
+.chat-msg .meta{font-size:11.5px;opacity:.78;margin:0}
+.chat-msg .msg-body{white-space:pre-wrap;margin-top:4px}
+.chat-msg a{color:inherit;text-decoration:underline}
+.chat-compose{border-top:1px solid var(--line);padding-top:16px}
+.chat-compose-row{display:flex;gap:12px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.chat-compose-row .btn{margin-left:auto}
+
+/* responsive additions */
+@media(max-width:640px){
+  .quick-links{grid-template-columns:1fr}
+  .page-head .actions form .btn{width:100%}
+  .staff-tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:8px}
+  .staff-tabs .status-tab{flex:0 0 auto}
+  .clock-timer{font-size:30px}
+  .chat-list{max-height:52vh;padding:4px 0}
+  .chat-msg{max-width:90%}
+  .chat-compose-row .btn{width:100%;margin-left:0}
+  .task-item{padding:12px}
+  .card-title form{width:100%}
+  .card-title form select{width:100%}
+  .kpi .num.num-compact{font-size:20px}
+}
+@media(max-width:420px){
+  .quick-link{font-size:13px}
+}

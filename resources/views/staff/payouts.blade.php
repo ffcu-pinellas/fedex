@@ -4,7 +4,7 @@
 <div class="page-head">
   <div>
     <h1 class="page">{{ __('staff.pay_title') }}</h1>
-    <p class="subtitle">
+    <p class="subtitle" style="margin-bottom:0">
       {{ __('staff.rate_label') }}:
       <b>{{ $detail ? \App\Models\StaffLedgerEntry::formatCents($detail->hourlyRateCents()) . __('staff.per_hour') : __('staff.rate_not_set') }}</b>
       · {{ __('staff.pay_schedule') }}: <b>{{ ucfirst(str_replace('_', ' ', $detail->pay_schedule ?? 'biweekly')) }}</b>
@@ -12,37 +12,37 @@
     </p>
   </div>
   <div class="actions">
-    <a class="btn light" href="{{ route('staff.timesheet') }}">{{ __('staff.nav_timesheet') }}</a>
-    <a class="btn light" href="{{ route('staff.profile') }}">{{ __('staff.nav_profile') }}</a>
+    <a class="btn orange" href="#request-payout">{{ __('staff.request_payout') }}</a>
   </div>
 </div>
+@include('staff._nav')
 
 <div class="grid">
   <div class="kpi green">
-    <span class="small" style="color:#e5f6e8">{{ __('staff.available_balance') }}</span>
-    <b style="font-size:26px">{{ \App\Models\StaffLedgerEntry::formatCents($balance['available_cents']) }}</b>
-    <span class="small" style="color:#e5f6e8">{{ __('staff.balance_raw', ['amount' => \App\Models\StaffLedgerEntry::formatCents($balance['balance_cents'])]) }}</span>
+    <span class="lbl">{{ __('staff.available_balance') }}</span>
+    <span class="num">{{ \App\Models\StaffLedgerEntry::formatCents($balance['available_cents']) }}</span>
+    <span class="hint">{{ __('staff.balance_raw', ['amount' => \App\Models\StaffLedgerEntry::formatCents($balance['balance_cents'])]) }}</span>
   </div>
   <div class="kpi">
-    <span class="small" style="color:#e8dcf5">{{ __('staff.earned') }}</span>
-    <b style="font-size:26px">{{ \App\Models\StaffLedgerEntry::formatCents($balance['earned_cents']) }}</b>
-    <span class="small" style="color:#e8dcf5">{{ __('staff.clocked_earnings') }}</span>
+    <span class="lbl">{{ __('staff.earned') }}</span>
+    <span class="num">{{ \App\Models\StaffLedgerEntry::formatCents($balance['earned_cents']) }}</span>
+    <span class="hint">{{ __('staff.clocked_earnings') }}</span>
   </div>
   <div class="kpi">
-    <span class="small" style="color:#e8dcf5">{{ __('staff.credits') }}</span>
-    <b style="font-size:26px">{{ \App\Models\StaffLedgerEntry::formatCents($balance['credits_cents']) }}</b>
-    <span class="small" style="color:#e8dcf5">{{ __('staff.bonuses_reimbursements') }}</span>
+    <span class="lbl">{{ __('staff.credits') }}</span>
+    <span class="num">{{ \App\Models\StaffLedgerEntry::formatCents($balance['credits_cents']) }}</span>
+    <span class="hint">{{ __('staff.bonuses_reimbursements') }}</span>
   </div>
   <div class="kpi orange">
-    <span class="small" style="color:#fff2e2">{{ __('staff.debts_holds') }}</span>
-    <b style="font-size:26px">{{ \App\Models\StaffLedgerEntry::formatCents($balance['debts_cents'] + $balance['holds_cents']) }}</b>
-    <span class="small" style="color:#fff2e2">{{ __('staff.debts') }} {{ \App\Models\StaffLedgerEntry::formatCents($balance['debts_cents']) }} · {{ __('staff.holds') }} {{ \App\Models\StaffLedgerEntry::formatCents($balance['holds_cents']) }}</span>
+    <span class="lbl">{{ __('staff.debts_holds') }}</span>
+    <span class="num">{{ \App\Models\StaffLedgerEntry::formatCents($balance['debts_cents'] + $balance['holds_cents']) }}</span>
+    <span class="hint">{{ __('staff.debts') }} {{ \App\Models\StaffLedgerEntry::formatCents($balance['debts_cents']) }} · {{ __('staff.holds') }} {{ \App\Models\StaffLedgerEntry::formatCents($balance['holds_cents']) }}</span>
   </div>
 </div>
 
-<div class="card">
+<div class="card" id="request-payout">
   <div class="card-title"><h2>{{ __('staff.request_payout') }}</h2></div>
-  <p class="small">{{ __('staff.payout_cap_hint') }}</p>
+  <p class="small" style="margin-top:0">{{ __('staff.payout_cap_hint') }}</p>
   <form method="POST" action="{{ route('staff.payouts.store') }}">
     @csrf
     <div class="frow3">
@@ -62,12 +62,14 @@
     </div>
     <label class="f" for="payout-notes">{{ __('staff.notes') }}</label>
     <input id="payout-notes" type="text" name="notes" maxlength="1000" placeholder="{{ __('staff.payout_notes_placeholder') }}">
-    <div style="margin-top:12px"><button class="btn orange" type="submit">{{ __('staff.submit_request') }}</button></div>
+    <div style="margin-top:14px"><button class="btn orange" type="submit">{{ __('staff.submit_request') }}</button></div>
   </form>
 </div>
 
-<div class="card">
-  <div class="card-title"><h2>{{ __('staff.my_requests') }}</h2></div>
+<div class="card flush">
+  <div class="card-pad">
+    <div class="card-title"><h2>{{ __('staff.my_requests') }}</h2></div>
+  </div>
   <div class="table-scroll">
     <table class="tbl">
       <thead>
@@ -77,7 +79,7 @@
           <th>{{ __('staff.table_status') }}</th>
           <th>{{ __('staff.method') }}</th>
           <th>{{ __('staff.requested') }}</th>
-          <th>{{ __('staff.table_actions') }}</th>
+          <th class="actions">{{ __('staff.table_actions') }}</th>
         </tr>
       </thead>
       <tbody>
@@ -91,7 +93,7 @@
           </td>
           <td>{{ $payout->method ? ucwords(str_replace('_', ' ', $payout->method)) : ($detail?->payment_method ? ucwords(str_replace('_', ' ', $detail->payment_method)) : '—') }}</td>
           <td>{{ $payout->created_at->format('M j, Y') }}</td>
-          <td><a class="btn sm light" href="{{ route('staff.payouts.paystub', $payout) }}">{{ __('staff.paystub') }}</a></td>
+          <td class="actions"><a class="btn sm light" href="{{ route('staff.payouts.paystub', $payout) }}">{{ __('staff.paystub') }}</a></td>
         </tr>
       @empty
         <tr><td colspan="6">{{ __('staff.no_requests') }}</td></tr>
@@ -101,8 +103,10 @@
   </div>
 </div>
 
-<div class="card">
-  <div class="card-title"><h2>{{ __('staff.ledger_history') }}</h2></div>
+<div class="card flush">
+  <div class="card-pad">
+    <div class="card-title"><h2>{{ __('staff.ledger_history') }}</h2></div>
+  </div>
   <div class="table-scroll">
     <table class="tbl">
       <thead>
@@ -134,30 +138,45 @@
 </div>
 
 @if($canReview && $pending->isNotEmpty())
-<div class="card">
-  <div class="card-title"><h2>{{ __('staff.pending_queue') }}</h2><span class="badge amber">{{ $pending->count() }}</span></div>
+<div class="card" id="payout-review">
+  <div class="card-title">
+    <h2>{{ __('staff.payout_review_title') }}</h2>
+    <span class="badge amber">{{ $pending->count() }}</span>
+  </div>
   @foreach($pending as $payout)
-    <div style="border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-top:12px;display:flex;gap:12px;flex-wrap:wrap;align-items:center">
-      <div style="flex:1;min-width:220px">
-        <b>{{ $payout->user?->name }}</b> — {{ \App\Models\StaffLedgerEntry::formatCents($payout->amountCents()) }}
-        <div class="small">
-          {{ $payout->period_start?->format('M j') ?? '' }} – {{ $payout->period_end?->format('M j') ?? '' }}
-          · {{ $payout->created_at->format('M j, Y') }}
-          @if($payout->notes) · {{ $payout->notes }}@endif
-        </div>
+    <article class="task-item">
+      <div class="task-item-head">
+        <b>{{ $payout->user?->name }}</b>
+        <span class="badge">{{ \App\Models\StaffLedgerEntry::formatCents($payout->amountCents()) }}</span>
       </div>
-      <form method="POST" action="{{ route('staff.payouts.review', $payout) }}" enctype="multipart/form-data" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <div class="task-item-meta">
+        <span>{{ $payout->period_start?->format('M j') ?? '—' }} – {{ $payout->period_end?->format('M j') ?? '—' }}</span>
+        <span>{{ __('staff.requested') }} {{ $payout->created_at->format('M j, Y') }}</span>
+        @if($payout->notes)<span>{{ $payout->notes }}</span>@endif
+      </div>
+      <form method="POST" action="{{ route('staff.payouts.review', $payout) }}" enctype="multipart/form-data" style="margin-top:12px">
         @csrf
-        <select name="decision" aria-label="{{ __('staff.decision') }}">
-          <option value="approved">{{ __('staff.approve') }}</option>
-          <option value="paid">{{ __('staff.mark_paid') }}</option>
-          <option value="rejected">{{ __('staff.reject') }}</option>
-        </select>
-        <input type="text" name="rejection_reason" placeholder="{{ __('staff.rejection_reason') }}" style="min-width:160px">
-        <input type="file" name="proof" class="small" accept=".jpg,.jpeg,.png,.webp,.pdf">
-        <button class="btn sm" type="submit">{{ __('staff.save') }}</button>
+        <div class="frow3">
+          <div>
+            <label class="f" for="payout-decision-{{ $payout->id }}">{{ __('staff.decision') }}</label>
+            <select id="payout-decision-{{ $payout->id }}" name="decision">
+              <option value="approved">{{ __('staff.approve') }}</option>
+              <option value="paid">{{ __('staff.mark_paid') }}</option>
+              <option value="rejected">{{ __('staff.reject') }}</option>
+            </select>
+          </div>
+          <div>
+            <label class="f" for="payout-reason-{{ $payout->id }}">{{ __('staff.rejection_reason_optional') }}</label>
+            <input id="payout-reason-{{ $payout->id }}" type="text" name="rejection_reason" placeholder="{{ __('staff.rejection_reason') }}">
+          </div>
+          <div>
+            <label class="f" for="payout-proof-{{ $payout->id }}">{{ __('staff.proof') }}</label>
+            <input id="payout-proof-{{ $payout->id }}" type="file" name="proof" class="small" accept=".jpg,.jpeg,.png,.webp,.pdf">
+          </div>
+        </div>
+        <div style="margin-top:12px"><button class="btn sm" type="submit">{{ __('staff.save') }}</button></div>
       </form>
-    </div>
+    </article>
   @endforeach
 </div>
 @endif

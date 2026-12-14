@@ -1,4 +1,7 @@
 @php
+    $canManage = $canManage ?? false;
+    $privateRows = ['SHIP FROM', 'SHIP TO', 'DECLARED VALUE', 'COD AMOUNT', 'INSURANCE', 'SPECIAL HANDLING', 'BILLING REFERENCE', 'HOLD REQUEST', 'NOTES', 'CONTENTS', 'SIGNATURE REQUIRED'];
+    $rowVisible = fn ($row) => ! empty($row[1]) && ($canManage || ! in_array($row[0], $privateRows, true));
     $serviceName = $shipment->service->name ?? 'FedEx Service';
     $pieces = max(1, (int) ($shipment->packages ?: 1));
     $weightKg = (float) $shipment->weight_kg;
@@ -34,7 +37,7 @@
                     ? $deliveredAt->format('n/j/Y') . ' at ' . $deliveredAt->format('g:i a')
                     : ($shipment->estimated_delivery_at ? $shipment->estimated_delivery_at->format('n/j/Y') . ' before ' . $shipment->estimated_delivery_at->format('g:i a') : null)],
                 ['SIGNATURE', $signedBy],
-            ], fn ($row) => ! empty($row[1])),
+            ], $rowVisible),
         ],
         [
             'title' => __('ui.common.nav.services'),
@@ -48,7 +51,7 @@
                 ['DECLARED VALUE', $declared > 0 ? number_format($declared, 2) : null],
                 ['COD AMOUNT', $cod > 0 ? number_format($cod, 2) : null],
                 ['INSURANCE', $insurance > 0 ? number_format($insurance, 2) : null],
-            ], fn ($row) => ! empty($row[1])),
+            ], $rowVisible),
         ],
         [
             'title' => __('ui.common.fields.package_details'),
@@ -62,10 +65,17 @@
                 ['BILLING REFERENCE', $billingRef],
                 ['HOLD REQUEST', $shipment->hold_location_id ? (optional($shipment->holdLocation)->name ?? 'FedEx location') : null],
                 ['NOTES', $shipment->notes],
-            ], fn ($row) => ! empty($row[1])),
+            ], $rowVisible),
         ],
     ];
 @endphp
+{{-- Hidden by default; the customer opens "Shipment overview" from the dropdown. --}}
+<details class="trk-overview">
+    <summary class="trk-overview__summary">
+        <span class="trk-overview__title">{{ __('ui.public.tracking.shipment_overview') }}</span>
+        <svg class="trk-overview__chevron" width="18" height="18" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </summary>
+    <div class="trk-overview__body">
 @foreach($boxes as $box)
     <div class="shipment-facts-box mt-8 mb-7">
         <div class="header">
@@ -88,3 +98,5 @@
         </div>
     </div>
 @endforeach
+    </div>
+</details>

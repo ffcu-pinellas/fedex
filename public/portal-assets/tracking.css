@@ -406,3 +406,51 @@
     .phase3-view__signed-by,
     .phase3-view__tracking-row { color: #000 !important; }
 }
+
+/* ---- results: arrival date must stay white on the purple status hero ---- */
+.phase3-view__hero .phase3-view__delivery-date-embed .deliveryDateText,
+.phase3-view__hero .phase3-view__delivery-date-embed .deliveryDateTextBetween,
+.phase3-view__hero .deliveryDateText,
+.phase3-view__hero .deliveryDateTextBetween {
+    color: #fff !important;
+    opacity: 1 !important;
+}
+.phase3-view__hero .phase3-view__signed-by { color: #fff; }
+
+/* ---- results: "Shipment overview" accordion (hidden until opened) ---- */
+.trk-overview {
+    margin: 32px 0 28px;
+    border: 1px solid #d9dbe3;
+    border-radius: 6px;
+    background: #fff;
+    overflow: hidden;
+}
+.trk-overview__summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 20px;
+    margin: 0;
+    cursor: pointer;
+    list-style: none;
+    color: #2f2f2f;
+    background: #fff;
+    -webkit-tap-highlight-color: transparent;
+}
+.trk-overview__summary::-webkit-details-marker { display: none; }
+.trk-overview__summary:hover { background: #f7f7fa; }
+.trk-overview__summary:focus-visible { outline: 2px solid #4d148c; outline-offset: -2px; }
+.trk-overview__title { font-size: 18px; font-weight: 500; line-height: 1.35; }
+.trk-overview__chevron { flex: none; color: #4d148c; transition: transform .2s ease; }
+.trk-overview[open] .trk-overview__chevron { transform: rotate(180deg); }
+.trk-overview__body { padding: 0 20px 10px; border-top: 1px solid #e6e7ee; }
+.trk-overview__body .shipment-facts-box:first-child { margin-top: 18px; }
+.trk-signin-note { margin-top: 26px; }
+.trk-signin-note a { color: #4d148c; font-weight: 600; text-decoration: underline; }
+@media (max-width: 767px) {
+    .trk-overview { margin: 24px 12px; }
+    .trk-overview__summary { padding: 14px 16px; }
+    .trk-overview__title { font-size: 17px; }
+    .trk-overview__body { padding: 0 12px 8px; }
+}

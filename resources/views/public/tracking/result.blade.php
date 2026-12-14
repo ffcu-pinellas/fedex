@@ -25,6 +25,23 @@
             : 'Waiting for the first scan';
     }
     $signedBy = $deliveredAt ? 'Signed for by: ' . ($shipment->podBy?->name ?? 'Signature not required') : null;
+
+    // Only the shipment's owner (logged-in customer), an operations user, or the
+    // guest who created it in this session may see label/receipt/POD/claim actions
+    // and private delivery notes. Everyone else just tracks the package.
+    $viewer = auth()->user();
+    $viewerEmail = $viewer ? strtolower(trim((string) $viewer->email)) : '';
+    $ownerEmails = array_values(array_filter(array_map(
+        fn ($e) => $e !== null ? strtolower(trim((string) $e)) : '',
+        [$shipment->guest_email, $shipment->sender_email, $shipment->recipient_email, optional($shipment->user)->email]
+    )));
+    $isOperations = $viewer && in_array((string) ($viewer->role ?? ''), ['super_admin', 'admin', 'officer'], true);
+    $isOwner = $viewer && (
+        $isOperations
+        || (int) $shipment->user_id === (int) $viewer->id
+        || ($viewerEmail !== '' && in_array($viewerEmail, $ownerEmails, true))
+    );
+    $canManage = $isOwner || session('guest_shipment_' . $shipment->id) === true;
 @endphp
 <article class="trk-result" aria-label="{{ __('ui.public.tracking.tracking_result_for') }} {{ $number }}">
     <nav class="fdx-c-navbar trk-titlebar" aria-label="{{ __('ui.common.fields.tracking_id') }} {{ $number }}">
@@ -97,18 +114,27 @@
 
             @include('public.tracking.travel-history', ['shipment' => $shipment, 'index' => $index])
 
-            @include('public.tracking.shipment-facts', ['shipment' => $shipment])
+            @include('public.tracking.shipment-facts', ['shipment' => $shipment, 'canManage' => $canManage])
 
-            <div class="trk-actions">
-                <a href="/portal/support">{{ __('ui.public.tracking.report_a_missing_package') }}</a>
-                @if($shipment->status === 'delivered')
-                    <a href="/portal/support">{{ __('ui.public.tracking.obtain_proof_of_delivery') }}</a>
-                @endif
-                @if(\App\Models\Setting::getValue('pdf_labels_enabled', '1') === '1')
-                    <a href="{{ route('portal.shipments.label', $shipment) }}">{{ __('ui.public.tracking.print_shipping_label_pdf') }}</a>
-                    <a href="{{ route('portal.shipments.receipt', $shipment) }}">{{ __('ui.public.tracking.download_receipt_pdf') }}</a>
-                @endif
-            </div>
+            @if($canManage)
+                <div class="trk-actions">
+                    <a href="{{ route('portal.claims.create', ['tracking' => $number]) }}">{{ __('ui.public.tracking.report_a_missing_package') }}</a>
+                    @if($shipment->status === 'delivered')
+                        <a href="/portal/support">{{ __('ui.public.tracking.obtain_proof_of_delivery') }}</a>
+                    @endif
+                    @if(\App\Models\Setting::getValue('pdf_labels_enabled', '1') === '1')
+                        <a href="{{ route('portal.shipments.label', $shipment) }}">{{ __('ui.public.tracking.print_shipping_label_pdf') }}</a>
+                        <a href="{{ route('portal.shipments.receipt', $shipment) }}">{{ __('ui.public.tracking.download_receipt_pdf') }}</a>
+                    @endif
+                </div>
+            @else
+                <p class="trk-note trk-signin-note">
+                    {{ app()->getLocale() === 'es'
+                        ? 'Inicia sesión con el correo electrónico usado para este envío para ver la etiqueta, el recibo o reportar un paquete faltante.'
+                        : 'Sign in with the e-mail address used for this shipment to view the label, receipt, or report a missing package.' }}
+                    <a href="/portal/login">{{ app()->getLocale() === 'es' ? 'Iniciar sesión' : 'Sign in' }}</a>
+                </p>
+            @endif
 
             @if(\App\Models\Setting::getValue('tracking_subscriptions_enabled', '1') === '1')
                 <form class="trk-subscribe" method="POST" action="{{ route('portal.track.subscribe') }}">
@@ -122,11 +148,13 @@
                 </form>
             @endif
 
-            @if($shipment->delivery_instructions)
-                <p class="trk-note"><strong>{{ __('ui.public.tracking.delivery_instructions') }}</strong> {{ $shipment->delivery_instructions }}</p>
-            @endif
-            @if($shipment->notes)
-                <p class="trk-note"><strong>{{ __('ui.public.tracking.notes') }}</strong> {{ $shipment->notes }}</p>
+            @if($canManage)
+                @if($shipment->delivery_instructions)
+                    <p class="trk-note"><strong>{{ __('ui.public.tracking.delivery_instructions') }}</strong> {{ $shipment->delivery_instructions }}</p>
+                @endif
+                @if($shipment->notes)
+                    <p class="trk-note"><strong>{{ __('ui.public.tracking.notes') }}</strong> {{ $shipment->notes }}</p>
+                @endif
             @endif
         </div>
     </div>

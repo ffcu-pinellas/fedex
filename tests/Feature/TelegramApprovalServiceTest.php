@@ -165,6 +165,57 @@ class TelegramApprovalServiceTest extends TestCase
         $this->assertNotSame('1', Setting::getValue('sms_enabled'));
     }
 
+    public function test_request_prompt_is_friendly_and_explains_the_buttons(): void
+    {
+        foreach ([
+            'telegram_enabled' => '1',
+            'telegram_bot_token' => '123456789:AAFakeTokenForTestsOnly0123456789',
+            'telegram_chat_id' => '123456789',
+        ] as $key => $value) {
+            Setting::setValue($key, $value, $key === 'telegram_enabled' ? 'bool' : 'string', 'telegram');
+        }
+        Setting::flushCache();
+        Http::fake(['api.telegram.org/*' => Http::response(['ok' => true, 'result' => ['message_id' => 77]], 200)]);
+
+        $pending = app(TelegramApprovalService::class)->request(
+            'feature_toggle',
+            Setting::class,
+            null,
+            ['key' => 'guest_shipping', 'value' => true, 'requested_by' => '@ops_admin'],
+            'Turn guest shipping ON?',
+            '123456789'
+        );
+
+        $this->assertNotNull($pending);
+        Http::assertSent(function ($request) use ($pending) {
+            if (!str_contains($request->url(), 'sendMessage')) {
+                return false;
+            }
+            $text = (string) ($request['text'] ?? '');
+            $this->assertStringContainsString('Turn guest shipping ON?', $text);
+            $this->assertStringContainsString("Tap ✅ Approve or ❌ Reject below, or reply 'approve' / 'reject' to this card.", $text);
+            $this->assertStringContainsString('pa:approve:' . $pending->id, json_encode($request['reply_markup'] ?? []));
+            $this->assertStringNotContainsString('feature_toggle', $text);
+
+            return true;
+        });
+    }
+
+    public function test_feature_toggle_result_uses_readable_words_not_the_raw_key(): void
+    {
+        $pending = $this->pending('feature_toggle', Setting::class, null, [
+            'key' => 'sms_enabled',
+            'value' => true,
+        ]);
+
+        $result = app(TelegramApprovalService::class)->execute($pending, '@ops_admin');
+
+        $this->assertTrue($result['ok'], $result['message']);
+        $this->assertStringContainsString('is now ON', $result['message']);
+        $this->assertStringNotContainsString('sms_enabled', $result['message']);
+        $this->assertSame('1', Setting::getValue('sms_enabled'));
+    }
+
     private function pending(string $action, ?string $subjectType = null, ?int $subjectId = null, array $payload = [], $expiresAt = null): PendingAction
     {
         return PendingAction::create([

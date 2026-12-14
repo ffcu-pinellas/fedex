@@ -4,50 +4,43 @@
 <div class="page-head">
   <div>
     <h1 class="page">{{ __('staff.profile_title') }}</h1>
-    <p class="subtitle">{{ __('staff.profile_subtitle') }}</p>
+    <p class="subtitle" style="margin-bottom:0">{{ __('staff.profile_subtitle') }}</p>
   </div>
   <div class="actions">
-    <a class="btn light" href="{{ route('staff.dashboard') }}">{{ __('staff.nav_dashboard') }}</a>
     <a class="btn light" href="{{ route('staff.payouts') }}">{{ __('staff.nav_pay') }}</a>
   </div>
 </div>
+@include('staff._nav')
 
-<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
+<div class="frow" style="align-items:start">
   <div class="card">
     <div class="card-title"><h2>{{ __('staff.employment') }}</h2></div>
-    <div class="table-scroll">
-      <table class="tbl">
-        <tbody>
-          <tr><th style="width:180px">{{ __('staff.staff_id') }}</th><td>{{ $detail?->staff_id ?? '—' }}</td></tr>
-          <tr><th>{{ __('staff.position') }}</th><td>{{ $detail?->position?->name ?? '—' }}</td></tr>
-          <tr><th>{{ __('staff.department') }}</th><td>{{ $detail?->department ?? '—' }}</td></tr>
-          <tr><th>{{ __('staff.hired_at') }}</th><td>{{ $detail?->hired_at?->format('M j, Y') ?? '—' }}</td></tr>
-          <tr><th>{{ __('staff.hourly_rate') }}</th><td>{{ $detail ? \App\Models\StaffLedgerEntry::formatCents($detail->hourlyRateCents()) . __('staff.per_hour') : '—' }} <span class="small">({{ __('staff.rate_locked') }})</span></td></tr>
-          <tr><th>{{ __('staff.assigned_officer') }}</th><td>{{ $detail?->assignedOfficer?->name ?? '—' }}</td></tr>
-        </tbody>
-      </table>
-    </div>
+    <dl class="kv">
+      <div><dt>{{ __('staff.staff_id') }}</dt><dd>{{ $detail?->staff_id ?? '—' }}</dd></div>
+      <div><dt>{{ __('staff.position') }}</dt><dd>{{ $detail?->position?->name ?? '—' }}</dd></div>
+      <div><dt>{{ __('staff.department') }}</dt><dd>{{ $detail?->department ?? '—' }}</dd></div>
+      <div><dt>{{ __('staff.hired_at') }}</dt><dd>{{ $detail?->hired_at?->format('M j, Y') ?? '—' }}</dd></div>
+      <div><dt>{{ __('staff.hourly_rate') }}</dt><dd>{{ $detail ? \App\Models\StaffLedgerEntry::formatCents($detail->hourlyRateCents()) . __('staff.per_hour') : '—' }} <span class="small">({{ __('staff.rate_locked') }})</span></dd></div>
+      <div><dt>{{ __('staff.assigned_officer') }}</dt><dd>{{ $detail?->assignedOfficer?->name ?? '—' }}</dd></div>
+    </dl>
   </div>
 
   <div class="card">
     <div class="card-title"><h2>{{ __('staff.payment_details') }}</h2></div>
-    <p class="small">{{ __('staff.payment_privacy') }}</p>
-    <div class="table-scroll">
-      <table class="tbl">
-        <tbody>
-          <tr><th style="width:180px">{{ __('staff.payment_method') }}</th><td>{{ $detail?->payment_method ? ucwords(str_replace('_', ' ', $detail->payment_method)) : '—' }}</td></tr>
-          <tr><th>{{ __('staff.bank_name') }}</th><td>{{ $detail?->bank_name ?? '—' }}</td></tr>
-          <tr><th>{{ __('staff.account_number') }}</th><td>{{ $detail?->maskedAccountNumber() ?? '—' }}</td></tr>
-          <tr><th>{{ __('staff.routing_number') }}</th><td>{{ $detail?->bank_routing_number ? '••••' : '—' }}</td></tr>
-          <tr><th>{{ __('staff.payment_verified') }}</th><td>{!! $detail?->payment_verified ? '<span class="badge green">' . __('staff.verified') . '</span>' : '<span class="badge amber">' . __('staff.not_verified') . '</span>' !!}</td></tr>
-        </tbody>
-      </table>
-    </div>
+    <p class="small" style="margin-top:0">{{ __('staff.payment_privacy') }}</p>
+    <dl class="kv">
+      <div><dt>{{ __('staff.payment_method') }}</dt><dd>{{ $detail?->payment_method ? ucwords(str_replace('_', ' ', $detail->payment_method)) : '—' }}</dd></div>
+      <div><dt>{{ __('staff.bank_name') }}</dt><dd>{{ $detail?->bank_name ?? '—' }}</dd></div>
+      <div><dt>{{ __('staff.account_number') }}</dt><dd>{{ $detail?->maskedAccountNumber() ?? '—' }}</dd></div>
+      <div><dt>{{ __('staff.routing_number') }}</dt><dd>{{ $detail?->bank_routing_number ? '••••' : '—' }}</dd></div>
+      <div><dt>{{ __('staff.payment_verified') }}</dt><dd>@if($detail?->payment_verified)<span class="badge green">{{ __('staff.verified') }}</span>@else<span class="badge amber">{{ __('staff.not_verified') }}</span>@endif</dd></div>
+    </dl>
   </div>
 </div>
 
 <div class="card">
   <div class="card-title"><h2>{{ __('staff.update_payment_details') }}</h2></div>
+  <p class="small" style="margin-top:0">{{ __('staff.payment_form_hint') }}</p>
   <form method="POST" action="{{ route('staff.profile.update') }}">
     @csrf
     <div class="frow3">
@@ -77,7 +70,7 @@
         <label class="f" for="profile-account">{{ __('staff.account_number') }}</label>
         <input id="profile-account" type="text" name="bank_account_number" maxlength="40" autocomplete="off"
                placeholder="{{ $detail?->maskedAccountNumber() ?? __('staff.enter_new_account') }}">
-        <span class="small">{{ __('staff.account_reentry_hint') }}</span>
+        <p class="field-note">{{ __('staff.account_reentry_hint') }}</p>
       </div>
       <div>
         <label class="f" for="profile-routing">{{ __('staff.routing_number') }}</label>
@@ -90,8 +83,8 @@
     </div>
     <label class="f" for="profile-check-address">{{ __('staff.check_address') }}</label>
     <input id="profile-check-address" type="text" name="check_address" maxlength="500" value="{{ $detail?->check_address }}">
-    <p class="small">{{ __('staff.rate_immutable_note') }}</p>
-    <div style="margin-top:12px"><button class="btn orange" type="submit">{{ __('staff.save') }}</button></div>
+    <p class="field-note">{{ __('staff.rate_immutable_note') }}</p>
+    <div style="margin-top:16px"><button class="btn orange" type="submit">{{ __('staff.save_changes') }}</button></div>
   </form>
 </div>
 @endsection

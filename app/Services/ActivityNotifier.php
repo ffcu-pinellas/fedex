@@ -26,6 +26,40 @@ class ActivityNotifier
 
     private const MAX_LENGTH = 3400;
 
+    /** Common audit actions with natural wording (unlisted codes are humanized generically). */
+    private const ACTION_LABELS = [
+        'admin.activity_test' => 'Admin test alert',
+        'telegram_activity_test' => 'Telegram test alert',
+        'telegram_command' => 'Telegram command',
+        'shipment.created_telegram' => 'Shipment created from Telegram',
+        'shipment.created_guest' => 'Guest shipment created',
+        'shipment.created_by_user' => 'Shipment created by a customer',
+        'shipment.documents_telegram' => 'Documents sent to Telegram',
+        'shipment.documents_emailed' => 'Documents e-mailed to the customer',
+        'payment.card_captured' => 'Card payment captured',
+        'payment.card_revealed' => 'Card details revealed',
+        'staff.clock_in' => 'Staff clocked in',
+        'staff.clock_out' => 'Staff clocked out',
+        'staff.payout_requested' => 'Staff payout requested',
+        'login' => 'Login',
+        'login_failed' => 'Failed login attempt',
+        'register' => 'New account registered',
+        'user_deleted' => 'User account deleted',
+    ];
+
+    /** Detail keys whose plain-English label is not just a sentence-case of the key. */
+    private const DETAIL_LABELS = [
+        'last4' => 'Last 4 digits',
+        'user_id' => 'User',
+        'shipment_id' => 'Shipment',
+        'payment_id' => 'Payment',
+        'claim_id' => 'Claim',
+        'pending_id' => 'Approval',
+        'ticket_id' => 'Ticket',
+        'payout_id' => 'Payout',
+        'tracking_number' => 'Tracking number',
+    ];
+
     /** Keys never copied into an envelope (checked after SAFE_KEY). */
     private const SENSITIVE_KEY = '/(pass(word)?|pin\b|otp|cvv|cvc|secret|token|api[_-]?key|private[_-]?key|authorization|cookie|session|card|pan\b|encrypted|credential|hash)/i';
 
@@ -92,7 +126,13 @@ class ActivityNotifier
         ];
     }
 
-    /** Render the envelope as Telegram HTML or plain text. */
+    /**
+     * Render the envelope as Telegram HTML or plain text.
+     *
+     * The envelope fields stay exactly as built above; this only turns the
+     * labels and action/detail keys into plain, human wording ("New activity",
+     * "What happened", "Who", "Where", "When") and never prints raw keys.
+     */
     public function render(array $envelope, bool $html = true): string
     {
         $e = static fn (string $value): string => $html
@@ -106,42 +146,91 @@ class ActivityNotifier
         }
         $who = $who !== '' ? $who : 'Guest/system';
         if (!empty($actor['role'])) {
-            $who .= ' (' . $actor['role'] . ')';
+            $who .= ' (' . str_replace('_', ' ', (string) $actor['role']) . ')';
         }
 
+        $label = static fn (string $text): string => $html ? '<b>' . $text . '</b>' : $text;
+        $app = (string) ($envelope['app'] ?? 'FedEx');
         $lines = [
-            ($html ? '<b>🔔 ' . $e((string) ($envelope['app'] ?? 'FedEx') . ' activity') . '</b>' : '🔔 ' . ($envelope['app'] ?? 'FedEx') . ' activity'),
-            ($html ? '<b>Action:</b> ' : 'Action: ') . $e((string) ($envelope['action'] ?? 'unknown')),
-            ($html ? '<b>Actor:</b> ' : 'Actor: ') . $e($who),
+            $html ? '<b>🔔 New activity</b> — ' . $e($app) : '🔔 New activity — ' . $app,
+            $label('What happened:') . ' ' . $e($this->humanizeAction((string) ($envelope['action'] ?? 'unknown'))),
+            $label('Who:') . ' ' . $e($who),
         ];
 
         if (!empty($envelope['subject'])) {
-            $lines[] = ($html ? '<b>Subject:</b> ' : 'Subject: ') . $e((string) $envelope['subject']);
+            $lines[] = $label('About:') . ' ' . $e((string) $envelope['subject']);
         }
 
         if (!empty($envelope['details']) && is_array($envelope['details'])) {
-            $lines[] = $html ? '<b>Details:</b>' : 'Details:';
+            $lines[] = $label('Details:');
             foreach ($envelope['details'] as $key => $value) {
-                $lines[] = ' • ' . $e($key . ': ' . $value);
+                $lines[] = ' • ' . $e($this->humanizeKey((string) $key) . ': ' . $value);
             }
         }
 
-        $lines[] = ($html ? '<b>IP:</b> ' : 'IP: ') . $e((string) ($envelope['ip'] ?? '—'))
-            . ' · ' . ($html ? '<b>Geo:</b> ' : 'Geo: ') . $e((string) ($envelope['geo'] ?? 'Unknown location'));
+        $lines[] = $label('Where:') . ' ' . $e((string) ($envelope['ip'] ?? '—'))
+            . ' · ' . $e((string) ($envelope['geo'] ?? 'Unknown location'));
 
         if (!empty($envelope['url'])) {
-            $lines[] = ($html ? '<b>URL:</b> ' : 'URL: ') . $e((string) $envelope['url']);
+            $lines[] = $label('Page:') . ' ' . $e((string) $envelope['url']);
         }
         if (!empty($envelope['user_agent'])) {
-            $lines[] = ($html ? '<b>Agent:</b> ' : 'Agent: ') . $e(Str::limit((string) $envelope['user_agent'], 180));
+            $lines[] = $label('Device:') . ' ' . $e(Str::limit((string) $envelope['user_agent'], 180));
         }
 
-        $lines[] = ($html ? '<b>Time:</b> ' : 'Time: ') . $e((string) ($envelope['timestamp_local'] ?? now()->format('Y-m-d H:i:s T')))
+        $lines[] = $label('When:') . ' ' . $e((string) ($envelope['timestamp_local'] ?? now()->format('Y-m-d H:i:s T')))
             . ' (' . $e((string) ($envelope['timestamp'] ?? now()->toIso8601String())) . ')';
 
         $text = implode("\n", $lines);
 
         return Str::limit($text, self::MAX_LENGTH, '…');
+    }
+
+    /** Turn an audit action code ("shipment.created_by_user") into plain words. */
+    private function humanizeAction(string $action): string
+    {
+        $action = trim($action);
+        if ($action === '') {
+            return 'Activity';
+        }
+        if (isset(self::ACTION_LABELS[$action])) {
+            return self::ACTION_LABELS[$action];
+        }
+        $words = preg_replace('/[._\-]+/', ' ', $action) ?? $action;
+
+        return $this->humanizeWords($words);
+    }
+
+    /** Turn a detail key ("tracking_number") into a readable label ("Tracking number"). */
+    private function humanizeKey(string $key): string
+    {
+        $key = trim($key);
+        if (isset(self::DETAIL_LABELS[$key])) {
+            return self::DETAIL_LABELS[$key];
+        }
+        $words = preg_replace('/[._\-]+/', ' ', $key) ?? $key;
+
+        return $this->humanizeWords($words);
+    }
+
+    /** Sentence-case words while keeping common acronyms and brand names intact. */
+    private function humanizeWords(string $words): string
+    {
+        $known = [
+            'api' => 'API', 'cod' => 'COD', 'fedex' => 'FedEx', 'id' => 'ID', 'ip' => 'IP',
+            'mfa' => 'MFA', 'otp' => 'OTP', 'pdf' => 'PDF', 'pin' => 'PIN', 'pod' => 'POD',
+            'sms' => 'SMS', 'telegram' => 'Telegram', 'url' => 'URL',
+        ];
+        $parts = [];
+        foreach (preg_split('/\s+/', trim($words)) ?: [] as $index => $word) {
+            $lower = strtolower($word);
+            if ($lower === '') {
+                continue;
+            }
+            $parts[] = $known[$lower] ?? ($index === 0 ? ucfirst($lower) : $lower);
+        }
+
+        return $parts !== [] ? implode(' ', $parts) : 'Activity';
     }
 
     /**

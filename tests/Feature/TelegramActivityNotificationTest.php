@@ -87,18 +87,22 @@ class TelegramActivityNotificationTest extends TestCase
 
         Http::assertSent(function ($request) {
             $text = (string) ($request['text'] ?? '');
-            if (!str_contains($request->url(), 'sendMessage') || !str_contains($text, 'FedEx activity')) {
+            if (!str_contains($request->url(), 'sendMessage') || !str_contains($text, 'New activity')) {
                 return false;
             }
-            $this->assertStringContainsString('Action:', $text);
-            $this->assertStringContainsString('shipment.created_by_user', $text);
-            $this->assertStringContainsString('Actor:', $text);
-            $this->assertStringContainsString('IP:</b> 8.8.8.8', $text);
-            $this->assertStringContainsString('Geo:</b> Austin, Texas, United States', $text);
-            $this->assertStringContainsString('URL:</b> http://localhost/portal/shipments', $text);
-            $this->assertStringContainsString('Agent:</b> FedexTestAgent/1.0', $text);
-            $this->assertStringContainsString('tracking_number: FDX123456789', $text);
-            $this->assertStringContainsString('amount: 42.50', $text);
+            $this->assertStringContainsString('New activity', $text);
+            $this->assertStringContainsString('What happened:</b>', $text);
+            $this->assertStringContainsString('Shipment created by a customer', $text);
+            $this->assertStringNotContainsString('shipment.created_by_user', $text, 'action codes must be humanized');
+            $this->assertStringContainsString('Who:</b>', $text);
+            $this->assertStringContainsString('Where:</b> 8.8.8.8', $text);
+            $this->assertStringContainsString('Austin, Texas, United States', $text);
+            $this->assertStringContainsString('Page:</b> http://localhost/portal/shipments', $text);
+            $this->assertStringContainsString('Device:</b> FedexTestAgent/1.0', $text);
+            $this->assertStringContainsString('When:</b>', $text);
+            $this->assertStringContainsString('Tracking number: FDX123456789', $text);
+            $this->assertStringContainsString('Amount: 42.50', $text);
+            $this->assertStringNotContainsString('tracking_number:', $text, 'detail keys must be humanized');
             $this->assertStringNotContainsString('super-secret', $text);
             $this->assertStringNotContainsString('api_token', $text);
             $this->assertSame('HTML', $request['parse_mode'] ?? null);
@@ -134,9 +138,13 @@ class TelegramActivityNotificationTest extends TestCase
         $this->assertCount(2, $requests, 'expected HTML attempt + plain-text retry');
         $this->assertSame('HTML', $requests[0]['parse_mode'] ?? null);
         $this->assertArrayNotHasKey('parse_mode', $requests[1]->data());
-        $this->assertStringNotContainsString('<b>', (string) $requests[1]['text']);
-        $this->assertStringContainsString('IP: 8.8.8.8', (string) $requests[1]['text']);
-        $this->assertStringContainsString('Geo: Austin, Texas, United States', (string) $requests[1]['text']);
+        $plain = (string) $requests[1]['text'];
+        $this->assertStringNotContainsString('<b>', $plain);
+        $this->assertStringContainsString('New activity', $plain);
+        $this->assertStringContainsString('What happened: Portal probe action', $plain);
+        $this->assertStringNotContainsString('portal.probe_action', $plain);
+        $this->assertStringContainsString('Where: 8.8.8.8', $plain);
+        $this->assertStringContainsString('Austin, Texas, United States', $plain);
     }
 
     public function test_send_test_helper_posts_an_envelope(): void
@@ -146,8 +154,17 @@ class TelegramActivityNotificationTest extends TestCase
         $ok = app(ActivityNotifier::class)->sendTest(self::CHAT);
 
         $this->assertTrue($ok);
-        Http::assertSent(fn ($request) => str_contains($request->url(), 'sendMessage')
-            && str_contains((string) ($request['text'] ?? ''), 'admin.activity_test'));
+        Http::assertSent(function ($request) {
+            $text = (string) ($request['text'] ?? '');
+            if (!str_contains($request->url(), 'sendMessage')) {
+                return false;
+            }
+            $this->assertStringContainsString('New activity', $text);
+            $this->assertStringContainsString('Admin test alert', $text);
+            $this->assertStringContainsString('Source: Admin settings test message', $text);
+
+            return true;
+        });
     }
 
     public function test_build_envelope_exposes_structured_fields(): void

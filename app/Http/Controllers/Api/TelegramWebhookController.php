@@ -119,6 +119,47 @@ class TelegramWebhookController extends Controller
         'wconf' => 'cbWizardConfirm', // wconf:create / wconf:cancel (shipment wizard, step 7)
     ];
 
+    /** Short one-line tips appended to common replies (kept in one place so tests can match them). */
+    private const HELP_TIP = 'Tip: send /help to see everything I can do.';
+    private const PENDING_TIP = "Tip: Tap ✅ Approve or ❌ Reject on a card, or reply 'approve <id>'.";
+    private const WIZARD_TIP = 'Tip: send /cancel at any time to stop.';
+
+    /** Plain-English labels for /toggle features (command argument => label). */
+    private const FEATURE_LABELS = [
+        'guest_shipping' => 'guest shipping',
+        'registration_enabled' => 'customer registration',
+        'pod_enabled' => 'proof of delivery',
+        'sms_enabled' => 'SMS notifications',
+        'telegram_enabled' => 'Telegram bot',
+        'mail_queue_enabled' => 'queued email',
+        'maintenance_mode' => 'maintenance mode',
+    ];
+
+    /** Plain-English names for approval types shown on Telegram cards and lists. */
+    private const ACTION_LABELS = [
+        'payment_capture_approve' => 'Approve a manual card charge',
+        'payment_capture_reject' => 'Reject a manual card charge',
+        'claim_decide' => 'Decide a claim',
+        'staff_payout' => 'Decide a staff payout',
+        'shipment_hold_release' => 'Release a shipment hold',
+        'hold_release' => 'Release a shipment hold',
+        'cod_release' => 'Release a cash-on-delivery charge',
+        'user_delete' => 'Delete a user account',
+        'feature_toggle' => 'Turn a feature on or off',
+        'ticket_reply' => 'Post a support ticket reply',
+    ];
+
+    /** Friendly record names for approval cards (replaces raw model class names). */
+    private const SUBJECT_LABELS = [
+        'User' => 'User',
+        'Claim' => 'Claim',
+        'PaymentCapture' => 'Payment',
+        'Shipment' => 'Shipment',
+        'StaffPayoutRequest' => 'Payout request',
+        'SupportTicket' => 'Support ticket',
+        'Setting' => 'Feature setting',
+    ];
+
     /** Interactive /newshipment wizard: state TTL and step order. */
     private const WIZARD_TTL_MINUTES = 15;
     private const WIZARD_STEPS = ['email', 'service', 'sender', 'recipient', 'package', 'value', 'confirm'];
@@ -291,25 +332,39 @@ class TelegramWebhookController extends Controller
             'text' => mb_substr($text, 0, 120),
         ]);
 
+        // Replying to an approval card is explicit: it wins even while the
+        // shipment wizard is collecting free text.
+        if ($this->handleReplyToApproval($message, $chatId, $actor, $text)) {
+            return 'message:reply_approval';
+        }
+
+        // Plain "approve 12" / "reject 12 reason" in the chat (no slash needed).
+        if ($this->handlePlainApproval($text, $chatId, $actor)) {
+            return 'message:plain_approval';
+        }
+
         // Interactive shipment wizard owns free text (and /skip) while its state
         // is alive; registered commands such as /cancel or /status still work.
         if ($this->handleWizardInput($message, $chatId, $actor, $text)) {
             return 'message:shipment_wizard';
         }
 
-        if ($this->handleReplyToApproval($message, $chatId, $actor, $text)) {
-            return 'message:reply_approval';
-        }
-
         $parsed = $this->parseCommand($text);
         if ($parsed === null) {
+            if (str_starts_with($text, '/')) {
+                // Malformed slash text ("/", "/shipment!") gets a friendly hint too.
+                $this->telegram->send($this->unknownCommandText($text), $chatId);
+
+                return 'message:unknown_command';
+            }
+
             return 'ignored:not_a_command';
         }
         [$command, $args] = $parsed;
 
         $method = self::COMMANDS[$command] ?? null;
         if ($method === null) {
-            $this->telegram->send('Unknown command. Send /help.', $chatId);
+            $this->telegram->send($this->unknownCommandText($command), $chatId);
 
             return 'message:unknown_command';
         }
@@ -383,7 +438,7 @@ class TelegramWebhookController extends Controller
     {
         $pending = $pendingId > 0 ? PendingAction::find($pendingId) : null;
         if (!$pending || !$pending->isPending()) {
-            $this->telegram->answerCallback($callbackId, 'Action no longer pending.');
+            $this->telegram->answerCallback($callbackId, 'This approval is no longer pending.');
 
             return;
         }
@@ -398,7 +453,7 @@ class TelegramWebhookController extends Controller
         $this->telegram->editMessage(
             $chatId,
             $messageId,
-            "Action #{$pending->id} {$status} by {$actor}.\n" . Str::limit($result['message'], 1200)
+            "Approval #{$pending->id} {$status} by {$actor}.\n" . Str::limit($result['message'], 1200)
         );
     }
 
@@ -412,7 +467,7 @@ class TelegramWebhookController extends Controller
         $this->telegram->editMessage(
             $chatId,
             $messageId,
-            "Claim CL-{$claimId} decision ({$decision}) by {$actor}.\n" . Str::limit($result['message'], 1200)
+            "Claim CL-{$claimId} {$decision} by {$actor}.\n" . Str::limit($result['message'], 1200)
         );
     }
 
@@ -426,7 +481,7 @@ class TelegramWebhookController extends Controller
         $this->telegram->editMessage(
             $chatId,
             $messageId,
-            "Staff payout #{$payoutId} ({$decision}) by {$actor}.\n" . Str::limit($result['message'], 1200)
+            "Staff payout #{$payoutId} {$decision} by {$actor}.\n" . Str::limit($result['message'], 1200)
         );
     }
 
@@ -436,7 +491,7 @@ class TelegramWebhookController extends Controller
 
     private function cmdStart(string $args, string $chatId, string $actor, string $text): string
     {
-        return "👋 FedEx operations bot connected as {$actor}.\n\n" . $this->helpText();
+        return $this->startText($actor);
     }
 
     private function cmdHelp(string $args, string $chatId, string $actor, string $text): string
@@ -460,11 +515,13 @@ class TelegramWebhookController extends Controller
             '📊 FedEx ops status',
             'Bot: ' . $bot,
             'Token: ' . ($summary['token_set'] ? 'set' : 'missing') . ' · Chats: ' . $summary['chats'],
-            'Webhook secret: ' . ($summary['secret_set'] ? 'set' : 'MISSING (fail-closed)'),
+            'Webhook secret: ' . ($summary['secret_set'] ? 'set' : 'MISSING — the webhook will reject updates'),
             'Activity notifications: ' . ($summary['activity_on'] ? 'on' : 'off'),
             'Pending approvals: ' . $pending,
             "Today's shipments: {$today} · Open tickets: {$openTickets}",
             'Last processed update: ' . ($lastUpdate ?: 'none'),
+            '',
+            self::HELP_TIP,
         ]);
     }
 
@@ -499,14 +556,17 @@ class TelegramWebhookController extends Controller
     {
         $rows = PendingAction::where('status', 'pending')->orderBy('id')->take(15)->get();
         if ($rows->isEmpty()) {
-            return 'No pending approvals.';
+            return "No pending approvals right now. 🎉\nWhen one arrives, tap ✅ Approve or ❌ Reject on its card, or reply 'approve <id>'.";
         }
 
         $lines = ['Pending approvals:'];
         foreach ($rows as $pending) {
-            $lines[] = "#{$pending->id} {$pending->action} · " . ($pending->subject_type ? class_basename($pending->subject_type) . ' #' . $pending->subject_id : 'no subject')
+            $lines[] = "#{$pending->id} — {$this->pendingActionLabel($pending)}"
+                . ($pending->subject_type ? ' · ' . $this->friendlySubject($pending) : '')
                 . ($pending->isExpired() ? ' (expired)' : '');
         }
+        $lines[] = '';
+        $lines[] = self::PENDING_TIP;
         $this->telegram->send(implode("\n", $lines), $chatId);
 
         foreach ($rows->take(self::MAX_APPROVAL_CARDS) as $pending) {
@@ -527,11 +587,11 @@ class TelegramWebhookController extends Controller
         [$arg] = $this->splitArgs($args);
         $pendingId = (int) ltrim($arg, '#');
         if ($pendingId <= 0) {
-            return 'Usage: /approve <pending_id>';
+            return $this->usage('/approve');
         }
         $pending = PendingAction::find($pendingId);
         if (!$pending) {
-            return "Pending action #{$pendingId} not found.";
+            return "I couldn't find approval #{$pendingId}. Send /pending to see what is waiting.";
         }
 
         $result = $this->approvals->execute($pending, $actor);
@@ -545,11 +605,11 @@ class TelegramWebhookController extends Controller
         [$arg, $reason] = $this->splitArgs($args);
         $pendingId = (int) ltrim($arg, '#');
         if ($pendingId <= 0) {
-            return 'Usage: /reject <pending_id> [reason]';
+            return $this->usage('/reject');
         }
         $pending = PendingAction::find($pendingId);
         if (!$pending) {
-            return "Pending action #{$pendingId} not found.";
+            return "I couldn't find approval #{$pendingId}. Send /pending to see what is waiting.";
         }
 
         $result = $this->approvals->reject($pending, $actor, $reason !== '' ? $reason : 'Rejected via /reject');
@@ -562,7 +622,7 @@ class TelegramWebhookController extends Controller
     {
         $message = trim($args);
         if ($message === '') {
-            return 'Usage: /broadcast <text>';
+            return $this->usage('/broadcast');
         }
         $limit = max(1, (int) (Setting::getValue('telegram_max_broadcast_chats', (string) self::DEFAULT_BROADCAST_LIMIT) ?: self::DEFAULT_BROADCAST_LIMIT));
         $targets = array_slice($this->telegram->chats(), 0, $limit);
@@ -593,7 +653,7 @@ class TelegramWebhookController extends Controller
 
         return $ok
             ? '✅ Test activity notification sent.'
-            : '⚠️ Test notification not sent — check telegram_enabled, telegram_bot_token and telegram_chat_id.';
+            : '⚠️ Test notification not sent — check that the bot, bot token and operations chat are set in Admin → Settings.';
     }
 
     private function cmdBackup(string $args, string $chatId, string $actor, string $text): string
@@ -615,6 +675,9 @@ class TelegramWebhookController extends Controller
     {
         [$ticketArg, $reply] = $this->splitArgs($args);
         $ticketId = (int) preg_replace('/\D/', '', $ticketArg);
+        if ($ticketId <= 0 || trim($reply) === '') {
+            return $this->usage('/reply');
+        }
         $result = $this->approvals->replyToTicket($ticketId, $reply, $actor);
 
         return ($result['ok'] ? '✅ ' : '⚠️ ') . $result['message'];
@@ -643,7 +706,7 @@ class TelegramWebhookController extends Controller
     {
         [$number] = $this->splitArgs($args);
         if ($number === '') {
-            return 'Usage: /shipment <tracking number>';
+            return $this->usage('/shipment');
         }
         $shipment = Shipment::where('tracking_number', $number)->first();
         if (!$shipment) {
@@ -662,7 +725,7 @@ class TelegramWebhookController extends Controller
     {
         [$number] = $this->splitArgs($args);
         if ($number === '') {
-            return 'Usage: /track <tracking number>';
+            return $this->usage('/track');
         }
         $shipment = Shipment::where('tracking_number', $number)->first();
         if (!$shipment) {
@@ -684,7 +747,7 @@ class TelegramWebhookController extends Controller
     {
         $query = trim($args);
         if ($query === '') {
-            return 'Usage: /search <text>';
+            return $this->usage('/search');
         }
         $rows = Shipment::where(function ($where) use ($query) {
             $where->where('tracking_number', 'like', "%{$query}%")
@@ -704,7 +767,7 @@ class TelegramWebhookController extends Controller
     {
         [$email] = $this->splitArgs($args);
         if ($email === '') {
-            return 'Usage: /users <email>';
+            return $this->usage('/users');
         }
         $user = User::where('email', mb_strtolower(trim($email)))->first();
         if (!$user) {
@@ -721,17 +784,20 @@ class TelegramWebhookController extends Controller
 
     private function cmdSuspend(string $args, string $chatId, string $actor, string $text): string
     {
-        return $this->setUserActive($args, false, $actor);
+        return $this->setUserActive($args, false, $actor, '/suspend');
     }
 
     private function cmdActivate(string $args, string $chatId, string $actor, string $text): string
     {
-        return $this->setUserActive($args, true, $actor);
+        return $this->setUserActive($args, true, $actor, '/activate');
     }
 
-    private function setUserActive(string $args, bool $active, string $actor): string
+    private function setUserActive(string $args, bool $active, string $actor, string $command): string
     {
         [$email] = $this->splitArgs($args);
+        if ($email === '') {
+            return $this->usage($command);
+        }
         $user = User::where('email', mb_strtolower(trim($email)))->first();
         if (!$user) {
             return "No user with email {$email}.";
@@ -749,7 +815,7 @@ class TelegramWebhookController extends Controller
     {
         [$email] = $this->splitArgs($args);
         if ($email === '') {
-            return 'Usage: /deleteuser <email>';
+            return $this->usage('/deleteuser');
         }
         $user = User::where('email', mb_strtolower(trim($email)))->first();
         if (!$user) {
@@ -763,20 +829,23 @@ class TelegramWebhookController extends Controller
             User::class,
             $user->id,
             ['email' => $user->email, 'requested_by' => $actor],
-            "Approve permanent deletion of account {$user->email}?\nThis creates a deleted-account tombstone. Shipments are kept (detached).",
+            "Permanently delete the account for {$user->email}?\nThis cannot be undone. Shipments are kept but unlinked from the account.",
             $chatId
         );
 
         return $pending
-            ? "Deletion approval requested (#{$pending->id})."
+            ? "Approval requested (#{$pending->id}) — tap the buttons on the card, or send /approve {$pending->id}."
             : 'Could not create approval request (Telegram not configured).';
     }
 
     private function cmdToggle(string $args, string $chatId, string $actor, string $text): string
     {
         [$feature, $value] = $this->splitArgs($args);
+        if ($feature === '') {
+            return $this->usage('/toggle') . "\nFeatures: " . implode(', ', self::FEATURES) . '.';
+        }
         if (!in_array($feature, self::FEATURES, true)) {
-            return 'Unknown feature. Valid: ' . implode(', ', self::FEATURES);
+            return "I don't know the feature \"{$feature}\".\nUse one of: " . implode(', ', self::FEATURES) . '.';
         }
         $current = (string) Setting::getValue($feature, '0') === '1';
         $target = match (mb_strtolower($value)) {
@@ -789,12 +858,12 @@ class TelegramWebhookController extends Controller
             Setting::class,
             null,
             ['key' => $feature, 'value' => $target, 'requested_by' => $actor],
-            "Approve setting {$feature} = " . ($target ? 'ON' : 'OFF') . '?',
+            'Turn ' . $this->featureLabel($feature) . ' ' . ($target ? 'ON' : 'OFF') . '?',
             $chatId
         );
 
         return $pending
-            ? "Toggle approval requested (#{$pending->id})."
+            ? "Approval requested (#{$pending->id}) — tap the buttons on the card, or send /approve {$pending->id}."
             : 'Could not create approval request (Telegram not configured).';
     }
 
@@ -829,8 +898,8 @@ class TelegramWebhookController extends Controller
     private function saveLocation(string $payload, bool $isEdit): string
     {
         $parts = array_map('trim', explode('|', $payload));
-        if (count($parts) < 6) {
-            return 'Usage: /' . ($isEdit ? 'modellocation' : 'addlocation') . ' CODE | Name | Address | City | ST | ZIP';
+        if (count($parts) < 6 || trim((string) ($parts[0] ?? '')) === '' || trim((string) ($parts[1] ?? '')) === '') {
+            return $this->usage('/' . ($isEdit ? 'modellocation' : 'addlocation'));
         }
         [$code, $name, $address, $city, $state, $zip] = $parts;
         $data = [
@@ -864,7 +933,7 @@ class TelegramWebhookController extends Controller
         [$code] = $this->splitArgs($args);
         $code = trim($code);
         if ($code === '') {
-            return 'Usage: /dellocation <CODE>';
+            return $this->usage('/dellocation');
         }
         $location = Location::where('code', $code)->first();
         if (!$location) {
@@ -908,7 +977,7 @@ class TelegramWebhookController extends Controller
         [$arg] = $this->splitArgs($args);
         $claimId = (int) preg_replace('/\D/', '', strtoupper($arg));
         if ($claimId <= 0) {
-            return 'Usage: /claim CL-<id>';
+            return $this->usage('/claim');
         }
         $claim = Claim::with('user')->find($claimId);
         if (!$claim) {
@@ -944,7 +1013,7 @@ class TelegramWebhookController extends Controller
         [$arg] = $this->splitArgs($args);
         $claimId = (int) preg_replace('/\D/', '', strtoupper($arg));
         if ($claimId <= 0) {
-            return 'Usage: /' . ($decision === 'approved' ? 'approveclaim' : 'rejectclaim') . ' CL-<id>';
+            return $this->usage('/' . ($decision === 'approved' ? 'approveclaim' : 'rejectclaim'));
         }
         $result = $this->approvals->decideClaim($claimId, $decision, $actor);
 
@@ -1005,7 +1074,7 @@ class TelegramWebhookController extends Controller
                 . ($payment->shipment ? " ({$payment->shipment->tracking_number})" : '')
                 . ' - ' . ($payment->user?->name ?? $payment->guest_email ?? 'Guest');
         }
-        $lines[] = 'Approve/reject from Admin > Payments, or use /approve <pending_id> after a request.';
+        $lines[] = 'Tap the buttons on the card, or send /approve <number> after a request. You can also manage them in Admin → Payments.';
         $this->telegram->send(implode("\n", $lines), $chatId);
 
         foreach ($payments->take(3) as $payment) {
@@ -1021,8 +1090,8 @@ class TelegramWebhookController extends Controller
                 PaymentCapture::class,
                 $payment->id,
                 ['payment_id' => $payment->id],
-                "Approve manual card charge #{$payment->id} ({$payment->brand} ****{$payment->last4}, $"
-                . number_format((float) $payment->amount, 2) . ')?',
+                "Approve charging {$payment->brand} ****{$payment->last4} for $"
+                . number_format((float) $payment->amount, 2) . " (payment #{$payment->id})?",
                 $chatId
             );
             if ($pending) {
@@ -1200,7 +1269,7 @@ class TelegramWebhookController extends Controller
         $head = '🧾 New shipment — step ' . $number . '/' . count(self::WIZARD_STEPS) . ' · ';
 
         return match ($step) {
-            'email' => $head . "customer e-mail\n\nSend the customer's e-mail address. Existing accounts are linked to the shipment; unknown addresses become a guest shipment that still receives the PDFs.\n\n/cancel to abort.",
+            'email' => $head . "customer e-mail\n\nSend the customer's e-mail address. Existing accounts are linked to the shipment; unknown addresses become a guest shipment that still receives the PDFs.\n\n" . self::WIZARD_TIP,
             'service' => $head . "service\n\nChoose the shipping service with the buttons below, type its code (e.g. PO) or /skip for no service.",
             'sender' => $head . "sender\n\nFormat: Name | Phone | Address | City | State | ZIP | Country\nExample: Acme Corp | +1 901 555 0100 | 1 FedEx Pkwy | Memphis | TN | 38120 | US\nBlank optional parts are fine. /cancel to abort.",
             'recipient' => $head . "recipient\n\nFormat: Name | Phone | Address | City | State | ZIP | Country\nExample: Joseph Mounts | +1 302 555 0142 | 131 Beaver Pond Rd | Harrington | DE | 19952 | US\nBlank optional parts are fine. /cancel to abort.",
@@ -1735,6 +1804,57 @@ class TelegramWebhookController extends Controller
     // Reply-based approvals + card helpers
     // ------------------------------------------------------------------
 
+    /**
+     * Accept plain-language approvals typed in the chat: "approve 12",
+     * "reject 12 duplicate request" or a bare "approve"/"reject" (which gets a
+     * short hint instead of silence). Replies to a card are handled first.
+     */
+    private function handlePlainApproval(string $text, string $chatId, string $actor): bool
+    {
+        if (!preg_match('/^(approve|reject)\b(.*)$/is', trim($text), $matches)) {
+            return false;
+        }
+        $verb = mb_strtolower($matches[1]);
+        $rest = trim((string) ($matches[2] ?? ''));
+
+        // A bare "approve"/"reject" mid-wizard still belongs to the wizard flow.
+        if ($rest === '' && $this->wizardStateFor($chatId, $actor) !== null) {
+            return false;
+        }
+
+        // Only treat the message as an approval instruction when it is the bare
+        // word or names a number; ordinary chat text ("approve the plan") is left alone.
+        if ($rest !== '' && !preg_match('/^#?\d/', $rest)) {
+            return false;
+        }
+
+        if (!preg_match('/^#?(\d+)(?:\s+(.*))?$/s', $rest, $parts)) {
+            $this->telegram->send(
+                "Which approval would you like to {$verb}? Send the number shown in /pending, e.g. /{$verb} 12.",
+                $chatId
+            );
+
+            return true;
+        }
+
+        $pendingId = (int) $parts[1];
+        $reason = trim((string) ($parts[2] ?? ''));
+        $pending = PendingAction::find($pendingId);
+        if (!$pending) {
+            $this->telegram->send("I couldn't find approval #{$pendingId}. Send /pending to see what is waiting.", $chatId);
+
+            return true;
+        }
+
+        $result = $verb === 'reject'
+            ? $this->approvals->reject($pending, $actor, $reason !== '' ? $reason : 'Rejected by reply')
+            : $this->approvals->execute($pending, $actor);
+        $this->telegram->send(($result['ok'] ? '✅ ' : '⚠️ ') . $result['message'], $chatId);
+        $this->updateApprovalCard($pending, $chatId, $actor, $result);
+
+        return true;
+    }
+
     private function handleReplyToApproval(array $message, string $chatId, string $actor, string $text): bool
     {
         $replyTo = $message['reply_to_message']['message_id'] ?? null;
@@ -1789,24 +1909,48 @@ class TelegramWebhookController extends Controller
         $this->telegram->editMessage(
             $chatId,
             (int) $pending->telegram_message_id,
-            "Action #{$pending->id} {$state} by {$actor}.\n" . Str::limit($result['message'] ?? '', 1200)
+            "Approval #{$pending->id} {$state} by {$actor}.\n" . Str::limit($result['message'] ?? '', 1200)
         );
+    }
+
+    private function pendingActionLabel(PendingAction $pending): string
+    {
+        $action = (string) $pending->action;
+
+        return self::ACTION_LABELS[$action] ?? ucfirst(str_replace('_', ' ', $action));
+    }
+
+    private function friendlySubject(PendingAction $pending): string
+    {
+        if (!$pending->subject_type) {
+            return 'No linked record';
+        }
+        $class = class_basename((string) $pending->subject_type);
+        $label = self::SUBJECT_LABELS[$class] ?? trim((string) preg_replace('/(?<!^)[A-Z]/', ' $0', $class));
+
+        return $label . ($pending->subject_id !== null ? ' #' . $pending->subject_id : '');
+    }
+
+    private function featureLabel(string $feature): string
+    {
+        return self::FEATURE_LABELS[$feature] ?? trim(str_replace('_', ' ', $feature));
     }
 
     private function pendingCardText(PendingAction $pending): string
     {
         $payload = is_array($pending->payload) ? $pending->payload : [];
-        $lines = ["Approval #{$pending->id} — {$pending->action}"];
+        $lines = ["Approval #{$pending->id} — {$this->pendingActionLabel($pending)}"];
         if ($pending->subject_type) {
-            $lines[] = 'Subject: ' . class_basename($pending->subject_type) . ' #' . $pending->subject_id;
+            $lines[] = 'About: ' . $this->friendlySubject($pending);
         }
         $summary = $this->payloadSummary($payload);
         if ($summary !== '') {
             $lines[] = 'Details: ' . $summary;
         }
         $lines[] = $pending->isExpired()
-            ? '⚠️ EXPIRED — approve will be refused.'
+            ? '⚠️ This request has expired — it can no longer be approved.'
             : 'Expires: ' . ($pending->expires_at?->format('Y-m-d H:i') ?? 'never');
+        $lines[] = 'Tap ✅ Approve or ❌ Reject below, or reply to this card.';
 
         return implode("\n", $lines);
     }
@@ -1820,9 +1964,22 @@ class TelegramWebhookController extends Controller
             . mb_substr((string) $claim->description, 0, 300);
     }
 
-    /** Safe payload summary for chat cards: never prints secrets/card data. */
+    /** Safe payload summary for chat cards: plain labels, never secrets/card data. */
     private function payloadSummary(array $payload): string
     {
+        $labels = [
+            'key' => 'Feature',
+            'value' => 'Set to',
+            'requested_by' => 'Requested by',
+            'payment_id' => 'Payment',
+            'shipment_id' => 'Shipment',
+            'claim_id' => 'Claim',
+            'payout_id' => 'Payout',
+            'ticket_id' => 'Ticket',
+            'email' => 'Account',
+            'decision' => 'Decision',
+            'text' => 'Message',
+        ];
         $parts = [];
         foreach ($payload as $key => $value) {
             $key = (string) $key;
@@ -1830,7 +1987,7 @@ class TelegramWebhookController extends Controller
                 continue;
             }
             if (is_bool($value)) {
-                $value = $value ? 'yes' : 'no';
+                $value = $key === 'value' ? ($value ? 'on' : 'off') : ($value ? 'yes' : 'no');
             } elseif (is_array($value)) {
                 $value = implode(', ', array_map(static fn ($item) => is_scalar($item) ? (string) $item : '…', array_slice($value, 0, 5)));
             }
@@ -1838,7 +1995,11 @@ class TelegramWebhookController extends Controller
             if ($value === '') {
                 continue;
             }
-            $parts[] = $key . '=' . mb_substr($value, 0, 80);
+            if ($key === 'key') {
+                $value = $this->featureLabel($value);
+            }
+            $label = $labels[$key] ?? ucfirst(str_replace('_', ' ', $key));
+            $parts[] = $label . ': ' . mb_substr($value, 0, 80);
             if (count($parts) >= 6) {
                 break;
             }
@@ -1923,33 +2084,175 @@ class TelegramWebhookController extends Controller
             || $e instanceof ConnectionException;
     }
 
+    // ------------------------------------------------------------------
+    // Help, welcome, usage and typo hints
+    // ------------------------------------------------------------------
+
+    /**
+     * Usage line with a concrete example, shown when a command is missing an
+     * argument. Example: "Usage: /shipment 281397569145".
+     */
+    private function usage(string $command): string
+    {
+        $examples = [
+            '/approve' => '/approve 12 — 12 is the approval number from /pending or the alert',
+            '/reject' => '/reject 12 [reason] — e.g. /reject 12 duplicate request',
+            '/broadcast' => '/broadcast Office closes at 5pm today.',
+            '/reply' => '/reply 42 We are checking this now.',
+            '/shipment' => '/shipment 281397569145',
+            '/track' => '/track 281397569145',
+            '/search' => '/search Memphis',
+            '/users' => '/users name@example.com',
+            '/suspend' => '/suspend name@example.com',
+            '/activate' => '/activate name@example.com',
+            '/deleteuser' => '/deleteuser name@example.com',
+            '/claim' => '/claim CL-12',
+            '/approveclaim' => '/approveclaim CL-12',
+            '/rejectclaim' => '/rejectclaim CL-12',
+            '/addlocation' => '/addlocation MEM | Memphis Hub | 1 FedEx Pkwy | Memphis | TN | 38120',
+            '/modellocation' => '/modellocation MEM | Memphis Hub | 1 FedEx Pkwy | Memphis | TN | 38120',
+            '/dellocation' => '/dellocation MEM',
+            '/toggle' => '/toggle guest_shipping on',
+        ];
+
+        return 'Usage: ' . ($examples[$command] ?? $command);
+    }
+
+    /**
+     * Friendly reply for an unknown or malformed command: closest matching
+     * commands, /help, a few quick examples and a one-line tip.
+     */
+    private function unknownCommandText(string $command): string
+    {
+        $command = mb_strtolower(trim($command));
+        $token = strtok($command, " \t\n\r") ?: $command;
+        $tail = "Send /help for the full list, or try /status, /pending or /shipment 281397569145.\n"
+            . 'Tip: commands use the numbers shown in alerts, e.g. /approve 12.';
+
+        if (!preg_match('/^\/[a-z0-9_]+$/', $token)) {
+            // Malformed slash text ("/", "/shipment!"): guess from the leading word.
+            $guess = preg_replace('/[^a-z0-9_\/]/', '', $token) ?? '';
+            $suggestions = preg_match('/^\/[a-z0-9_]+$/', $guess) ? $this->closestCommands($guess) : [];
+            $lead = $suggestions !== []
+                ? "🤔 That doesn't look like a command I know. Did you mean " . implode(' or ', $suggestions) . '?'
+                : "🤔 That doesn't look like a command I know.";
+
+            return $lead . "\n\n" . $tail;
+        }
+
+        $suggestions = $this->closestCommands($token);
+        $lead = $suggestions !== []
+            ? "🤔 I don't know {$token}. Did you mean " . implode(' or ', $suggestions) . '?'
+            : "🤔 I don't know {$token} yet.";
+
+        return $lead . "\n\n" . $tail;
+    }
+
+    /** @return string[] up to three registered commands closest to a typo */
+    private function closestCommands(string $command): array
+    {
+        $scored = [];
+        foreach (array_keys(self::COMMANDS) as $candidate) {
+            $distance = levenshtein($command, $candidate);
+            if ($distance <= 2 || str_starts_with($candidate, $command) || str_starts_with($command, $candidate)) {
+                $scored[$candidate] = $distance;
+            }
+        }
+        asort($scored);
+
+        return array_slice(array_keys($scored), 0, 3);
+    }
+
+    /** Friendly /start greeting: what the bot is, 4 useful commands, pointer to /help. */
+    private function startText(string $actor): string
+    {
+        return implode("\n", [
+            "👋 Hi {$actor} — welcome to the FedEx operations bot.",
+            '',
+            'I can check how things are going, show approvals waiting for you, and help you create shipments right here in Telegram.',
+            '',
+            'Start with these:',
+            '• /pending — see what is waiting for approval',
+            '• /status — quick bot and operations check',
+            '• /newshipment — create a shipment step by step',
+            '• /shipment 281397569145 — look up a shipment',
+            '',
+            'Send /help anytime for the full list, grouped by what you need.',
+        ]);
+    }
+
+    /** Complete /help guide: short lines, grouped by purpose, one example per group. */
     private function helpText(): string
     {
-        return "FedEx ops bot — commands:\n"
-            . "/status — bot + operations status\n"
-            . "/health — system health checks\n"
-            . "/pending — approvals waiting (approve/reject buttons)\n"
-            . "/approve <id> · /reject <id> [reason]\n"
-            . "/claims — open claims with decision buttons\n"
-            . "/claim CL-<id> — claim detail + buttons\n"
-            . "/staff — who is clocked in + payout approvals\n"
-            . "/locations — drop-off locations\n"
-            . "/backup — create & send a database backup\n"
-            . "/broadcast <text> — send to all operations chats\n"
-            . "/reply <ticket_id> <text> — reply to a support ticket\n"
-            . "/stats · /pool · /shipment <tracking> · /track <tracking>\n"
-            . "/search <text> · /users <email> · /suspend <email> · /activate <email>\n"
-            . "/deleteuser <email> (approval) · /toggle <feature> [on|off] (approval)\n"
-            . "/payments — manual card charges waiting\n"
-            . "/newshipment (or /createshipment) — create a shipment with the interactive wizard\n"
-            . "/cancel — abort the shipment wizard\n"
-            . "/locations: /addlocation CODE | Name | Address | City | ST | ZIP\n"
-            . "           /modellocation … · /dellocation CODE\n"
-            . "/claim decisions: /approveclaim CL-12 · /rejectclaim CL-12\n"
-            . "/setup — bot configuration steps · /test — send a test activity\n"
-            . "Features: " . implode(', ', self::FEATURES) . "\n"
-            . "You can also reply 'approve' or 'reject' to an approval message.\n"
-            . 'Secrets (passwords/PINs/codes/card numbers) are never sent here.';
+        return implode("\n", [
+            "🤖 FedEx ops bot — here's everything I can do.",
+            'Everything is in plain English, and ids/numbers come from alerts or /pending.',
+            '',
+            'Quick checks',
+            '• /status — bot, webhook and today\'s activity',
+            '• /health — database, cache and storage checks',
+            '• /stats — shipments, tickets, exceptions and tracking pool',
+            '• /pool — tracking numbers still available',
+            'Example: /status',
+            '',
+            'Approvals',
+            '• /pending — approvals waiting for you (each gets a card with buttons)',
+            '• /approve <id> — approve one, e.g. /approve 12',
+            '• /reject <id> [reason] — reject one, e.g. /reject 12 duplicate request',
+            'Tap ✅ Approve or ❌ Reject on the card, or reply "approve" / "reject" to it. You can also send "approve 12".',
+            'Example: /pending',
+            '',
+            'Claims',
+            '• /claims — open claims, with approve/reject buttons',
+            '• /claim CL-<id> — one claim in detail, e.g. /claim CL-12',
+            '• /approveclaim CL-<id> — approve a claim',
+            '• /rejectclaim CL-<id> — reject a claim',
+            'Example: /claims',
+            '',
+            'Shipments',
+            '• /newshipment — create a shipment step by step: customer e-mail → service → sender → recipient → package → value → confirm',
+            '  Tip: send /cancel at any time to stop; nothing is created.',
+            '• /shipment <tracking> — full details, e.g. /shipment 281397569145',
+            '• /track <tracking> — latest tracking events',
+            '• /search <text> — find shipments by tracking number, sender or recipient name',
+            'Example: /shipment 281397569145',
+            '',
+            'People',
+            '• /users <email> — account details, e.g. /users name@example.com',
+            '• /suspend <email> — block sign-in',
+            '• /activate <email> — restore sign-in',
+            '• /deleteuser <email> — request permanent deletion (needs approval)',
+            'Example: /users name@example.com',
+            '',
+            'Payments & staff',
+            '• /payments — card payments waiting for a manual charge',
+            '• /staff — who is clocked in, plus pending staff payouts',
+            'Example: /staff',
+            '',
+            'Locations',
+            '• /locations — drop-off locations and their codes',
+            '• /addlocation CODE | Name | Address | City | ST | ZIP — add or update one',
+            '  e.g. /addlocation MEM | Memphis Hub | 1 FedEx Pkwy | Memphis | TN | 38120',
+            '• /modellocation CODE | Name | Address | City | ST | ZIP — edit an existing location',
+            '• /dellocation CODE — delete a location, e.g. /dellocation MEM',
+            'Example: /locations',
+            '',
+            'Ops',
+            '• /backup — create a database backup and send it to this chat',
+            '• /broadcast <text> — message every operations chat, e.g. /broadcast Office closes at 5pm today.',
+            '• /reply <ticket_id> <text> — answer a support ticket, e.g. /reply 42 We are on it.',
+            '• /toggle <feature> [on|off] — turn a feature on or off (needs approval); send /toggle alone to see the feature list',
+            '• /setup — step-by-step bot setup',
+            '• /test — send a test alert to this chat',
+            'Example: /setup',
+            '',
+            'Tips',
+            '• Tap the buttons on approval cards — fastest way to approve or reject.',
+            '• Reply "approve" or "reject" to a card, or send "approve 12" / "reject 12 reason".',
+            '• /cancel stops the shipment wizard at any step.',
+            '• /help works anytime, and every command takes the ids or numbers shown in alerts.',
+            '• Secrets (passwords, PINs, card numbers) are never sent here.',
+        ]);
     }
 
     /** Public helper kept for other controllers (shipment hold/COD release approvals). */

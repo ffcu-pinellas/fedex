@@ -68,7 +68,6 @@
     <tbody>
       <tr><td>{{ __('staff.gross_earnings') }} ({{ $periodStart->format('M j') }} – {{ $periodEnd->format('M j') }})</td><td style="text-align:right">{{ \App\Models\StaffLedgerEntry::formatCents($grossCents) }}</td></tr>
       <tr><td>{{ __('staff.ledger_deductions') }}</td><td style="text-align:right">-{{ \App\Models\StaffLedgerEntry::formatCents($deductionsCents) }}</td></tr>
-      <tr><td><b>{{ __('staff.payout_amount') }}</b></td><td style="text-align:right" class="total">{{ \App\Models\StaffLedgerEntry::formatCents($netCents) }}</td></tr>
       <tr><td><b>{{ __('staff.net_pay') }}</b></td><td style="text-align:right" class="net">{{ \App\Models\StaffLedgerEntry::formatCents($netCents) }}</td></tr>
     </tbody>
   </table>

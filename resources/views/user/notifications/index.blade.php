@@ -26,10 +26,10 @@
     @if($unread > 0)
       <form method="POST" action="{{ route('portal.notifications.read-all') }}">
         @csrf
-        <button class="btn light sm" type="submit">{{ __('fedex.mark_all_read') }}</button>
+        <button class="btn orange sm" type="submit">{{ __('fedex.mark_all_read') }}</button>
       </form>
     @endif
-    <a class="btn orange sm" href="#notification-preferences">{{ __('fedex.notify_matrix_title') }}</a>
+    <a class="btn light sm" href="#notification-preferences">{{ __('fedex.preferences') }}</a>
   </div>
 </div>
 
@@ -137,7 +137,6 @@
     <div class="pref-notes">
       <div class="notice info" style="margin:0">
         <p class="small" style="margin:0">{{ __('fedex.notify_sms_hint') }}</p>
-        <p class="small" style="margin:6px 0 0">{{ __('fedex.notify_telegram_hidden') }}</p>
         @unless($smsConfigured)
           <p class="small" style="margin:6px 0 0">{{ __('fedex.notify_sms_not_configured') }}</p>
         @endunless
@@ -153,12 +152,12 @@
   </form>
 </div>
 
-<div class="card">
-  <h2>{{ __('fedex.notify_categories_title') }}</h2>
-  <dl class="kv">
+<details class="card">
+  <summary class="section-summary">{{ __('fedex.notify_categories_title') }}</summary>
+  <dl class="kv" style="margin-top:14px">
     @foreach($events as $event => $meta)
       <div><dt>{{ $meta['label'] }}</dt><dd>{{ $meta['cat'] }}</dd></div>
     @endforeach
   </dl>
-</div>
+</details>
 @endsection

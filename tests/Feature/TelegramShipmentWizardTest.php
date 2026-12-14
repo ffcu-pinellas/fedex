@@ -187,6 +187,14 @@ class TelegramShipmentWizardTest extends TestCase
         $this->assertSame($this->customer->id, $shipment->user_id);
     }
 
+    public function test_wizard_start_shows_the_cancel_tip(): void
+    {
+        $this->postUpdate($this->messageUpdate(90, '/newshipment'))->assertOk();
+
+        $this->assertTelegramTextSent('step 1/7');
+        $this->assertTelegramTextSent('Tip: send /cancel at any time to stop.');
+    }
+
     // ------------------------------------------------------------------
     // Cancel / invalid input / authorization
     // ------------------------------------------------------------------
