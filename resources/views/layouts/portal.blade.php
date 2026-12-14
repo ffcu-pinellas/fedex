@@ -19,17 +19,17 @@
 <link rel="stylesheet" href="/etc.clientlibs/fedex-core/clientlibs/clientlib-base.min.81173de555f45f9b186c5af14b5e3442.css">
 <link rel="stylesheet" href="/etc.clientlibs/fedex-core/clientlibs/clientlib-base-aem.min.9ced7f1ab0330d5b64423b5131368f70.css">
 <link rel="stylesheet" href="/etc.clientlibs/fedex-core/clientlibs/clientlib-dependencies.min.6ef67b4a2125cd92e76e16eabe89393c.css">
-<link rel="stylesheet" href="/portal-assets/portal.css?v=20261214">
+<link rel="stylesheet" href="/portal-assets/portal.css?v=20261214b">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/portal-assets/fedex-logo.png?v=20261214" type="image/png">
-<link rel="apple-touch-icon" href="/portal-assets/fedex-logo.png?v=20261214">
+<link rel="icon" href="/portal-assets/fedex-logo.png?v=20261214b" type="image/png">
+<link rel="apple-touch-icon" href="/portal-assets/fedex-logo.png?v=20261214b">
 @stack('styles')
 </head>
 <body>
 <a class="skip-link" href="#main">{{ __('portal.skip_to_main') }}</a>
 
 <div class="crumbbar">
-  <a class="crumb-brand" href="{{ $user->dashboardPath() }}" aria-label="FedEx home"><img src="/portal-assets/fedex-logo.png?v=20261214" alt="FedEx" height="22"></a>
+  <a class="crumb-brand" href="{{ $user->dashboardPath() }}" aria-label="FedEx home"><img src="/portal-assets/fedex-logo.png?v=20261214b" alt="FedEx" height="22"></a>
   <button class="nav-toggle" id="portal-nav-toggle" type="button" aria-label="Open navigation menu" aria-controls="portal-sidebar" aria-expanded="false">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z"/></svg>
   </button>
@@ -136,7 +136,7 @@
 </div>
 
 
-<script src="/portal-assets/portal.js?v=20261214" defer></script>
+<script src="/portal-assets/portal.js?v=20261214b" defer></script>
 @stack('scripts')
 <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});}</script>
 </body>

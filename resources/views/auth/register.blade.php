@@ -1,7 +1,7 @@
 @extends('layouts.auth')
 @section('title', __('ui.auth.register.fedex_user_id_and_account_registration'))
 @section('auth-css')
-<link rel="stylesheet" href="/portal-assets/fedex-register/styles.css?v=20261214">
+<link rel="stylesheet" href="/portal-assets/fedex-register/styles.css?v=20261214b">
 @endsection
 @section('content')
 <div style="max-width:760px;margin:0 auto;padding:0 16px">

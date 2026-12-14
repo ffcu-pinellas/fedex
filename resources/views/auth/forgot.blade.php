@@ -1,8 +1,8 @@
 @extends('layouts.auth')
 @section('title', __('ui.auth.forgot.forgot_your_user_id_or_password'))
 @section('auth-css')
-<link rel="stylesheet" href="/portal-assets/fedex-login/styles.css?v=20261214" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="/portal-assets/fedex-login/styles.css?v=20261214"></noscript>
+<link rel="stylesheet" href="/portal-assets/fedex-login/styles.css?v=20261214b" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="/portal-assets/fedex-login/styles.css?v=20261214b"></noscript>
 @endsection
 @section('content')
 <div class="wlgn-wrap">

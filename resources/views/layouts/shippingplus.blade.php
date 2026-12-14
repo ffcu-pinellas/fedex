@@ -8,7 +8,7 @@
 <meta name="description" content="@yield('description', 'Ship a package as a guest with FedEx Ship Manager. No account needed.')">
 <link rel="icon" href="/shippingplus/favicon.ico" type="image/x-icon">
 <link rel="stylesheet" href="/shippingplus/styles-GTNUB4Q6.css">
-<link rel="stylesheet" href="/portal-assets/guest-shipping.css?v=20261214">
+<link rel="stylesheet" href="/portal-assets/guest-shipping.css?v=20261214b">
 @stack('styles')
 </head>
 <body class="guest-chrome">
@@ -20,7 +20,7 @@
   <div class="guest-header__masthead">
     <div class="guest-header__inner">
       <a class="guest-header__logo" href="{{ route('portal.track.page') }}" aria-label="FedEx home">
-        <img src="/portal-assets/fedex-logo.png?v=20261214" alt="FedEx" width="88" height="25">
+        <img src="/portal-assets/fedex-logo.png?v=20261214b" alt="FedEx" width="88" height="25">
       </a>
       <nav id="guest-primary-nav" class="guest-header__nav" aria-label="FedEx">
         <a href="{{ route('portal.ship.guest.create') }}"@if(request()->routeIs('portal.ship.guest.*')) aria-current="page"@endif>Shipping</a>
@@ -155,7 +155,7 @@
   </div>
 </footer>
 
-<script src="/portal-assets/guest-shipping.js?v=20261214" defer></script>
+<script src="/portal-assets/guest-shipping.js?v=20261214b" defer></script>
 @stack('scripts')
 </body>
 </html>
