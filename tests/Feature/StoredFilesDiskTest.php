@@ -97,5 +97,7 @@ class StoredFilesDiskTest extends TestCase
         $response->assertSee('phase3-view__card--has-ppod', false);
         $response->assertSee('View more details');
         $response->assertSee('data-trk-details-panel="details"', false);
+        $response->assertSee('data-trk-card-for="details"', false);
+        $response->assertDontSee('trk-pod__caption-links', false);
     }
 }

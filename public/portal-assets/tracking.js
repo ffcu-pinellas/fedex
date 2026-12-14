@@ -231,12 +231,16 @@
     }
 
     /* ------------------------------------------------------------------ *
-     * Delivered-with-POD card: "View more details" expands the full
-     * simplified detail panel below the phase3 card; the card's
-     * "Obtain proof of delivery" link expands it too, then scrolls to
-     * the proof-of-delivery block inside.
+     * Delivered-with-POD card: "View more details" hides the phase3
+     * card and shows the full normal detail view (its "View less
+     * details" link reverses this); the card's "Obtain proof of
+     * delivery" link expands it too, then scrolls to the
+     * proof-of-delivery block inside.
      * ------------------------------------------------------------------ */
     function syncViewDetailToggles(key, expanded) {
+        each(doc.querySelectorAll('[data-trk-card-for="' + key + '"]'), function (card) {
+            card.hidden = expanded;
+        });
         each(doc.querySelectorAll('[data-trk-view-details="' + key + '"]'), function (toggle) {
             if (toggle.tagName !== 'BUTTON') { return; }
             toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
@@ -274,6 +278,10 @@
                 syncViewDetailToggles(key, expand);
                 if (expand) {
                     try { sizeProgressBars(); } catch (error) { /* dots alone still read fine */ }
+                    panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                } else {
+                    var card = doc.querySelector('[data-trk-card-for="' + key + '"]');
+                    if (card) { card.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
                 }
             });
         });

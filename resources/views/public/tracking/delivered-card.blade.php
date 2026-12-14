@@ -12,7 +12,7 @@
     $toValue = trim($toName . ($shipment->recipient_country ? ' ' . $shipment->recipient_country : ''));
     $detailsKey = 'details' . $suffix;
 @endphp
-<div class="phase3-view__card phase3-view__card--delivered phase3-view__card--has-ppod">
+<div class="phase3-view__card phase3-view__card--delivered phase3-view__card--has-ppod" data-trk-card-for="{{ $detailsKey }}">
     <div class="card card--white card--elevated trk-delivered-card">
         <div class="phase3-view__card-body">
             <div class="phase3-view__card-main">

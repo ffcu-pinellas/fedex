@@ -120,13 +120,13 @@ class TrackingPageTest extends TestCase
         $response->assertSee('manifest.webmanifest', false);
         $response->assertSee('theme-color', false);
         $response->assertSee('apple-touch-icon', false);
-        $response->assertSee('/portal-assets/tracking.css?v=20261220', false);
+        $response->assertSee('/portal-assets/tracking.css?v=20261221', false);
         $response->assertSee('/portal-assets/tracking-landing.css?v=20261216', false);
-        $response->assertSee('/portal-assets/tracking.js?v=20261220', false);
+        $response->assertSee('/portal-assets/tracking.js?v=20261221', false);
         $response->assertSee('/portal-assets/tracking-landing.js?v=20261217', false);
         $this->assertGreaterThan(
             strpos($html, '/etc.clientlibs/fedex-core/clientlibs/clientlib-base.min.'),
-            strpos($html, '/portal-assets/tracking.css?v=20261220'),
+            strpos($html, '/portal-assets/tracking.css?v=20261221'),
             'Our tracking CSS must load after the AEM clientlib CSS.'
         );
         $this->assertGreaterThan(
@@ -160,7 +160,7 @@ class TrackingPageTest extends TestCase
         $response->assertSee('Take control of your deliveries');
         $response->assertSee('trk-shell trk-state-landing', false);
         $response->assertSee('trk-landing__tabs', false);
-        $response->assertSee('/portal-assets/tracking.css?v=20261220', false);
+        $response->assertSee('/portal-assets/tracking.css?v=20261221', false);
     }
 
     public function test_spanish_landing_keeps_scraped_spanish_shell_and_spanish_hero(): void
@@ -212,8 +212,8 @@ class TrackingPageTest extends TestCase
             $response->assertDontSee('fxg-breadcrumbs', false);
 
             // Still our assets last.
-            $response->assertSee('/portal-assets/tracking.css?v=20261220', false);
-            $response->assertSee('/portal-assets/tracking.js?v=20261220', false);
+            $response->assertSee('/portal-assets/tracking.css?v=20261221', false);
+            $response->assertSee('/portal-assets/tracking.js?v=20261221', false);
         }
     }
 
@@ -264,9 +264,9 @@ class TrackingPageTest extends TestCase
         // Component CSS needed by the results fragments loads before ours.
         $response->assertSee('/portal-assets/fedex-login/styles.css?v=20261216', false);
         $response->assertSee('/wtrk/track/styles-U2SS66QN.css', false);
-        $response->assertSee('/portal-assets/tracking.css?v=20261220', false);
+        $response->assertSee('/portal-assets/tracking.css?v=20261221', false);
         $response->assertSee('/portal-assets/tracking-landing.css?v=20261216', false);
-        $response->assertSee('/portal-assets/tracking.js?v=20261220', false);
+        $response->assertSee('/portal-assets/tracking.js?v=20261221', false);
         $response->assertSee('/portal-assets/tracking-landing.js?v=20261217', false);
 
         // Detail-page CSS hooks ship in our tracking stylesheet.
@@ -337,6 +337,10 @@ class TrackingPageTest extends TestCase
         $response->assertSee('View more details');
         $response->assertSee('data-trk-view-details="details"', false);
         $response->assertSee('data-trk-details-panel="details"', false);
+        $response->assertSee('data-trk-card-for="details"', false);
+        $response->assertSee('View less details');
+        $response->assertDontSee('trk-pod__caption-links', false);
+        $response->assertDontSee('?download=1', false);
         $response->assertSee('id="trk-full-details" class="trk-full-details" data-trk-details-panel="details" hidden', false);
         $response->assertSee('phase3-view__delivered-info-image', false);
         $response->assertSee('Signed by');

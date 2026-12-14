@@ -5,8 +5,7 @@
     $signatureUrl = $podBase . 'signature';
 @endphp
 {{-- Public proof of delivery (delivered shipments only). Images are served by
-     GET /portal/track/pod/{tracking}/{photo|signature} (delivered + file exists),
-     with ?download=1 forcing an attachment response. --}}
+     GET /portal/track/pod/{tracking}/{photo|signature} (delivered + file exists). --}}
 <section class="trk-pod" aria-labelledby="trk-pod-title-{{ $podUid }}">
     <div class="trk-pod__head">
         <span class="trk-pod__badge" aria-hidden="true">
@@ -41,29 +40,21 @@
         <div class="trk-pod__media">
             @if($hasPodPhoto)
                 <figure class="trk-pod__figure">
-                    <a class="trk-pod__frame" href="{{ $photoUrl }}" target="_blank" rel="noopener">
+                    <div class="trk-pod__frame">
                         <img class="trk-pod__img" src="{{ $photoUrl }}" alt="Delivery photo for shipment {{ $number }}" loading="lazy" decoding="async">
-                    </a>
+                    </div>
                     <figcaption class="trk-pod__caption">
                         <span class="trk-pod__caption-label">Delivery photo</span>
-                        <span class="trk-pod__caption-links">
-                            <a href="{{ $photoUrl }}" target="_blank" rel="noopener">View</a>
-                            <a href="{{ $photoUrl }}?download=1">Download</a>
-                        </span>
                     </figcaption>
                 </figure>
             @endif
             @if($hasPodSignature)
                 <figure class="trk-pod__figure trk-pod__figure--signature">
-                    <a class="trk-pod__frame" href="{{ $signatureUrl }}" target="_blank" rel="noopener">
+                    <div class="trk-pod__frame">
                         <img class="trk-pod__img trk-pod__img--signature" src="{{ $signatureUrl }}" alt="Signature for shipment {{ $number }}" loading="lazy" decoding="async">
-                    </a>
+                    </div>
                     <figcaption class="trk-pod__caption">
                         <span class="trk-pod__caption-label">Signature</span>
-                        <span class="trk-pod__caption-links">
-                            <a href="{{ $signatureUrl }}" target="_blank" rel="noopener">View</a>
-                            <a href="{{ $signatureUrl }}?download=1">Download</a>
-                        </span>
                     </figcaption>
                 </figure>
             @endif

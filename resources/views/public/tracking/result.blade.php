@@ -75,6 +75,13 @@
         <div id="trk-full-details{{ $suffix }}" class="trk-full-details" data-trk-details-panel="details{{ $suffix }}" hidden>
     @endif
 
+    @if($isDelivered && $hasPodMedia)
+        {{-- Back link: returns to the delivered-card initial view. --}}
+        <div class="trk-back-to-card">
+            <button type="button" class="text-link text-link--dark text-link--large trk-view-details-link" data-trk-view-details="details{{ $suffix }}" data-trk-more-text="{{ __('ui.public.tracking.view_more_details') }}" data-trk-less-text="{{ __('ui.public.tracking.view_less_details') }}" aria-expanded="true" aria-controls="trk-full-details{{ $suffix }}"> {{ __('ui.public.tracking.view_less_details') }} </button>
+        </div>
+    @endif
+
     {{-- FedEx simplified title bar --}}
     <nav role="navigation" id="menuTitle{{ $suffix }}" aria-labelledby="menuTitle{{ $suffix }}" class="fdx-c-navbar fdx-u-z-index--low trk-detail-navbar">
         <div class="fdx-c-navbar__main fdx-u-flex--align-items-center">
