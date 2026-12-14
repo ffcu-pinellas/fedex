@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Portal;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Service;
+use App\Models\Shipment;
 use App\Models\Setting;
 use App\Services\ShipmentService;
 use Illuminate\Http\Request;
@@ -14,7 +15,7 @@ class GuestShipmentController extends Controller
     public function create(Request $request)
     {
         if (Setting::getValue('guest_shipping', '1') !== '1') {
-            return redirect()->route('portal.login')->with('error', 'Guest shipping is currently disabled. Please sign in to create a shipment.');
+            return redirect()->route('portal.login')->with('error', __('flash.guest_disabled_create'));
         }
         if ($request->user()) {
             return redirect()->route('portal.ship.create');
@@ -30,6 +31,7 @@ class GuestShipmentController extends Controller
 
     public function quotePublic(Request $request)
     {
+        if ($request->isJson()) { $request->merge((array) json_decode($request->getContent(), true)); }
         if (Setting::getValue('guest_shipping', '1') !== '1') {
             return response()->json(['message' => 'Guest shipping is disabled.'], 403);
         }
@@ -40,11 +42,11 @@ class GuestShipmentController extends Controller
     public function store(Request $request)
     {
         if (Setting::getValue('guest_shipping', '1') !== '1') {
-            return redirect()->route('portal.login')->with('error', 'Guest shipping is currently disabled.');
+            return redirect()->route('portal.login')->with('error', __('flash.guest_disabled'));
         }
         // Honeypot (bots fill hidden field).
         if ($request->filled('website')) {
-            return redirect()->route('portal.ship.guest.create')->with('error', 'Submission rejected.');
+            return redirect()->route('portal.ship.guest.create')->with('error', __('flash.submission_rejected'));
         }
         // Visible sender fields are the guest contact source; hidden guest_* mirrors may be empty.
         if (!$request->filled('guest_name') && $request->filled('sender_name')) {
@@ -86,7 +88,18 @@ class GuestShipmentController extends Controller
             'guest_email' => $data['guest_email'],
         ]);
 
-        return redirect()->route('portal.track.page', ['number' => $shipment->tracking_number])
-            ->with('success', 'Guest shipment created. Tracking number: ' . $shipment->tracking_number . ' — a receipt was emailed to ' . $data['guest_email'] . '.');
+        return redirect()->route('portal.ship.guest.confirmation', $shipment)
+            ->with('success', __('flash.guest_shipment_created', ['number' => $shipment->tracking_number, 'email' => $data['guest_email']]));
+    }
+
+    /** Guest-facing confirmation screen with the new tracking number. */
+    public function confirmation(Request $request, Shipment $shipment)
+    {
+        abort_unless(
+            session('guest_shipment_' . $shipment->id)
+            || ($request->user() && $shipment->user_id === $request->user()->id),
+            404
+        );
+        return view('public.guest-shipping-confirmation', ['shipment' => $shipment->loadMissing(['service'])]);
     }
 }

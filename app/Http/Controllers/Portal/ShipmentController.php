@@ -21,21 +21,33 @@ class ShipmentController extends Controller
         return [
             'service_id' => ['required', 'exists:services,id'],
             'sender_name' => ['required', 'string', 'max:255'],
+            'sender_company' => ['nullable', 'string', 'max:120'],
+            'sender_tax_id' => ['nullable', 'string', 'max:60'],
             'sender_address' => ['nullable', 'string', 'max:255'],
+            'sender_address2' => ['nullable', 'string', 'max:255'],
+            'sender_address3' => ['nullable', 'string', 'max:255'],
             'sender_city' => ['nullable', 'string', 'max:100'],
             'sender_state' => ['nullable', 'string', 'max:50'],
             'sender_postal' => ['nullable', 'string', 'max:20'],
             'sender_country' => ['nullable', 'string', 'max:2'],
             'sender_phone' => ['nullable', 'string', 'max:30'],
+            'sender_phone_ext' => ['nullable', 'string', 'max:12'],
             'sender_email' => ['nullable', 'email', 'max:255'],
+            'sender_residential' => ['nullable', 'boolean'],
             'recipient_name' => ['required', 'string', 'max:255'],
+            'recipient_company' => ['nullable', 'string', 'max:120'],
+            'recipient_tax_id' => ['nullable', 'string', 'max:60'],
             'recipient_address' => ['nullable', 'string', 'max:255'],
+            'recipient_address2' => ['nullable', 'string', 'max:255'],
+            'recipient_address3' => ['nullable', 'string', 'max:255'],
             'recipient_city' => ['nullable', 'string', 'max:100'],
             'recipient_state' => ['nullable', 'string', 'max:50'],
             'recipient_postal' => ['nullable', 'string', 'max:20'],
             'recipient_country' => ['nullable', 'string', 'max:2'],
             'recipient_phone' => ['nullable', 'string', 'max:30'],
+            'recipient_phone_ext' => ['nullable', 'string', 'max:12'],
             'recipient_email' => ['nullable', 'email', 'max:255'],
+            'recipient_residential' => ['nullable', 'boolean'],
             'weight_kg' => ['required', 'numeric', 'min:0.01'],
             'length_cm' => ['nullable', 'numeric', 'min:0'],
             'width_cm' => ['nullable', 'numeric', 'min:0'],
@@ -102,6 +114,7 @@ class ShipmentController extends Controller
 
     public function quote(Request $request)
     {
+        if ($request->isJson()) { $request->merge((array) json_decode($request->getContent(), true)); }
         $data = $request->validate([
             'service_id' => ['required', 'exists:services,id'],
             'weight_kg' => ['required', 'numeric', 'min:0.01'],
@@ -157,7 +170,7 @@ class ShipmentController extends Controller
         }
 
         return redirect()->route('portal.track.page', ['number' => $shipment->tracking_number])
-            ->with('success', 'Shipment created. Tracking number: ' . $shipment->tracking_number . ' — print your label and receipt from the tracking page.')
+            ->with('success', __('flash.shipment_created', ['number' => $shipment->tracking_number]))
             ->with('label_tracking', $shipment->tracking_number);
     }
 
@@ -195,7 +208,7 @@ class ShipmentController extends Controller
             'remote_sign' => $request->boolean('remote_sign'),
         ])->save();
         AuditLog::record('shipment.delivery_prefs', $shipment);
-        return back()->with('success', 'Delivery preferences saved for this shipment.');
+        return back()->with('success', __('flash.shipment_delivery_saved'));
     }
 
     /** Customer-requested hold at a FedEx location. */
@@ -206,7 +219,7 @@ class ShipmentController extends Controller
             'location_id' => ['required', 'exists:locations,id'],
         ]);
         if (in_array($shipment->status, ['delivered', 'cancelled', 'returned'], true)) {
-            return back()->withErrors(['hold' => 'This shipment can no longer be held.']);
+            return back()->withErrors(['hold' => __('flash.shipment_hold_closed')]);
         }
         $shipment->forceFill([
             'status' => 'on_hold',
@@ -220,7 +233,7 @@ class ShipmentController extends Controller
             'event_at' => now(),
         ], $request->user());
         AuditLog::record('shipment.hold_requested', $shipment, ['location_id' => $data['location_id']]);
-        return back()->with('success', 'Hold placed. We will notify you when it is ready for pickup.');
+        return back()->with('success', __('flash.shipment_hold_placed'));
     }
 
     public function showMine(Request $request, Shipment $shipment)
@@ -281,6 +294,6 @@ class ShipmentController extends Controller
         $data['event_at'] = $data['event_at'] ?? now();
         ShipmentService::addEvent($shipment, $data, $request->user());
         AuditLog::record('tracking_event.created_officer', $shipment, ['type' => $data['type']]);
-        return back()->with('success', 'Scan posted. Tracking page updated.');
+        return back()->with('success', __('flash.scan_posted'));
     }
 }

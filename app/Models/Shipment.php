@@ -24,8 +24,8 @@ class Shipment extends Model
 
     protected $fillable = [
         'tracking_number', 'tracking_number_id', 'user_id', 'officer_id', 'service_id', 'status',
-        'sender_name', 'sender_address', 'sender_city', 'sender_state', 'sender_postal', 'sender_country', 'sender_phone', 'sender_email',
-        'recipient_name', 'recipient_address', 'recipient_city', 'recipient_state', 'recipient_postal', 'recipient_country', 'recipient_phone', 'recipient_email',
+        'sender_name', 'sender_company', 'sender_address', 'sender_address2', 'sender_address3', 'sender_city', 'sender_state', 'sender_postal', 'sender_country', 'sender_phone', 'sender_phone_ext', 'sender_email', 'sender_tax_id', 'sender_residential',
+        'recipient_name', 'recipient_company', 'recipient_address', 'recipient_address2', 'recipient_address3', 'recipient_city', 'recipient_state', 'recipient_postal', 'recipient_country', 'recipient_phone', 'recipient_phone_ext', 'recipient_email', 'recipient_tax_id', 'recipient_residential',
         'weight_kg', 'length_cm', 'width_cm', 'height_cm', 'packages', 'declared_value', 'cod_amount',
         'rate_amount', 'estimated_delivery_at', 'picked_up_at', 'delivered_at', 'notes',
         'guest_name', 'guest_email', 'guest_phone', 'pod_photo_path', 'pod_signature_path', 'pod_by', 'pod_at',
@@ -48,6 +48,8 @@ class Shipment extends Model
             'delivered_at' => 'datetime',
             'pod_at' => 'datetime',
             'remote_sign' => 'boolean',
+            'sender_residential' => 'boolean',
+            'recipient_residential' => 'boolean',
             'insurance_amount' => 'decimal:2',
         ];
     }
@@ -77,4 +79,15 @@ class Shipment extends Model
         $to = trim("{$this->recipient_city}, {$this->recipient_state}");
         return $from . ' → ' . $to;
     }
-}
+
+    /** FedEx badge colour for a shipment status. */
+    public function statusColor(): string
+    {
+        return match ($this->status) {
+            'delivered' => 'green',
+            'exception', 'returned', 'cancelled', 'invalid' => 'red',
+            'on_hold', 'held' => 'amber',
+            'picked_up', 'in_transit', 'out_for_delivery', 'arrived_facility' => 'blue',
+            default => 'purple',
+        };
+    }}

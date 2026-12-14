@@ -1,7 +1,7 @@
 @extends('layouts.portal')
-@section('title', 'Permissions')
+@section('title', __('ui.common.nav.permissions'))
 @section('content')
-<h1 class="page">Role permissions (RBAC)</h1>
+<h1 class="page">{{ __('ui.admin.permissions.role_permissions_rbac') }}</h1>
 <p class="subtitle">Super Administrators always have full access. Grant/revoke capability groups per role below — changes apply immediately. Area access is still gated by role (customer / officer / admin portals); permissions refine actions inside.</p>
 
 @foreach($matrices as $role => $groups)

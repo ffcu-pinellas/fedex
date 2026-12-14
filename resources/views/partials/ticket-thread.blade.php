@@ -1,11 +1,11 @@
 {{-- Vars: $ticket (with messages), $replyAction --}}
 <div class="card">
-    <p><b>From:</b> {{ $ticket->name }} &lt;{{ $ticket->email }}&gt;</p>
-    <p><b>Subject:</b> {{ $ticket->subject }}</p>
+    <p><b>{{ __('ui.user.shared.from') }}</b> {{ $ticket->name }} &lt;{{ $ticket->email }}&gt;</p>
+    <p><b>{{ __('ui.common.shared.subject') }}</b> {{ $ticket->subject }}</p>
 </div>
 
 <div class="card">
-    <h2 style="margin-top:0">Conversation</h2>
+    <h2 style="margin-top:0">{{ __('ui.common.shared.conversation') }}</h2>
     @forelse($ticket->messages as $m)
         <div style="margin:0 0 14px;padding:12px 14px;border:1px solid #dfe0e8;border-radius:6px;background:{{ $m->isStaff() ? '#f4eefb' : '#fff' }}">
             <div class="small">
@@ -23,8 +23,8 @@
 <form method="POST" action="{{ $replyAction }}">
     @csrf
     <div class="card">
-        <label class="f">Add a reply</label>
+        <label class="f">{{ __('ui.common.actions.add_a_reply') }}</label>
         <textarea name="body" rows="4" required></textarea>
-        <button class="btn orange" style="margin-top:12px" type="submit">Post reply</button>
+        <button class="btn orange" style="margin-top:12px" type="submit">{{ __('ui.common.actions.post_reply') }}</button>
     </div>
 </form>

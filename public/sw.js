@@ -1,4 +1,4 @@
-var CACHE = 'fedex-portal-v1';
+var CACHE = 'fedex-portal-v3';
 var CORE = ['/portal/track', '/portal-assets/portal.css', '/portal-assets/fedex-logo.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(CORE).catch(function () {}); }));

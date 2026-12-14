@@ -1,0 +1,408 @@
+/* ==========================================================================
+   FedEx public package-tracking page — bridge / missing rules.
+   Loaded after the mirrored FedEx design kit
+   (/portal-assets/fedex-login/styles.css, the fdx-c-* / fdx-o-grid system)
+   and after /wtrk/track/styles-U2SS66QN.css (travel-history + shipment-facts).
+   Every rule is scoped to .track-shared-wrapper so the marketing chrome is
+   untouched. Low-specificity fallbacks here only apply if the mirrored
+   tracking sheet ever fails to load.
+   ========================================================================== */
+
+.track-shared-wrapper {
+    font-family: FedExSans, "FedEx Sans", Arial, Helvetica, sans-serif;
+    color: #333;
+    font-size: 16px;
+    line-height: 1.5;
+}
+
+/* ---- inline sprite icons (the _ngcontent-era component CSS is not shipped) */
+.track-shared-wrapper .trk-shared-icon {
+    display: inline-block;
+    vertical-align: middle;
+    width: 24px;
+    height: 24px;
+    fill: currentColor;
+    flex: 0 0 auto;
+}
+.track-shared-wrapper .trk-shared-icon--tiny { width: 12px; height: 12px; }
+.track-shared-wrapper .trk-shared-icon--small { width: 16px; height: 16px; }
+.track-shared-wrapper .trk-shared-icon--medium { width: 24px; height: 24px; }
+.track-shared-wrapper .trk-shared-icon--large { width: 26px; height: 26px; }
+
+.track-shared-wrapper .screen-reader-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* ---- landing hero ------------------------------------------------------- */
+.track-shared-wrapper .fdx-c-eyebrow {
+    display: inline-block;
+    font-size: .75rem;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+.trk-landing__hero {
+    background: #4d148c;
+    color: #fff;
+    padding: 40px 24px 36px;
+    border-radius: 2px;
+}
+.trk-landing__hero .fdx-c-heading { color: #fff; margin: 4px 0 8px; }
+.trk-landing__hero .fdx-c-eyebrow { color: #fff; opacity: .9; }
+.trk-landing__lede {
+    color: #fff;
+    font-size: 18px;
+    line-height: 1.5;
+    margin: 0 0 20px;
+    max-width: 680px;
+}
+
+/* ---- tracking number form ---------------------------------------------- */
+.trk-search {
+    width: 100%;
+    max-width: 720px;
+    background: #fff;
+    color: #333;
+    border-radius: 2px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.trk-search--plain { border: 1px solid #d5dae2; }
+.trk-search__row {
+    display: flex;
+    gap: 12px;
+    align-items: flex-end;
+    flex-wrap: wrap;
+}
+.trk-search__field { flex: 1 1 260px; min-width: 0; }
+.trk-search .fdx-c-form-group__label {
+    display: block;
+    margin: 0 0 4px;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0;
+    color: #58595b;
+}
+.trk-search input.fdx-c-form-group__input {
+    width: 100%;
+    height: 48px;
+    background: #fff;
+    color: #333;
+    border: 1px solid #767676;
+    border-radius: 2px;
+    padding: 0 12px;
+    font: inherit;
+}
+.trk-search input.fdx-c-form-group__input:focus {
+    border-color: #4d148c;
+    outline: 2px solid #4d148c;
+    outline-offset: 1px;
+}
+.trk-search .fdx-c-button { flex: 0 0 auto; }
+.trk-search__hint {
+    margin: 0;
+    font-size: 13px;
+    color: #58595b;
+}
+.trk-search__hint--error { color: #de002e; }
+.trk-hero__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    margin: 18px 0 0;
+    padding: 0;
+    list-style: none;
+}
+.trk-hero__links a { color: #fff; text-decoration: underline; font-size: 14px; }
+
+/* ---- landing support cards --------------------------------------------- */
+.trk-landing__cards { margin-top: 32px; }
+.trk-landing__cards .fdx-o-grid__item { padding: 0 12px 24px 0; }
+.trk-landing__cards .fdx-o-grid__item:last-child { padding-right: 0; }
+.trk-card {
+    background: #fff;
+    border: 1px solid #d5dae2;
+    border-radius: 2px;
+    padding: 24px;
+    height: 100%;
+}
+.trk-card .fdx-c-heading { margin: 0 0 8px; }
+.trk-card p { margin: 0; color: #4d4d4d; font-size: 14px; }
+.trk-card a { color: #0068a5; }
+
+/* ---- results: title bar ------------------------------------------------- */
+.trk-result {
+    background: #fff;
+    border: 1px solid #d5dae2;
+    border-radius: 2px;
+    margin: 0 0 32px;
+    overflow: hidden;
+}
+.trk-titlebar { background: #fff; border-bottom: 1px solid #e3e3ea; }
+.trk-titlebar .fdx-c-navbar__main {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    min-height: 56px;
+    max-width: none;
+    margin: 0;
+    padding: 0 12px;
+}
+.trk-titlebar .fdx-c-navbar__title { font-size: 16px; line-height: 1.4; }
+.trk-icon-btn {
+    background: transparent;
+    border: 0;
+    padding: 6px;
+    line-height: 0;
+    cursor: pointer;
+    color: #0068a5;
+    border-radius: 2px;
+}
+.trk-icon-btn:hover { background: #f0f0f5; }
+.trk-icon-btn.is-copied { color: #008a00; }
+.trk-result__body { padding: 0 24px 28px; }
+
+/* ---- results: phase3-style status hero --------------------------------- */
+.phase3-view__hero {
+    background-color: #4d148c;
+    color: #fff;
+    padding: 24px 16px 84px;
+    width: 100%;
+}
+.phase3-view__hero--compact { padding-bottom: 28px; }
+.phase3-view__hero-inner {
+    max-width: 960px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+}
+.phase3-view__tracking-row {
+    background: transparent;
+    border: none;
+    padding: 0;
+    margin: 0;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 21px;
+}
+.phase3-view__tracking-row:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.phase3-view__tracking-id { display: inline-flex; align-items: center; }
+.phase3-view__tracking-hash,
+.phase3-view__tracking-number { font-weight: 400; line-height: 21px; }
+.phase3-view__heading-block { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.phase3-view__heading-text { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.phase3-view__hero .fdx-c-eyebrow { color: #fff; opacity: .85; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; }
+.phase3-view__delivery-date-embed { color: #fff; max-width: 100%; }
+.phase3-view__delivery-date-embed .deliveryDateText {
+    display: inline;
+    font-weight: 500;
+    font-size: 32px;
+    line-height: 1.3;
+}
+.phase3-view__delivery-date-embed .deliveryDateTextBetween {
+    display: block;
+    font-weight: 500;
+    font-size: 20px;
+    letter-spacing: -.4px;
+    line-height: 25px;
+    white-space: pre-line;
+}
+.phase3-view__signed-by {
+    margin: 6px 0 0;
+    color: #fff;
+    font-weight: 400;
+    font-size: 16px;
+    line-height: 1.5;
+}
+.trk-result__card-pull { margin-top: -60px; position: relative; z-index: 1; }
+.trk-result__card-pull-inner {
+    background: #fff;
+    border: 1px solid #d5dae2;
+    border-radius: 2px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .08);
+    padding: 8px 24px 4px;
+}
+
+/* ---- status / exception alert ------------------------------------------ */
+.trk-status-alert { margin: 20px 0 0; }
+.trk-status-alert .fdx-c-message { align-items: flex-start; }
+.trk-status-alert .fdx-c-message__body p { margin: 0 0 8px; }
+.trk-status-alert .fdx-c-message__body p:last-child { margin-bottom: 0; }
+
+/* ---- from / to --------------------------------------------------------- */
+.experiment-to-from-wrapper {
+    display: flex;
+    align-items: flex-start;
+    gap: 24px;
+    padding: 24px 0 4px;
+    flex-wrap: wrap;
+}
+.experiment-address { flex: 1 1 220px; min-width: 0; }
+.experiment-address__label {
+    font-size: 12px;
+    line-height: 1.4;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #58595b;
+    font-weight: 500;
+}
+.experiment-address__name { font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; }
+.trk-route-arrow { color: #4d148c; display: flex; align-items: center; padding-top: 22px; }
+.trk-route-arrow svg { width: 21px; height: 19px; display: block; }
+
+/* ---- travel history ---------------------------------------------------- */
+.trk-travel { margin: 8px 0 28px; }
+.travel-history-new-component { margin: 0; }
+.track-shared-wrapper .travel-history-table__row { border-bottom: 1px solid #e3e3ea; }
+.track-shared-wrapper .travel-history-table__scan-event-date { padding-top: 14px; width: 21%; }
+.track-shared-wrapper .travel-history__scan-details { padding: 0; }
+.track-shared-wrapper .travel-history__scan-event { padding: 14px 0; }
+.track-shared-wrapper .travel-history__scan-event + .travel-history__scan-event { border-top: 1px dashed #ececf1; }
+/* Stretch the time/icon column to the full scan-event height so the connector
+   line reaches the next scan (the mirrored app computed this height in JS). */
+.track-shared-wrapper .travel-history__scan-event > .fdx-o-grid__item--2 { display: flex; flex-direction: column; }
+.track-shared-wrapper .travel-history__scan-event > .fdx-o-grid__item--2 > .fdx-o-grid { flex: 1 1 auto; width: 100%; }
+.track-shared-wrapper .travel-history__scan-event > .fdx-o-grid__item--2 > .fdx-o-grid > .fdx-o-grid__row { height: 100%; }
+.track-shared-wrapper .travel-history__scan-event .travel-history__progress-bar {
+    top: 14px !important;
+    bottom: -24px;
+    height: auto !important;
+}
+.track-shared-wrapper .travel-history__scan-event:last-child .travel-history__progress-bar { display: none; }
+.track-shared-wrapper .travel-history__progress-bar-icon { min-height: 24px; }
+.track-shared-wrapper .travel-history__scan-event .fdx-o-grid__item--8 { text-align: right; }
+.track-shared-wrapper .travel-history__scan-event .fdx-o-grid__item--6 { padding-right: 12px; }
+.track-shared-wrapper .travel-history__event-details { display: block; color: #58595b; margin-top: 2px; }
+
+/* ---- shipment facts boxes (low-specificity fallback) ------------------- */
+.shipment-facts-box { margin-top: 32px; margin-bottom: 4px; }
+.shipment-facts-box .header { display: flex; align-items: center; gap: 8px; color: #4d148c; }
+.shipment-facts-box .header svg { width: 28px; height: 26px; fill: #4d148c; }
+.shipment-facts-box .header .fdx-c-heading { color: #333; }
+.shipment-facts-box .body { margin-top: 8px; overflow-x: auto; }
+.shipment-fact-table { width: 100%; border-collapse: collapse; }
+:where(.shipment-fact-table) td { padding: 8px 12px; font-size: 14px; line-height: 1.4; vertical-align: top; overflow-wrap: anywhere; }
+:where(.shipment-fact-table) td:first-child { width: 30%; }
+:where(.shipment-fact-table) tr:nth-child(odd) { background-color: #f2f2f2; }
+.shipment-facts-item-title .fdx-c-eyebrow {
+    font-size: 11px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #58595b;
+    font-weight: 500;
+    line-height: 1.4;
+}
+
+/* ---- actions, notes, subscribe ----------------------------------------- */
+.trk-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 28px;
+    margin: 12px 0 24px;
+    padding-top: 16px;
+    border-top: 1px solid #e3e3ea;
+}
+.trk-actions a { color: #0068a5; text-decoration: none; font-size: 15px; }
+.trk-actions a:hover { text-decoration: underline; }
+.trk-note {
+    background: #f7f7fa;
+    border: 1px solid #e3e3ea;
+    border-radius: 2px;
+    padding: 12px 16px;
+    margin: 0 0 16px;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+.trk-subscribe {
+    background: #f7f7fa;
+    border: 1px solid #e3e3ea;
+    border-radius: 2px;
+    padding: 16px;
+    margin: 0 0 24px;
+}
+.trk-subscribe__title { font-weight: 500; margin: 0 0 10px; font-size: 15px; }
+.trk-subscribe__row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.trk-subscribe input[type="email"] {
+    flex: 1 1 260px;
+    min-width: 0;
+    height: 40px;
+    padding: 0 12px;
+    border: 1px solid #767676;
+    border-radius: 2px;
+    font: inherit;
+}
+.trk-result-divider { border: 0; border-top: 1px solid #d5dae2; margin: 0 0 32px; }
+
+/* ---- no results / invalid number --------------------------------------- */
+.trk-no-results { padding: 8px 0 24px; }
+.trk-result--empty .trk-result__body { padding-top: 24px; }
+.trk-no-results .fdx-c-message { margin: 0 0 24px; }
+.trk-no-results .fdx-c-message__body p { margin: 0 0 6px; }
+.trk-no-results h2 { margin: 0 0 8px; }
+.trk-checklist { margin: 0 0 20px; padding-left: 22px; color: #333; }
+.trk-checklist li { margin: 0 0 8px; line-height: 1.5; }
+.trk-no-results__number { overflow-wrap: anywhere; }
+.trk-no-results__actions { display: flex; flex-wrap: wrap; gap: 12px 28px; margin-top: 18px; }
+.trk-no-results__actions a { color: #0068a5; }
+
+/* ---- responsive -------------------------------------------------------- */
+@media (max-width: 767px) {
+    .trk-landing__hero { padding: 28px 16px; }
+    .trk-landing__lede { font-size: 16px; }
+    .phase3-view__hero { padding: 20px 12px 64px; }
+    .phase3-view__hero--compact { padding-bottom: 24px; }
+    .phase3-view__delivery-date-embed .deliveryDateText { font-size: 26px; }
+    .phase3-view__delivery-date-embed .deliveryDateTextBetween { font-size: 17px; line-height: 22px; }
+    .trk-result__body { padding: 0 16px 22px; }
+    .trk-result__card-pull { margin-top: -40px; }
+    .trk-result__card-pull-inner { padding: 4px 16px; }
+    .trk-search__row { flex-direction: column; align-items: stretch; }
+    .trk-search .fdx-c-button { width: 100%; }
+    .experiment-to-from-wrapper { gap: 12px; }
+    .experiment-address { flex: 1 1 100%; }
+    .trk-route-arrow { display: none; }
+    .phase3-view__heading-block { align-items: stretch; }
+    .trk-titlebar .fdx-c-navbar__main { padding: 6px 12px; }
+    .trk-actions a { font-size: 14px; }
+}
+
+@media (max-width: 479px) {
+    .trk-landing__hero { padding: 22px 14px; }
+    .phase3-view__delivery-date-embed .deliveryDateText { font-size: 23px; }
+    .shipment-fact-table td { padding: 7px 8px; }
+    .shipment-fact-table td:first-child { width: 40%; }
+}
+
+@media print {
+    .trk-search,
+    .trk-hero__links,
+    .trk-actions,
+    .trk-subscribe,
+    .trk-icon-btn { display: none !important; }
+    .phase3-view__hero,
+    .trk-landing__hero { background: #fff !important; color: #000 !important; padding: 0 0 12px; }
+    .phase3-view__delivery-date-embed,
+    .phase3-view__delivery-date-embed *,
+    .phase3-view__signed-by,
+    .phase3-view__tracking-row { color: #000 !important; }
+}

@@ -45,7 +45,7 @@ class AddressController extends Controller
         }
         $a = Address::create($data);
         AuditLog::record('address.created', $a);
-        return back()->with('success', 'Address saved to your address book.');
+        return back()->with('success', __('flash.address_saved'));
     }
 
     public function update(Request $request, Address $address)
@@ -58,7 +58,7 @@ class AddressController extends Controller
         }
         $address->update($data);
         AuditLog::record('address.updated', $address);
-        return back()->with('success', 'Address updated.');
+        return back()->with('success', __('flash.address_updated'));
     }
 
     public function destroy(Request $request, Address $address)
@@ -66,7 +66,7 @@ class AddressController extends Controller
         abort_unless($address->user_id === $request->user()->id, 403);
         $address->delete();
         AuditLog::record('address.deleted', null, ['address_id' => $address->id]);
-        return back()->with('success', 'Address deleted.');
+        return back()->with('success', __('flash.address_deleted'));
     }
 
     public function export(Request $request)
@@ -114,7 +114,7 @@ class AddressController extends Controller
         }
         fclose($handle);
         AuditLog::record('address.imported', null, ['count' => $count]);
-        return back()->with('success', "Imported {$count} address(es).");
+        return back()->with('success', __('flash.addresses_imported', ['count' => $count]));
     }
 
     public function search(Request $request)

@@ -14,10 +14,18 @@ class AdminClaimController extends Controller
     public function index(Request $request)
     {
         $status = (string) $request->query('status', '');
+        if ($status !== '' && ! in_array($status, Claim::STATUSES, true)) {
+            $status = '';
+        }
         $claims = Claim::with(['user', 'shipment'])
             ->when($status !== '', fn ($q) => $q->where('status', $status))
-            ->latest()->paginate(20);
-        return view('admin.claims.index', ['claims' => $claims, 'status' => $status]);
+            ->latest()->paginate(20)->withQueryString();
+        $counts = [];
+        foreach (Claim::STATUSES as $st) {
+            $counts[$st] = Claim::where('status', $st)->count();
+        }
+        $counts['all'] = array_sum($counts);
+        return view('admin.claims.index', ['claims' => $claims, 'status' => $status, 'counts' => $counts]);
     }
 
     public function show(Claim $claim)

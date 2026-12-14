@@ -81,7 +81,7 @@ class AdminUserControlsController extends Controller
     /** Sign-in Security admin actions. */
     public function security(Request $request, User $user)
     {
-        $data = $request->validate(['action' => ['required', 'in:clear_lock,remove_totp,remove_passkeys,remove_pin,remove_email_otp']]);
+        $data = $request->validate(['action' => ['required', 'in:clear_lock,remove_totp,remove_passkeys,remove_pin,remove_email_otp,enable_email_otp']]);
         $methods = array_values(array_filter(array_map('trim', explode(',', (string) $user->mfa_methods))));
         $saveMethods = function (array $keep) use ($user) {
             $user->forceFill(['mfa_methods' => implode(',', $keep)])->save();
@@ -105,6 +105,10 @@ class AdminUserControlsController extends Controller
                 $user->forceFill(['pin_hash' => null])->save();
                 $saveMethods(array_diff($methods, ['pin']));
                 $msg = 'PIN removed.';
+                break;
+            case 'enable_email_otp':
+                $saveMethods(array_values(array_unique(array_merge($methods, ['email']))));
+                $msg = 'Email OTP method enabled for the user.';
                 break;
             case 'remove_email_otp':
                 $user->forceFill(['otp_code' => null, 'otp_expires_at' => null])->save();

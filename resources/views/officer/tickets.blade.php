@@ -1,12 +1,12 @@
 @extends('layouts.portal')
-@section('title', 'Support tickets')
+@section('title', __('ui.common.nav.support_tickets_2'))
 @section('content')
-<h1 class="page">Support tickets</h1>
-<p class="subtitle">Assigned and unassigned conversations. Replies here notify the customer by email + in-app.</p>
+<h1 class="page">{{ __('ui.common.nav.support_tickets_2') }}</h1>
+<p class="subtitle">{{ __('ui.staff.officer.assigned_and_unassigned_conversations_replies') }}</p>
 
 <div class="card" style="padding:0;overflow-x:auto">
 <table class="tbl">
-    <tr><th>#</th><th>Customer</th><th>Subject</th><th>Status</th><th>Priority</th><th>Assignee</th><th>Updated</th></tr>
+    <tr><th>#</th><th>Customer</th><th>Subject</th><th>Status</th><th>{{ __('ui.common.fields.priority') }}</th><th>{{ __('ui.common.fields.assignee') }}</th><th>{{ __('ui.common.fields.updated') }}</th></tr>
     @forelse($tickets as $t)
     <tr>
         <td><a href="{{ route('officer.tickets.show', $t) }}">#{{ $t->id }}</a></td>
@@ -17,7 +17,7 @@
         <td>{{ $t->assignee?->name ?? '—' }}</td>
         <td>{{ $t->updated_at->format('M j, H:i') }}</td>
     </tr>
-    @empty<tr><td colspan="7">No tickets.</td></tr>@endforelse
+    @empty<tr><td colspan="7">{{ __('ui.staff.officer.no_tickets') }}</td></tr>@endforelse
 </table>
 </div>
 <div class="pager">{{ $tickets->links() }}</div>

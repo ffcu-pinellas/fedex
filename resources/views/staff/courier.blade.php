@@ -1,77 +1,97 @@
 @extends('layouts.portal')
-@section('title', 'Courier View')
+@section('title', __('staff.courier_title'))
 @section('content')
-<style>
-.courier-btn{display:block;width:100%;text-align:center;font-size:19px;font-weight:700;padding:18px 14px;border-radius:8px;border:0;cursor:pointer;font-family:inherit}
-.cb-purple{background:var(--purple);color:#fff}.cb-orange{background:var(--orange);color:#fff}.cb-dark{background:#232323;color:#fff}.cb-light{background:#efeef5;color:#232323;border:2px solid #cfcfe0!important}
-.courier-card{border:2px solid #232323;border-radius:10px;padding:18px;margin-top:16px;background:#fff}
-.courier-card .tn{font-size:24px;font-weight:800;letter-spacing:.02em}
-.big-input{width:100%;font-size:22px;padding:16px;border:2px solid #232323;border-radius:8px;font-family:inherit}
-</style>
-<div class="courier-card" style="margin-top:0">
-  <h2 style="margin:0">Courier view</h2>
-  <p class="small" style="margin:6px 0 0">Big buttons for phone use on the road. Delivered today by you: <b>{{ $deliveredToday }}</b></p>
-  <form method="GET" action="{{ route('staff.courier') }}" style="margin-top:14px">
-    <label class="f" style="font-size:16px">Scan / type a tracking number</label>
-    <input class="big-input" type="text" name="number" placeholder="281397569145" autofocus>
-    <button class="courier-btn cb-dark" style="margin-top:10px" type="submit">Find shipment</button>
-  </form>
-  @if(request('number'))
-    @php $found = \App\Models\Shipment::with('service')->where('tracking_number', \App\Services\TrackingNumberService::normalize(request('number')))->first(); @endphp
-    @if($found)
-      <div style="margin-top:16px;border-top:2px solid #232323;padding-top:14px">
-        <div class="tn">{{ $found->tracking_number }}</div>
-        <div style="font-size:18px;margin-top:4px">{{ $found->recipient_name }} — {{ $found->recipient_city }}, {{ $found->recipient_state }} {{ $found->recipient_postal }}</div>
-        <div class="small" style="font-size:15px">{{ $found->service->name ?? '' }} · Status: <b>{{ $found->statusLabel() }}</b>@if($found->delivery_instructions) · Instructions: {{ $found->delivery_instructions }}@endif</div>
-        <div style="display:grid;gap:10px;margin-top:14px">
-          <form method="POST" action="{{ route('officer.board.move', $found) }}">@csrf<input type="hidden" name="status" value="picked_up"><button class="courier-btn cb-purple">Picked up</button></form>
-          <form method="POST" action="{{ route('officer.board.move', $found) }}">@csrf<input type="hidden" name="status" value="in_transit"><button class="courier-btn cb-purple">In transit</button></form>
-          <form method="POST" action="{{ route('officer.board.move', $found) }}">@csrf<input type="hidden" name="status" value="out_for_delivery"><button class="courier-btn cb-orange">Out for delivery</button></form>
-        </div>
-        <form method="POST" action="{{ route('officer.shipments.pod', $found) }}" enctype="multipart/form-data" style="display:grid;gap:10px;margin-top:16px;border-top:2px dashed #cfcfe0;padding-top:16px">
-          @csrf
-          <label class="f" style="font-size:16px">Delivered to (name)</label>
-          <input class="big-input" type="text" name="received_by" placeholder="Received by">
-          <label class="f" style="font-size:16px">Delivery photo (optional)</label>
-          <input type="file" name="photo" accept="image/*" capture="environment" style="font-size:16px">
-          <button class="courier-btn cb-dark">Mark delivered</button>
-        </form>
-      </div>
-    @else
-      <p style="margin-top:14px;font-weight:700;color:#b9002b">No shipment found for “{{ request('number') }}”.</p>
-    @endif
-  @endif
+<div class="page-head">
+  <div>
+    <h1 class="page">{{ __('staff.courier_title') }}</h1>
+    <p class="subtitle">{{ __('staff.courier_subtitle') }}</p>
+  </div>
+  <div class="actions">
+    <a class="btn light" href="{{ route('staff.dashboard') }}">{{ __('staff.nav_dashboard') }}</a>
+    <a class="btn light" href="{{ route('staff.tasks') }}">{{ __('staff.nav_tasks') }}</a>
+  </div>
 </div>
 
-<h3 style="font-size:22px;margin:24px 0 0">My route ({{ $mine->count() }})</h3>
-@foreach($mine as $s)
-  <div class="courier-card">
-    <div class="tn">{{ $s->tracking_number }}</div>
-    <div style="font-size:17px">{{ $s->recipient_name }} — {{ $s->recipient_address }}, {{ $s->recipient_city }} {{ $s->recipient_state }} {{ $s->recipient_postal }}</div>
-    <div class="small" style="font-size:14px">{{ $s->statusLabel() }}@if($s->delivery_instructions) · {{ $s->delivery_instructions }}@endif</div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
-      <form method="POST" action="{{ route('officer.board.move', $s) }}">@csrf<input type="hidden" name="status" value="out_for_delivery"><button class="courier-btn cb-orange">Out for delivery</button></form>
-      <form method="POST" action="{{ route('officer.board.move', $s) }}">@csrf<input type="hidden" name="status" value="exception"><button class="courier-btn cb-light">Problem</button></form>
-    </div>
-    <form method="POST" action="{{ route('officer.shipments.pod', $s) }}" enctype="multipart/form-data" style="display:grid;gap:10px;margin-top:12px">
-      @csrf
-      <input class="big-input" type="text" name="received_by" placeholder="Delivered to (name)">
-      <input type="file" name="photo" accept="image/*" capture="environment" style="font-size:16px">
-      <button class="courier-btn cb-dark">Mark delivered</button>
-    </form>
+<div class="grid">
+  <div class="kpi green">
+    <span class="small" style="color:#e5f6e8">{{ __('staff.delivered_today') }}</span>
+    <b style="font-size:30px">{{ $deliveredToday }}</b>
+    <span class="small" style="color:#e5f6e8">{{ __('staff.keep_it_moving') }}</span>
   </div>
-@endforeach
+  <div class="kpi orange">
+    <span class="small" style="color:#fff2e2">{{ __('staff.my_open_deliveries') }}</span>
+    <b style="font-size:30px">{{ $mine->count() }}</b>
+    <span class="small" style="color:#fff2e2">{{ __('staff.assigned_to_you') }}</span>
+  </div>
+  <div class="kpi {{ $open ? '' : 'grey' }}">
+    <span class="small" style="color:#e8dcf5">{{ __('staff.clock_status') }}</span>
+    <b style="font-size:20px">{{ $open ? __('staff.clocked_in') : __('staff.not_clocked_in') }}</b>
+    <span class="small" style="color:#e8dcf5">
+      @if($open){{ __('staff.clocked_in_since', ['time' => $open->clock_in->format('g:i A')]) }}@else{{ __('staff.clock_hint') }}@endif
+    </span>
+  </div>
+</div>
 
-@if($queue->isNotEmpty())
-<h3 style="font-size:22px;margin:28px 0 0">Available to pick up ({{ $queue->count() }})</h3>
-@foreach($queue as $s)
-  @if(!$mine->contains('id', $s->id))
-  <div class="courier-card">
-    <div class="tn" style="font-size:20px">{{ $s->tracking_number }}</div>
-    <div>{{ $s->recipient_name }} — {{ $s->recipient_city }}, {{ $s->recipient_state }} · {{ $s->statusLabel() }}</div>
-    <form method="POST" action="{{ route('officer.board.move', $s) }}" style="margin-top:10px">@csrf<input type="hidden" name="status" value="picked_up"><button class="courier-btn cb-purple">Claim &amp; pick up</button></form>
+@if($open)
+<div class="card">
+  <div class="card-title"><h2>{{ __('staff.clock_card_title') }}</h2><span class="badge green">{{ __('staff.clocked_in') }}</span></div>
+  <div style="display:flex;gap:12px;flex-wrap:wrap">
+    @if($open->status === 'clocked_in')
+      <form method="POST" action="{{ route('staff.break.start') }}">@csrf<button class="btn light">{{ __('staff.start_break') }}</button></form>
+    @else
+      <form method="POST" action="{{ route('staff.break.end') }}">@csrf<button class="btn">{{ __('staff.end_break') }}</button></form>
+    @endif
+    <form method="POST" action="{{ route('staff.clock.out') }}">@csrf<button class="btn orange">{{ __('staff.clock_out') }}</button></form>
   </div>
-  @endif
-@endforeach
+</div>
+@else
+<div class="card">
+  <div class="card-title"><h2>{{ __('staff.clock_card_title') }}</h2><span class="badge grey">{{ __('staff.not_clocked_in') }}</span></div>
+  <form method="POST" action="{{ route('staff.clock.in') }}">@csrf<button class="btn orange" style="font-size:16px;padding:12px 26px">{{ __('staff.clock_in') }}</button></form>
+</div>
 @endif
+
+<div class="card">
+  <div class="card-title"><h2>{{ __('staff.my_open_deliveries') }}</h2><span class="badge">{{ $mine->count() }}</span></div>
+  <div class="table-scroll">
+    <table class="tbl">
+      <thead><tr><th>{{ __('staff.table_tracking') }}</th><th>{{ __('staff.table_service') }}</th><th>{{ __('staff.table_status') }}</th><th>{{ __('staff.table_recipient') }}</th><th></th></tr></thead>
+      <tbody>
+      @forelse($mine as $shipment)
+        <tr>
+          <td><b>{{ $shipment->tracking_number }}</b></td>
+          <td>{{ $shipment->service?->name ?? '—' }}</td>
+          <td><span class="badge">{{ ucwords(str_replace('_', ' ', $shipment->status)) }}</span></td>
+          <td>{{ $shipment->recipient_name }}</td>
+          <td><a class="btn sm" href="{{ route('officer.shipments.show', $shipment) }}">{{ __('staff.open') }}</a></td>
+        </tr>
+      @empty
+        <tr><td colspan="5">{{ __('staff.no_deliveries') }}</td></tr>
+      @endforelse
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title"><h2>{{ __('staff.dispatch_queue') }}</h2><span class="badge">{{ $queue->count() }}</span></div>
+  <div class="table-scroll">
+    <table class="tbl">
+      <thead><tr><th>{{ __('staff.table_tracking') }}</th><th>{{ __('staff.table_service') }}</th><th>{{ __('staff.table_status') }}</th><th>{{ __('staff.table_recipient') }}</th><th></th></tr></thead>
+      <tbody>
+      @forelse($queue as $shipment)
+        <tr>
+          <td><b>{{ $shipment->tracking_number }}</b></td>
+          <td>{{ $shipment->service?->name ?? '—' }}</td>
+          <td><span class="badge grey">{{ ucwords(str_replace('_', ' ', $shipment->status)) }}</span></td>
+          <td>{{ $shipment->recipient_name }}</td>
+          <td><a class="btn sm light" href="{{ route('officer.shipments.show', $shipment) }}">{{ __('staff.open') }}</a></td>
+        </tr>
+      @empty
+        <tr><td colspan="5">{{ __('staff.queue_empty') }}</td></tr>
+      @endforelse
+      </tbody>
+    </table>
+  </div>
+</div>
 @endsection

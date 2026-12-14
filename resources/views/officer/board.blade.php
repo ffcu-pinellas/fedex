@@ -1,8 +1,8 @@
 @extends('layouts.portal')
-@section('title', 'Dispatch board')
+@section('title', __('ui.common.nav.dispatch_board'))
 @section('content')
-<h1 class="page">Dispatch board</h1>
-<p class="subtitle">Live operational columns. Move a shipment to post a tracking scan (customers are notified automatically). Capture photo/signature proof at delivery. Hold &amp; COD releases are sent for approval to the operations team.</p>
+<h1 class="page">{{ __('ui.common.nav.dispatch_board') }}</h1>
+<p class="subtitle">{{ __('ui.staff.officer.live_operational_columns_move_a_shipment_to_po') }}</p>
 
 <style>
 .board{display:grid;grid-template-columns:repeat(5,minmax(240px,1fr));gap:14px;align-items:start;overflow-x:auto;padding-bottom:8px}
@@ -22,8 +22,8 @@
         <a class="trk" href="{{ route('officer.shipments.show', $s) }}">{{ $s->tracking_number }}</a>
         <div class="small">{{ $s->routeSummary() }}<br>To: {{ $s->recipient_name }} · {{ $s->service?->name ?? '' }}</div>
         @if((float) $s->cod_amount > 0)<div><span class="badge red">COD ${{ number_format($s->cod_amount, 2) }}</span></div>@endif
-        @if($s->status === 'on_hold')<div><span class="badge amber">On hold{{ $s->hold_reason ? ' — ' . str_replace('_', ' ', $s->hold_reason) : '' }}</span></div>@endif
-        @if($s->pod_photo_path || $s->pod_signature_path)<div><span class="badge green">POD captured {{ optional($s->pod_at)->format('H:i') }}</span></div>@endif
+        @if($s->status === 'on_hold')<div><span class="badge amber">{{ __('ui.common.status.on_hold') }}{{ $s->hold_reason ? ' — ' . str_replace('_', ' ', $s->hold_reason) : '' }}</span></div>@endif
+        @if($s->pod_photo_path || $s->pod_signature_path)<div><span class="badge green">{{ __('ui.staff.officer.pod_captured') }} {{ optional($s->pod_at)->format('H:i') }}</span></div>@endif
 
         <form method="POST" action="{{ route('officer.board.move', $s) }}" style="margin-top:8px">
             @csrf
@@ -31,40 +31,40 @@
                 @foreach($statuses as $code => $name)<option value="{{ $code }}" {{ $s->status === $code ? 'selected' : '' }}>{{ $name }}</option>@endforeach
             </select>
             <select name="location_id" style="margin-top:6px">
-                <option value="">— scan location (optional) —</option>
+                <option value="">— {{ __('ui.staff.officer.scan_location_optional') }}</option>
                 @foreach($locations as $loc)<option value="{{ $loc->id }}">{{ $loc->name }}</option>@endforeach
             </select>
-            <button class="btn sm light" style="margin-top:6px">Post scan / move</button>
+            <button class="btn sm light" style="margin-top:6px">{{ __('ui.staff.officer.post_scan_move') }}</button>
         </form>
 
         @if($podEnabled && $s->status !== 'delivered')
         <details style="margin-top:8px">
-            <summary class="small" style="cursor:pointer;font-weight:600">Proof of delivery</summary>
+            <summary class="small" style="cursor:pointer;font-weight:600">{{ __('ui.common.shared.proof_of_delivery') }}</summary>
             <form method="POST" action="{{ route('officer.shipments.pod', $s) }}" enctype="multipart/form-data" class="pod-form" style="margin-top:8px">
                 @csrf
-                <label class="f">Delivery photo</label>
+                <label class="f">{{ __('ui.staff.officer.delivery_photo') }}</label>
                 <input type="file" name="photo" accept="image/*" capture="environment">
-                <label class="f">Signature <span class="small">(draw, then save)</span></label>
+                <label class="f">{{ __('ui.staff.officer.signature') }} <span class="small">{{ __('ui.staff.officer.draw_then_save') }}</span></label>
                 <canvas class="sig-pad" width="420" height="140"></canvas>
                 <input type="hidden" name="signature" class="sig-data">
-                <button type="button" class="btn sm light sig-clear" style="margin-top:6px">Clear signature</button>
-                <label class="f">Received by</label>
-                <input type="text" name="received_by" placeholder="Recipient name">
-                <button class="btn sm orange" style="margin-top:10px">Capture POD &amp; mark delivered</button>
+                <button type="button" class="btn sm light sig-clear" style="margin-top:6px">{{ __('ui.staff.officer.clear_signature') }}</button>
+                <label class="f">{{ __('ui.staff.officer.received_by') }}</label>
+                <input type="text" name="received_by" placeholder="{{ __('ui.staff.officer.recipient_name') }}">
+                <button class="btn sm orange" style="margin-top:10px">{{ __('ui.staff.officer.capture_pod_mark_delivered') }}</button>
             </form>
         </details>
         @endif
 
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
             @if($s->status === 'on_hold')
-            <form method="POST" action="{{ route('officer.shipments.release-request', $s) }}">@csrf<input type="hidden" name="kind" value="hold"><button class="btn sm light">Request hold release</button></form>
+            <form method="POST" action="{{ route('officer.shipments.release-request', $s) }}">@csrf<input type="hidden" name="kind" value="hold"><button class="btn sm light">{{ __('ui.staff.officer.request_hold_release') }}</button></form>
             @endif
             @if((float) $s->cod_amount > 0)
-            <form method="POST" action="{{ route('officer.shipments.release-request', $s) }}">@csrf<input type="hidden" name="kind" value="cod"><button class="btn sm light">Request COD release</button></form>
+            <form method="POST" action="{{ route('officer.shipments.release-request', $s) }}">@csrf<input type="hidden" name="kind" value="cod"><button class="btn sm light">{{ __('ui.staff.officer.request_cod_release') }}</button></form>
             @endif
         </div>
     </div>
-    @empty<p class="small">No shipments.</p>@endforelse
+    @empty<p class="small">{{ __('ui.common.shared.no_shipments') }}</p>@endforelse
 </div>
 @endforeach
 </div>

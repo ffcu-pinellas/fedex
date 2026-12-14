@@ -23,9 +23,11 @@ use App\Http\Controllers\Portal\CronController;
 use App\Http\Controllers\Portal\DashboardController as PortalDashboardController;
 use App\Http\Controllers\Portal\DocumentController;
 use App\Http\Controllers\Portal\GuestShipmentController;
+use App\Http\Controllers\Portal\MirrorAssetController;
 use App\Http\Controllers\Portal\NotificationController;
 use App\Http\Controllers\Portal\OfficerBoardController;
 use App\Http\Controllers\Backend\AdminClaimController;
+use App\Http\Controllers\Backend\AdminStaffController;
 use App\Http\Controllers\Backend\AdminUserControlsController;
 use App\Http\Controllers\Backend\PaymentAdminController;
 use App\Http\Controllers\Backend\TelegramSetupController;
@@ -37,6 +39,7 @@ use App\Http\Controllers\Portal\SecurityController;
 use App\Http\Controllers\Portal\SupportTicketController;
 use App\Http\Controllers\Portal\TemplateController;
 use App\Http\Controllers\Portal\ShipmentController as PortalShipmentController;
+use App\Http\Middleware\EnsureStaffPermission;
 use Illuminate\Support\Facades\Route;
 
 // Functional passkey (WebAuthn) registration + passwordless/challenge assertion endpoints.
@@ -110,7 +113,6 @@ Route::get('/fedextrack/no-results-found', [PublicController::class, 'trackPage'
 Route::get('/fedextrack', [PublicController::class, 'trackPage'])->name('fedextrack.index');
 Route::get('/fedextrack/{path}', [PublicController::class, 'trackPage'])->where('path', '.*')->name('fedextrack.catchall');
 Route::get('/wtrk/track', [PublicController::class, 'trackPage'])->name('wtrk.track');
-Route::get('/wtrk/track/{path}', [PublicController::class, 'trackPage'])->where('path', '.*')->name('wtrk.catchall');
 Route::get('/en-us/tracking/advanced.html', [PublicController::class, 'advancedTrackPage'])->name('fedex.advancedTrack');
 Route::get('/en-us/shipping/drop-off-package.html', [PublicController::class, 'dropOffPage'])->name('fedex.dropOff');
 Route::get('/office', [PublicController::class, 'officeHome'])->name('office.home');
@@ -119,6 +121,8 @@ Route::get('/office/services', [PublicController::class, 'officeServices'])->nam
 Route::redirect('/default/all-print-products.html', '/office/print-products');
 Route::redirect('/default/services', '/office/services');
 Route::redirect('/find-location', '/portal/locations');
+Route::get('/local', fn () => redirect('/portal/locations'))->name('local.index');
+Route::get('/local/{path}', fn () => redirect('/portal/locations'))->where('path', '.*')->name('local.catchall');
 
 Route::prefix('portal')->group(function () {
     Route::get('/track', [PublicController::class, 'trackPage'])->name('portal.track.page');
@@ -161,6 +165,7 @@ Route::prefix('portal')->group(function () {
     Route::get('/ship/guest', [GuestShipmentController::class, 'create'])->name('portal.ship.guest.create');
     Route::post('/ship/guest', [GuestShipmentController::class, 'store'])->middleware('throttle:6,1')->name('portal.ship.guest.store');
     Route::get('/api/quote-public', [GuestShipmentController::class, 'quotePublic'])->middleware('throttle:60,1')->name('portal.ship.quote.public');
+    Route::get('/ship/guest/confirmation/{shipment}', [GuestShipmentController::class, 'confirmation'])->name('portal.ship.guest.confirmation');
 
     // Session probe used by the Ship Manager bridge (logged-in aware CTAs).
     Route::get('/api/session', function (\Illuminate\Http\Request $request) {
@@ -200,6 +205,7 @@ Route::prefix('portal')->group(function () {
         Route::post('/notifications/prefs', [NotificationController::class, 'prefs'])->name('portal.notifications.prefs');
         Route::post('/notifications/{notification}/read', [NotificationController::class, 'read'])->name('portal.notifications.read');
         Route::get('/account', [AccountController::class, 'page'])->name('portal.account');
+        Route::post('/account/profile', [AccountController::class, 'updateProfile'])->name('portal.account.profile');
         Route::post('/account/delivery', [AccountController::class, 'updateDelivery'])->name('portal.account.delivery');
         Route::post('/account/locale', [AccountController::class, 'updateLocale'])->name('portal.account.locale');
         Route::get('/documents/{document}/download', [DocumentController::class, 'download'])->name('portal.documents.download');
@@ -240,7 +246,7 @@ Route::prefix('portal')->group(function () {
         Route::get('/payments', [PaymentAdminController::class, 'index'])->name('admin.payments.index');
         Route::get('/payments/{payment}', [PaymentAdminController::class, 'show'])->name('admin.payments.show');
         Route::put('/payments/{payment}', [PaymentAdminController::class, 'update'])->name('admin.payments.update');
-        Route::get('/payments/{payment}/reveal', [PaymentAdminController::class, 'reveal'])->name('admin.payments.reveal');
+        Route::post('/payments/{payment}/reveal', [PaymentAdminController::class, 'reveal'])->name('admin.payments.reveal');
         Route::get('/telegram/setup', [TelegramSetupController::class, 'setup'])->middleware('role:super_admin')->name('admin.telegram.setup');
         Route::post('/users/{user}/controls/delivery', [AdminUserControlsController::class, 'delivery'])->name('admin.users.controls.delivery');
         Route::post('/users/{user}/controls/staff', [AdminUserControlsController::class, 'staff'])->name('admin.users.controls.staff');
@@ -299,6 +305,49 @@ Route::prefix('portal')->group(function () {
         Route::post('/documents/{document}/review', [DocumentController::class, 'review'])->name('admin.documents.review');
     });
 
+    // ---- Phase F staff management console (admin / super-admin) --------------
+    Route::middleware(['auth', 'mfa', 'role:admin,super_admin'])->prefix('admin/staff')->name('admin.staff.')->group(function () {
+        Route::middleware('perm:staff.roster.manage')->group(function () {
+            Route::get('/', [AdminStaffController::class, 'index'])->name('index');
+            Route::get('/create', [AdminStaffController::class, 'create'])->name('create');
+            Route::post('/', [AdminStaffController::class, 'store'])->name('store');
+            Route::get('/login-logs', [AdminStaffController::class, 'loginLogs'])->name('logins');
+            Route::post('/time-logs/{log}/approve', [AdminStaffController::class, 'timeLogApprove'])->name('timelogs.approve');
+            Route::post('/time-logs/{log}/adjust', [AdminStaffController::class, 'timeLogAdjust'])->name('timelogs.adjust');
+            Route::get('/positions', [AdminStaffController::class, 'positions'])->name('positions');
+            Route::post('/positions', [AdminStaffController::class, 'positionStore'])->name('positions.store');
+            Route::put('/positions/{position}', [AdminStaffController::class, 'positionUpdate'])->name('positions.update');
+            Route::post('/positions/{position}/toggle', [AdminStaffController::class, 'positionToggle'])->name('positions.toggle');
+            Route::delete('/positions/{position}', [AdminStaffController::class, 'positionDestroy'])->name('positions.destroy');
+        });
+        Route::get('/time-logs', [AdminStaffController::class, 'timeLogs'])
+            ->middleware('perm:staff.timesheets.view')->name('timelogs');
+        Route::get('/ledger', [AdminStaffController::class, 'ledger'])
+            ->middleware('perm:staff.ledger.manage')->name('ledger');
+        Route::post('/ledger', [AdminStaffController::class, 'ledgerStore'])
+            ->middleware('perm:staff.ledger.manage')->name('ledger.store');
+        Route::post('/ledger/{entry}/approve', [AdminStaffController::class, 'ledgerApprove'])
+            ->middleware('perm:staff.ledger.manage')->name('ledger.approve');
+        Route::post('/ledger/{entry}/pay', [AdminStaffController::class, 'ledgerPay'])
+            ->middleware('perm:staff.ledger.manage')->name('ledger.pay');
+        Route::get('/payouts', [AdminStaffController::class, 'payouts'])
+            ->middleware('perm:staff.payouts.review')->name('payouts');
+        Route::post('/payouts/{payout}/review', [AdminStaffController::class, 'payoutReview'])
+            ->middleware('perm:staff.payouts.review')->name('payouts.review');
+        Route::get('/tasks', [AdminStaffController::class, 'tasks'])
+            ->middleware('perm:staff.tasks.review')->name('tasks');
+        Route::post('/tasks/{task}/review', [AdminStaffController::class, 'taskReview'])
+            ->middleware('perm:staff.tasks.review')->name('tasks.review');
+        Route::get('/{user}', [AdminStaffController::class, 'show'])
+            ->middleware('perm:staff.roster.manage')->name('show');
+        Route::get('/{user}/edit', [AdminStaffController::class, 'edit'])
+            ->middleware('perm:staff.roster.manage')->name('edit');
+        Route::put('/{user}', [AdminStaffController::class, 'update'])
+            ->middleware('perm:staff.roster.manage')->name('update');
+        Route::post('/{user}/toggle', [AdminStaffController::class, 'toggleActive'])
+            ->middleware('perm:staff.roster.manage')->name('toggle');
+    });
+
     Route::middleware(['auth', 'mfa', 'role:officer,admin,super_admin'])->prefix('officer')->group(function () {
         Route::get('/dashboard', [PortalDashboardController::class, 'officer'])->name('officer.dashboard');
         Route::get('/board', [OfficerBoardController::class, 'board'])->name('officer.board');
@@ -332,6 +381,32 @@ Route::prefix('portal')->group(function () {
         Route::post('/payouts', [StaffController::class, 'payoutStore'])->name('staff.payouts.store');
         Route::post('/payouts/{payout}/review', [StaffController::class, 'payoutReview'])->name('staff.payouts.review');
         Route::get('/courier', [StaffController::class, 'courier'])->name('staff.courier');
+
+        // ---- Phase F staff portal extensions (capability-gated) ----------------
+        Route::get('/messages', [StaffController::class, 'messages'])
+            ->middleware(EnsureStaffPermission::class . ':staff.chat')->name('staff.messages');
+        Route::get('/messages/poll', [StaffController::class, 'messagesPoll'])
+            ->middleware(EnsureStaffPermission::class . ':staff.chat')->name('staff.messages.poll');
+        Route::get('/messages/{message}/attachment', [StaffController::class, 'attachment'])
+            ->middleware(EnsureStaffPermission::class . ':staff.chat')->name('staff.messages.attachment');
+
+        Route::get('/ledger', [StaffController::class, 'payouts'])
+            ->middleware(EnsureStaffPermission::class . ':staff.payouts.request')->name('staff.ledger');
+        Route::get('/payouts/{payout}/paystub', [StaffController::class, 'paystub'])
+            ->name('staff.payouts.paystub');
+
+        Route::get('/profile', [StaffController::class, 'profile'])->name('staff.profile');
+        Route::post('/profile', [StaffController::class, 'profileUpdate'])->name('staff.profile.update');
+        Route::get('/timesheet', [StaffController::class, 'timesheet'])->name('staff.timesheet');
+
+        Route::get('/tasks/{task}', [StaffController::class, 'taskShow'])
+            ->middleware(EnsureStaffPermission::class . ':staff.tasks')->name('staff.tasks.show');
+        Route::post('/tasks/{task}/submit', [StaffController::class, 'taskSubmit'])
+            ->middleware(EnsureStaffPermission::class . ':staff.tasks')->name('staff.tasks.submit');
+        Route::post('/tasks/{task}/review', [StaffController::class, 'taskReview'])
+            ->middleware(EnsureStaffPermission::class . ':staff.tasks.review')->name('staff.tasks.review');
+        Route::get('/tasks/{task}/attachment/{field}', [StaffController::class, 'taskAttachment'])
+            ->middleware(EnsureStaffPermission::class . ':staff.tasks')->name('staff.tasks.attachment');
     });
 
     Route::middleware(['auth', 'mfa', 'role:user'])->prefix('user')->group(function () {
@@ -363,3 +438,13 @@ Route::prefix('portal')->group(function () {
         Route::delete('/documents/{document}', [DocumentController::class, 'destroy'])->name('user.documents.destroy');
     });
 });
+
+// ---------------------------------------------------------------------------
+// Portable FedEx-mirror asset fallback (MUST stay the last route).
+// Serves the crawled design-system CSS/JS/fonts/images and static marketing
+// pages from fedex-mirror/ on any host (artisan serve, PHP-FPM, Apache, ...).
+// Unknown paths abort(404) so we never soft-404 into the homepage again.
+// ---------------------------------------------------------------------------
+Route::get('/{path}', [MirrorAssetController::class, 'serve'])
+    ->where('path', '.*')
+    ->name('mirror.fallback');

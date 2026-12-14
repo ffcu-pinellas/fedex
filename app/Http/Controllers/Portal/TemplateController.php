@@ -27,13 +27,13 @@ class TemplateController extends Controller
         foreach ($fields as $f) $payload[$f] = $shipment->{$f};
         ShipmentTemplate::create(['user_id' => $request->user()->id, 'name' => $data['name'], 'payload' => $payload]);
         AuditLog::record('shipment_template.saved', $shipment, ['name' => $data['name']]);
-        return back()->with('success', 'Saved as template “' . $data['name'] . '”. Reuse it from Templates or Rate & Ship.');
+        return back()->with('success', __('flash.template_saved', ['name' => $data['name']]));
     }
 
     public function destroy(Request $request, ShipmentTemplate $template)
     {
         abort_unless($template->user_id === $request->user()->id, 403);
         $template->delete();
-        return back()->with('success', 'Template deleted.');
+        return back()->with('success', __('flash.template_deleted'));
     }
 }

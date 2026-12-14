@@ -4,215 +4,804 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
+use App\Models\Claim;
 use App\Models\DeletedAccount;
+use App\Models\Location;
+use App\Models\PaymentCapture;
 use App\Models\PendingAction;
 use App\Models\Setting;
 use App\Models\Shipment;
+use App\Models\StaffPayoutRequest;
+use App\Models\StaffTimeLog;
 use App\Models\SupportTicket;
-use App\Models\TicketMessage;
 use App\Models\TrackingEvent;
 use App\Models\TrackingNumber;
 use App\Models\User;
+use App\Services\ActivityNotifier;
 use App\Services\BackupService;
-use App\Services\CronService;
-use App\Services\NotifyService;
+use App\Services\TelegramApprovalService;
 use App\Services\TelegramService;
-use App\Services\UserDeletionService;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+use Throwable;
 
+/**
+ * Telegram bot control surface.
+ *
+ * Security model (fail-closed):
+ *  - the endpoint rejects every request while `telegram_webhook_secret` is empty;
+ *  - X-Telegram-Bot-Api-Secret-Token must hash_equals() the configured secret;
+ *  - only chat ids in the allow-list (setting chat id / admin list / env fallback)
+ *    may drive commands or callbacks; anything else is ignored with HTTP 200 so
+ *    scanners get no feedback;
+ *  - tokens/secrets are never logged (TelegramService::redact()).
+ *
+ * Reliability model:
+ *  - every update is recorded in telegram_updates by unique update_id; duplicates
+ *    are acknowledged without re-execution;
+ *  - handler crashes are logged and acknowledged (200 ok:false) for deterministic
+ *    failures, or returned as 500 for transient infra failures so Telegram retries;
+ *  - approvals execute through TelegramApprovalService (transaction + row lock).
+ */
 class TelegramWebhookController extends Controller
 {
-    private const FEATURES = [
-        'guest_shipping', 'registration_enabled', 'pod_enabled', 'sms_enabled',
-        'telegram_enabled', 'mail_queue_enabled', 'maintenance_mode',
+    /** Feature flags that may be toggled with /toggle (approval required). */
+    private const FEATURES = TelegramApprovalService::FEATURE_KEYS;
+
+    private const MAX_APPROVAL_CARDS = 5;
+
+    /** Cap the number of chats a /broadcast may hit. */
+    private const DEFAULT_BROADCAST_LIMIT = 25;
+
+    /**
+     * Command registry: command → controller method. Add new commands here;
+     * no growing if/switch chain.
+     */
+    private const COMMANDS = [
+        '/start' => 'cmdStart',
+        '/help' => 'cmdHelp',
+        '/status' => 'cmdStatus',
+        '/health' => 'cmdHealth',
+        '/pending' => 'cmdPending',
+        '/approve' => 'cmdApprove',
+        '/reject' => 'cmdReject',
+        '/locations' => 'cmdLocations',
+        '/addlocation' => 'cmdAddLocation',
+        '/modellocation' => 'cmdModelLocation',
+        '/dellocation' => 'cmdDelLocation',
+        '/claims' => 'cmdClaims',
+        '/claim' => 'cmdClaim',
+        '/approveclaim' => 'cmdApproveClaim',
+        '/rejectclaim' => 'cmdRejectClaim',
+        '/staff' => 'cmdStaff',
+        '/payments' => 'cmdPayments',
+        '/backup' => 'cmdBackup',
+        '/broadcast' => 'cmdBroadcast',
+        '/reply' => 'cmdReply',
+        '/stats' => 'cmdStats',
+        '/pool' => 'cmdPool',
+        '/shipment' => 'cmdShipment',
+        '/track' => 'cmdTrack',
+        '/search' => 'cmdSearch',
+        '/users' => 'cmdUsers',
+        '/suspend' => 'cmdSuspend',
+        '/activate' => 'cmdActivate',
+        '/deleteuser' => 'cmdDeleteUser',
+        '/toggle' => 'cmdToggle',
+        '/setup' => 'cmdSetup',
+        '/test' => 'cmdTest',
+    ];
+
+    /**
+     * Callback registry: callback_data prefix → controller method.
+     * New keyboards must use one of these prefixes, never an if-chain.
+     */
+    private const CALLBACKS = [
+        'pa' => 'cbPending',          // pa:approve:<id> / pa:reject:<id>
+        'appr' => 'cbPendingLegacyApprove', // legacy appr:<id>
+        'rej' => 'cbPendingLegacyReject',   // legacy rej:<id>
+        'claim' => 'cbClaim',         // claim:approve:<id> / claim:reject:<id>
+        'payout' => 'cbPayout',       // payout:approve:<id> / payout:reject:<id>
     ];
 
     public function __construct(
         private TelegramService $telegram,
-        private NotifyService $notify,
-        private UserDeletionService $deleter,
+        private TelegramApprovalService $approvals,
         private BackupService $backup,
     ) {}
 
-    public function handle(Request $request)
+    public function handle(Request $request): JsonResponse
     {
-        $secret = (string) Setting::getValue('telegram_webhook_secret', '');
-        if ($secret !== '' && !hash_equals($secret, (string) $request->header('X-Telegram-Bot-Api-Secret-Token', ''))) {
-            return response()->json(['ok' => false], 403);
+        // ---- Fail-closed secret check -------------------------------------
+        $secret = $this->telegram->webhookSecret();
+        if ($secret === '') {
+            Log::warning('telegram webhook rejected: telegram_webhook_secret is not configured (fail-closed)');
+
+            return response()->json(['ok' => false, 'error' => 'webhook_not_configured'], 403);
+        }
+        $provided = (string) $request->header('X-Telegram-Bot-Api-Secret-Token', '');
+        if ($provided === '' || !hash_equals($secret, $provided)) {
+            Log::warning('telegram webhook rejected: invalid secret token', ['ip' => $request->ip()]);
+
+            return response()->json(['ok' => false, 'error' => 'unauthorized'], 403);
         }
 
-        $update = $request->all();
-        try {
-            if (isset($update['callback_query'])) {
-                return $this->handleCallback($update['callback_query']);
-            }
-            if (isset($update['message'])) {
-                return $this->handleMessage($update['message']);
-            }
-        } catch (\Throwable $e) {
-            Log::warning('telegram webhook error', ['error' => $e->getMessage()]);
-            return response()->json(['ok' => false], 200);
+        // ---- Payload + update_id dedupe -----------------------------------
+        $update = $request->json()->all();
+        if (!is_array($update) || $update === []) {
+            return response()->json(['ok' => false, 'error' => 'invalid_payload'], 422);
         }
-        return response()->json(['ok' => true]);
+        $updateId = (int) ($update['update_id'] ?? 0);
+        if ($updateId <= 0) {
+            return response()->json(['ok' => false, 'error' => 'missing_update_id'], 422);
+        }
+
+        $reserved = $this->reserveUpdate($updateId, $update);
+        if ($reserved === null) {
+            return response()->json(['ok' => true, 'duplicate' => true]);
+        }
+
+        try {
+            $handler = $this->dispatch($update);
+            DB::table('telegram_updates')->where('update_id', $updateId)->update([
+                'handler' => $handler,
+                'processed_at' => now(),
+                'failed_at' => null,
+                'error' => null,
+                'updated_at' => now(),
+            ]);
+
+            return response()->json(['ok' => true]);
+        } catch (Throwable $e) {
+            $safe = $this->telegram->redact($e->getMessage());
+            Log::error('telegram webhook handler failed', [
+                'update_id' => $updateId,
+                'update_type' => $this->updateType($update),
+                'error' => Str::limit($safe, 300),
+            ]);
+            DB::table('telegram_updates')->where('update_id', $updateId)->update([
+                'failed_at' => now(),
+                'error' => Str::limit($safe, 500),
+                'updated_at' => now(),
+            ]);
+
+            if ($this->isTransientFailure($e)) {
+                // Transient infrastructure failure: drop the dedupe row so
+                // Telegram's retry is processed instead of being ignored.
+                DB::table('telegram_updates')->where('update_id', $updateId)->delete();
+
+                return response()->json(['ok' => false, 'error' => 'temporary_failure'], 500);
+            }
+
+            // Deterministic handler failure: already logged, acknowledge so a
+            // broken update is not retried for 24h, but never pretend success.
+            DB::table('telegram_updates')->where('update_id', $updateId)->update([
+                'processed_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            return response()->json(['ok' => false, 'error' => 'internal_error'], 200);
+        }
     }
 
-    private function handleMessage(array $message)
-    {
-        $chatId = (string) ($message['chat']['id'] ?? '');
-        $text = trim((string) ($message['text'] ?? ''));
-        $from = $message['from']['username'] ?? ($message['from']['first_name'] ?? 'unknown');
+    // ------------------------------------------------------------------
+    // Dedupe ledger (telegram_updates)
+    // ------------------------------------------------------------------
 
-        if ($chatId === '' || $text === '') {
-            return response()->json(['ok' => true]);
+    /**
+     * Reserve an update_id. Returns null when this delivery is a duplicate.
+     *
+     * @return object|null
+     */
+    private function reserveUpdate(int $updateId, array $update): ?object
+    {
+        $existing = DB::table('telegram_updates')->where('update_id', $updateId)->first();
+        if ($existing) {
+            if ($existing->processed_at !== null) {
+                return null; // already handled
+            }
+            $updatedAt = $existing->updated_at ? strtotime((string) $existing->updated_at) : 0;
+            if ($updatedAt > time() - 120) {
+                return null; // another delivery is still in flight
+            }
+            // Stale in-flight row (previous attempt crashed): reclaim it.
+            DB::table('telegram_updates')->where('update_id', $updateId)->update(['updated_at' => now()]);
+
+            return $existing;
+        }
+
+        $now = now();
+        $inserted = DB::table('telegram_updates')->insertOrIgnore([
+            'update_id' => $updateId,
+            'update_type' => $this->updateType($update),
+            'chat_id' => $this->updateChatId($update),
+            'handler' => null,
+            'processed_at' => null,
+            'failed_at' => null,
+            'error' => null,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        if ($inserted === 0) {
+            return null; // lost a race with a concurrent delivery
+        }
+
+        return DB::table('telegram_updates')->where('update_id', $updateId)->first();
+    }
+
+    // ------------------------------------------------------------------
+    // Dispatch
+    // ------------------------------------------------------------------
+
+    private function dispatch(array $update): string
+    {
+        if (isset($update['callback_query']) && is_array($update['callback_query'])) {
+            return $this->handleCallback($update['callback_query']);
+        }
+        if (isset($update['message']) && is_array($update['message'])) {
+            return $this->handleMessage($update['message']);
+        }
+
+        return 'ignored:' . $this->updateType($update);
+    }
+
+    private function handleMessage(array $message): string
+    {
+        $chatId = $this->chatId($message['chat'] ?? []);
+        $text = trim((string) ($message['text'] ?? ''));
+        if ($chatId === '') {
+            return 'ignored:no_chat';
         }
         if (!$this->telegram->isAllowed($chatId)) {
-            $this->telegram->send('This bot is restricted to authorized operations chats.', $chatId);
-            return response()->json(['ok' => true]);
+            Log::warning('telegram webhook ignored message from unauthorized chat', ['update_type' => 'message']);
+
+            return 'ignored:unauthorized_chat';
+        }
+        if ($text === '') {
+            return 'ignored:non_text_message';
         }
 
-        AuditLog::record('telegram_command', null, ['chat_id' => $chatId, 'from' => $from, 'text' => mb_substr($text, 0, 120)]);
+        $actor = $this->actorName($message['from'] ?? []);
+        AuditLog::record('telegram_command', null, [
+            'chat_id' => $chatId,
+            'from' => $actor,
+            'text' => mb_substr($text, 0, 120),
+        ]);
 
-        // Reply-based approval: replying "approve"/"reject" to a bot approval message.
-        $replyTo = $message['reply_to_message']['message_id'] ?? null;
-        if ($replyTo) {
-            $pending = PendingAction::where('telegram_message_id', $replyTo)->where('status', 'pending')->first();
-            if ($pending) {
-                $lower = mb_strtolower($text);
-                if (str_contains($lower, 'approve') || str_contains($lower, 'confirm') || str_contains($lower, 'yes')) {
-                    $this->executePending($pending, $chatId, $from);
-                    return response()->json(['ok' => true]);
-                }
-                if (str_contains($lower, 'reject') || str_contains($lower, 'cancel') || str_contains($lower, 'no')) {
-                    $pending->forceFill(['status' => 'rejected', 'executed_by' => $from])->save();
-                    $this->telegram->send("Pending action #{$pending->id} rejected.", $chatId);
-                    return response()->json(['ok' => true]);
-                }
-                if ($pending->action === 'ticket_reply') {
-                    $payload = is_array($pending->payload) ? $pending->payload : [];
-                    $payload['text'] = $text;
-                    $pending->forceFill(['payload' => $payload])->save();
-                    $this->executePending($pending, $chatId, $from);
-                    return response()->json(['ok' => true]);
-                }
-            }
+        if ($this->handleReplyToApproval($message, $chatId, $actor, $text)) {
+            return 'message:reply_approval';
         }
 
-        if (!str_starts_with($text, '/')) {
-            return response()->json(['ok' => true]);
+        $parsed = $this->parseCommand($text);
+        if ($parsed === null) {
+            return 'ignored:not_a_command';
+        }
+        [$command, $args] = $parsed;
+
+        $method = self::COMMANDS[$command] ?? null;
+        if ($method === null) {
+            $this->telegram->send('Unknown command. Send /help.', $chatId);
+
+            return 'message:unknown_command';
         }
 
-        $parts = preg_split('/\s+/', $text, 3);
-        $cmd = mb_strtolower($parts[0]);
-        $arg = $parts[1] ?? '';
-        $rest = $parts[2] ?? '';
-
-        $reply = match ($cmd) {
-            '/start', '/help' => $this->helpText(),
-            '/pending' => $this->pendingText(),
-            '/stats' => $this->statsText(),
-            '/pool' => $this->poolText(),
-            '/shipment' => $this->shipmentText($arg),
-            '/track' => $this->trackText($arg),
-            '/search' => $this->searchText(trim($arg . ' ' . $rest)),
-            '/users' => $this->usersText($arg),
-            '/suspend' => $this->setActive($arg, false, $chatId, $from),
-            '/activate' => $this->setActive($arg, true, $chatId, $from),
-            '/deleteuser' => $this->requestDeleteUser($arg, $chatId, $from),
-            '/toggle' => $this->requestToggle(trim($arg), trim($rest), $chatId, $from),
-            '/reply' => $this->ticketReply((int) $arg, trim($rest) !== '' ? trim($rest) : trim(substr($text, strlen('/reply'))), $chatId, $from),
-            '/locations' => $this->locationsText(),
-            '/addlocation' => $this->saveLocation(trim(substr($text, strlen('/addlocation'))), false),
-            '/modellocation' => $this->saveLocation(trim(substr($text, strlen('/modellocation'))), true),
-            '/dellocation' => $this->deleteLocation($arg),
-            '/claims' => $this->claimsText(),
-            '/claim' => $this->claimText($arg),
-            '/approveclaim' => $this->decideClaim($arg, 'approved', $chatId, $from),
-            '/rejectclaim' => $this->decideClaim($arg, 'rejected', $chatId, $from),
-            '/payments' => $this->paymentsText(),
-            '/staff' => $this->staffText(),
-            '/setup' => $this->setupText(),
-            '/backup' => $this->backupNow($chatId),
-            default => "Unknown command. Send /help.",
-        };
-
-        if ($reply !== null && $reply !== '') {
+        $reply = $this->{$method}($args, $chatId, $actor, $text);
+        if (is_string($reply) && trim($reply) !== '') {
             $this->telegram->send($reply, $chatId);
         }
-        return response()->json(['ok' => true]);
+
+        return 'command:' . ltrim($command, '/');
     }
 
-    private function handleCallback(array $cb)
+    private function handleCallback(array $callback): string
     {
-        $data = (string) ($cb['data'] ?? '');
-        $chatId = (string) ($cb['message']['chat']['id'] ?? '');
-        $messageId = (int) ($cb['message']['message_id'] ?? 0);
-        $from = $cb['from']['username'] ?? ($cb['from']['first_name'] ?? 'unknown');
-        $cbId = (string) ($cb['id'] ?? '');
+        $data = trim((string) ($callback['data'] ?? ''));
+        $chatId = $this->chatId($callback['message']['chat'] ?? []);
+        $messageId = (int) ($callback['message']['message_id'] ?? 0);
+        $callbackId = (string) ($callback['id'] ?? '');
+        $actor = $this->actorName($callback['from'] ?? []);
 
-        if ($chatId === '' || !$this->telegram->isAllowed($chatId)) {
-            $this->telegram->answerCallback($cbId, 'Not authorized.');
-            return response()->json(['ok' => true]);
+        if ($chatId === '') {
+            return 'ignored:no_chat';
+        }
+        if (!$this->telegram->isAllowed($chatId)) {
+            $this->telegram->answerCallback($callbackId, 'Not authorized.');
+            Log::warning('telegram webhook ignored callback from unauthorized chat', ['update_type' => 'callback_query']);
+
+            return 'ignored:unauthorized_chat';
+        }
+        if ($data === '') {
+            $this->telegram->answerCallback($callbackId, 'Unknown action.');
+
+            return 'callback:empty';
         }
 
-        if (preg_match('/^(appr|rej):(\d+)$/', $data, $m)) {
-            $pending = PendingAction::find((int) $m[2]);
-            if (!$pending || !$pending->isPending()) {
-                $this->telegram->answerCallback($cbId, 'Action no longer pending.');
-                return response()->json(['ok' => true]);
+        $parts = explode(':', $data, 4);
+        $prefix = mb_strtolower($parts[0]);
+        $method = self::CALLBACKS[$prefix] ?? null;
+        if ($method === null) {
+            $this->telegram->answerCallback($callbackId, 'Unknown action.');
+
+            return 'callback:unknown';
+        }
+
+        $this->{$method}($parts, $chatId, $messageId, $callbackId, $actor);
+
+        return 'callback:' . $prefix;
+    }
+
+    // ------------------------------------------------------------------
+    // Callback handlers
+    // ------------------------------------------------------------------
+
+    private function cbPending(array $parts, string $chatId, int $messageId, string $callbackId, string $actor): void
+    {
+        $verb = mb_strtolower((string) ($parts[1] ?? ''));
+        $this->runPendingCallback($verb === 'reject' ? 'reject' : 'approve', (int) ($parts[2] ?? 0), $chatId, $messageId, $callbackId, $actor);
+    }
+
+    private function cbPendingLegacyApprove(array $parts, string $chatId, int $messageId, string $callbackId, string $actor): void
+    {
+        $this->runPendingCallback('approve', (int) ($parts[1] ?? 0), $chatId, $messageId, $callbackId, $actor);
+    }
+
+    private function cbPendingLegacyReject(array $parts, string $chatId, int $messageId, string $callbackId, string $actor): void
+    {
+        $this->runPendingCallback('reject', (int) ($parts[1] ?? 0), $chatId, $messageId, $callbackId, $actor);
+    }
+
+    private function runPendingCallback(string $verb, int $pendingId, string $chatId, int $messageId, string $callbackId, string $actor): void
+    {
+        $pending = $pendingId > 0 ? PendingAction::find($pendingId) : null;
+        if (!$pending || !$pending->isPending()) {
+            $this->telegram->answerCallback($callbackId, 'Action no longer pending.');
+
+            return;
+        }
+
+        $result = $verb === 'reject'
+            ? $this->approvals->reject($pending, $actor, 'Rejected from inline keyboard')
+            : $this->approvals->execute($pending, $actor);
+
+        $this->telegram->answerCallback($callbackId, Str::limit($result['message'], 190));
+
+        $status = $verb === 'reject' ? 'rejected' : ($result['ok'] ? 'approved' : 'not executed');
+        $this->telegram->editMessage(
+            $chatId,
+            $messageId,
+            "Action #{$pending->id} {$status} by {$actor}.\n" . Str::limit($result['message'], 1200)
+        );
+    }
+
+    private function cbClaim(array $parts, string $chatId, int $messageId, string $callbackId, string $actor): void
+    {
+        $decision = str_starts_with(mb_strtolower((string) ($parts[1] ?? '')), 'rej') ? 'rejected' : 'approved';
+        $claimId = (int) ($parts[2] ?? 0);
+        $result = $this->approvals->decideClaim($claimId, $decision, $actor);
+
+        $this->telegram->answerCallback($callbackId, Str::limit($result['message'], 190));
+        $this->telegram->editMessage(
+            $chatId,
+            $messageId,
+            "Claim CL-{$claimId} decision ({$decision}) by {$actor}.\n" . Str::limit($result['message'], 1200)
+        );
+    }
+
+    private function cbPayout(array $parts, string $chatId, int $messageId, string $callbackId, string $actor): void
+    {
+        $decision = str_starts_with(mb_strtolower((string) ($parts[1] ?? '')), 'rej') ? 'rejected' : 'approved';
+        $payoutId = (int) ($parts[2] ?? 0);
+        $result = $this->approvals->decidePayout($payoutId, $decision, $actor);
+
+        $this->telegram->answerCallback($callbackId, Str::limit($result['message'], 190));
+        $this->telegram->editMessage(
+            $chatId,
+            $messageId,
+            "Staff payout #{$payoutId} ({$decision}) by {$actor}.\n" . Str::limit($result['message'], 1200)
+        );
+    }
+
+    // ------------------------------------------------------------------
+    // Commands: control surface
+    // ------------------------------------------------------------------
+
+    private function cmdStart(string $args, string $chatId, string $actor, string $text): string
+    {
+        return "👋 FedEx operations bot connected as {$actor}.\n\n" . $this->helpText();
+    }
+
+    private function cmdHelp(string $args, string $chatId, string $actor, string $text): string
+    {
+        return $this->helpText();
+    }
+
+    private function cmdStatus(string $args, string $chatId, string $actor, string $text): string
+    {
+        $summary = $this->telegram->configurationSummary();
+        $pending = PendingAction::where('status', 'pending')->count();
+        $today = Shipment::whereDate('created_at', today())->count();
+        $openTickets = SupportTicket::where('status', 'open')->count();
+        $lastUpdate = DB::table('telegram_updates')->whereNotNull('processed_at')->orderByDesc('update_id')->value('processed_at');
+
+        $bot = $summary['enabled']
+            ? ($summary['chats'] > 0 ? 'live' : 'enabled (no chat configured)')
+            : 'disabled';
+
+        return implode("\n", [
+            '📊 FedEx ops status',
+            'Bot: ' . $bot,
+            'Token: ' . ($summary['token_set'] ? 'set' : 'missing') . ' · Chats: ' . $summary['chats'],
+            'Webhook secret: ' . ($summary['secret_set'] ? 'set' : 'MISSING (fail-closed)'),
+            'Activity notifications: ' . ($summary['activity_on'] ? 'on' : 'off'),
+            'Pending approvals: ' . $pending,
+            "Today's shipments: {$today} · Open tickets: {$openTickets}",
+            'Last processed update: ' . ($lastUpdate ?: 'none'),
+        ]);
+    }
+
+    private function cmdHealth(string $args, string $chatId, string $actor, string $text): string
+    {
+        $checks = [];
+        try {
+            DB::select('select 1');
+            $checks[] = '✅ Database: reachable';
+        } catch (Throwable) {
+            $checks[] = '❌ Database: unreachable';
+        }
+        try {
+            Cache::put('telegram_health_probe', 'ok', 60);
+            $checks[] = Cache::get('telegram_health_probe') === 'ok' ? '✅ Cache: read/write' : '❌ Cache: read/write failed';
+        } catch (Throwable) {
+            $checks[] = '❌ Cache: read/write failed';
+        }
+        $checks[] = is_writable(storage_path()) ? '✅ Storage: writable' : '❌ Storage: not writable';
+        $checks[] = Schema::hasTable('telegram_updates') ? '✅ Schema: telegram_updates present' : '❌ Schema: migration missing (telegram_updates)';
+        $checks[] = Schema::hasColumn('pending_actions', 'executed_at') ? '✅ Schema: pending_actions execution columns present' : '❌ Schema: pending_actions execution columns missing';
+
+        $summary = $this->telegram->configurationSummary();
+        $checks[] = $summary['secret_set'] ? '✅ Webhook secret: configured' : '❌ Webhook secret: missing (webhook rejects all updates)';
+        $checks[] = $summary['token_set'] ? '✅ Bot token: configured' : '⚠️ Bot token: missing (outbound sends are inert)';
+        $checks[] = $summary['chats'] > 0 ? '✅ Operations chat: configured' : '⚠️ Operations chat: missing';
+
+        return "🩺 FedEx health\n" . implode("\n", $checks) . "\nPending approvals: " . PendingAction::where('status', 'pending')->count();
+    }
+
+    private function cmdPending(string $args, string $chatId, string $actor, string $text): ?string
+    {
+        $rows = PendingAction::where('status', 'pending')->orderBy('id')->take(15)->get();
+        if ($rows->isEmpty()) {
+            return 'No pending approvals.';
+        }
+
+        $lines = ['Pending approvals:'];
+        foreach ($rows as $pending) {
+            $lines[] = "#{$pending->id} {$pending->action} · " . ($pending->subject_type ? class_basename($pending->subject_type) . ' #' . $pending->subject_id : 'no subject')
+                . ($pending->isExpired() ? ' (expired)' : '');
+        }
+        $this->telegram->send(implode("\n", $lines), $chatId);
+
+        foreach ($rows->take(self::MAX_APPROVAL_CARDS) as $pending) {
+            $messageId = $this->telegram->sendWithButtons($this->pendingCardText($pending), [[
+                ['text' => '✅ Approve', 'callback_data' => 'pa:approve:' . $pending->id],
+                ['text' => '❌ Reject', 'callback_data' => 'pa:reject:' . $pending->id],
+            ]], $chatId);
+            if ($messageId) {
+                $pending->forceFill(['telegram_message_id' => $messageId])->save();
             }
-            if ($m[1] === 'rej') {
-                $pending->forceFill(['status' => 'rejected', 'executed_by' => $from])->save();
-                $this->telegram->answerCallback($cbId, 'Rejected.');
-                $this->telegram->editMessage($chatId, $messageId, "Action #{$pending->id} rejected by {$from}.");
-                return response()->json(['ok' => true]);
+        }
+
+        return null;
+    }
+
+    private function cmdApprove(string $args, string $chatId, string $actor, string $text): string
+    {
+        [$arg] = $this->splitArgs($args);
+        $pendingId = (int) ltrim($arg, '#');
+        if ($pendingId <= 0) {
+            return 'Usage: /approve <pending_id>';
+        }
+        $pending = PendingAction::find($pendingId);
+        if (!$pending) {
+            return "Pending action #{$pendingId} not found.";
+        }
+
+        $result = $this->approvals->execute($pending, $actor);
+        $this->updateApprovalCard($pending, $chatId, $actor, $result);
+
+        return ($result['ok'] ? '✅ ' : '⚠️ ') . $result['message'];
+    }
+
+    private function cmdReject(string $args, string $chatId, string $actor, string $text): string
+    {
+        [$arg, $reason] = $this->splitArgs($args);
+        $pendingId = (int) ltrim($arg, '#');
+        if ($pendingId <= 0) {
+            return 'Usage: /reject <pending_id> [reason]';
+        }
+        $pending = PendingAction::find($pendingId);
+        if (!$pending) {
+            return "Pending action #{$pendingId} not found.";
+        }
+
+        $result = $this->approvals->reject($pending, $actor, $reason !== '' ? $reason : 'Rejected via /reject');
+        $this->updateApprovalCard($pending, $chatId, $actor, $result);
+
+        return ($result['ok'] ? '✅ ' : '⚠️ ') . $result['message'];
+    }
+
+    private function cmdBroadcast(string $args, string $chatId, string $actor, string $text): string
+    {
+        $message = trim($args);
+        if ($message === '') {
+            return 'Usage: /broadcast <text>';
+        }
+        $limit = max(1, (int) (Setting::getValue('telegram_max_broadcast_chats', (string) self::DEFAULT_BROADCAST_LIMIT) ?: self::DEFAULT_BROADCAST_LIMIT));
+        $targets = array_slice($this->telegram->chats(), 0, $limit);
+        if ($targets === []) {
+            return 'No operations chats are configured.';
+        }
+
+        $sent = 0;
+        foreach ($targets as $target) {
+            if ($this->telegram->send("📢 Broadcast from {$actor}:\n" . Str::limit($message, 3000), $target) !== null) {
+                $sent++;
             }
-            $result = $this->executePending($pending, $chatId, $from, editMessageId: $messageId);
-            $this->telegram->answerCallback($cbId, 'Done.');
-            return response()->json(['ok' => true]);
         }
 
-        $this->telegram->answerCallback($cbId, '');
-        return response()->json(['ok' => true]);
+        AuditLog::record('telegram_broadcast', null, [
+            'by' => $actor,
+            'chats' => $sent,
+            'chars' => mb_strlen($message),
+        ]);
+
+        return "Broadcast sent to {$sent}/" . count($targets) . ' chat(s).';
     }
 
-    // ---------------- Commands ----------------
-
-    private function helpText(): string
+    private function cmdTest(string $args, string $chatId, string $actor, string $text): string
     {
-        return "FedEx Ops bot — commands:\n"
-            . "/stats — today's numbers\n"
-            . "/pool — tracking number pool\n"
-            . "/pending — approvals waiting\n"
-            . "/shipment <tracking> — shipment summary\n"
-            . "/track <tracking> — tracking events\n"
-            . "/search <text> — find shipments\n"
-            . "/users <email> — account summary\n"
-            . "/suspend <email> · /activate <email>\n"
-            . "/deleteuser <email> — request permanent deletion (approval required)\n"
-            . "/toggle <feature> [on|off] — request a feature toggle (approval required)\n"
-            . "Features: " . implode(', ', self::FEATURES) . "\n"
-            . "/reply <ticket_id> <text> — reply to a support ticket\n"
-            . "/backup — create & send a database backup\n"
-            . "You can also reply 'approve' or 'reject' to an approval message.\n"
-            . "/locations /addlocation CODE | Name | Address | City | ST | ZIP /modellocation /dellocation CODE\n"
-            . "/claims /claim CL-12 /approveclaim CL-12 /rejectclaim CL-12\n"
-            . "/payments - card captures waiting (last4 only)\n"
-            . "/staff - who is clocked in now\n"
-            . "/setup - bot setup steps\n"
-            . "Secrets (passwords/PINs/codes) are never sent here.";
+        $ok = app(ActivityNotifier::class)->sendTest($chatId);
+        AuditLog::record('telegram_activity_test', null, ['ok' => $ok, 'by' => $actor]);
+
+        return $ok
+            ? '✅ Test activity notification sent.'
+            : '⚠️ Test notification not sent — check telegram_enabled, telegram_bot_token and telegram_chat_id.';
     }
 
-
-    private function locationsText(): string
+    private function cmdBackup(string $args, string $chatId, string $actor, string $text): string
     {
-        $rows = \App\Models\Location::orderBy('name')->get();
-        if ($rows->isEmpty()) return 'No locations yet. Add one: /addlocation CODE | Name | Address | City | ST | ZIP';
-        $lines = ['Locations:'];
-        foreach ($rows as $l) {
-            $lines[] = "{$l->code} - {$l->name} ({$l->city}, {$l->state} {$l->postal_code})" . ($l->is_active ? '' : ' [inactive]');
+        try {
+            $result = $this->backup->create();
+            $this->telegram->sendDocument($result['path'], "Backup {$result['name']} ({$result['tables']} tables)", $chatId);
+            AuditLog::record('telegram_backup', null, ['file' => $result['name']]);
+
+            return "Backup created: {$result['name']}";
+        } catch (Throwable $e) {
+            Log::error('telegram backup failed', ['error' => $this->telegram->redact($e->getMessage())]);
+
+            return 'Backup failed. Check the application log.';
         }
+    }
+
+    private function cmdReply(string $args, string $chatId, string $actor, string $text): string
+    {
+        [$ticketArg, $reply] = $this->splitArgs($args);
+        $ticketId = (int) preg_replace('/\D/', '', $ticketArg);
+        $result = $this->approvals->replyToTicket($ticketId, $reply, $actor);
+
+        return ($result['ok'] ? '✅ ' : '⚠️ ') . $result['message'];
+    }
+
+    // ------------------------------------------------------------------
+    // Commands: shipments / users / pool (ported behaviour)
+    // ------------------------------------------------------------------
+
+    private function cmdStats(string $args, string $chatId, string $actor, string $text): string
+    {
+        return "Today's shipments: " . Shipment::whereDate('created_at', today())->count() . "\n"
+            . 'Open tickets: ' . SupportTicket::where('status', 'open')->count() . "\n"
+            . 'Exceptions: ' . Shipment::where('status', 'exception')->count() . "\n"
+            . 'On hold: ' . Shipment::where('status', 'on_hold')->count() . "\n"
+            . 'Tracking pool available: ' . TrackingNumber::where('status', 'available')->count();
+    }
+
+    private function cmdPool(string $args, string $chatId, string $actor, string $text): string
+    {
+        return 'Available tracking numbers: ' . TrackingNumber::where('status', 'available')->count()
+            . ' (low threshold: ' . (int) Setting::getValue('pool_low_threshold', '10') . ')';
+    }
+
+    private function cmdShipment(string $args, string $chatId, string $actor, string $text): string
+    {
+        [$number] = $this->splitArgs($args);
+        if ($number === '') {
+            return 'Usage: /shipment <tracking number>';
+        }
+        $shipment = Shipment::where('tracking_number', $number)->first();
+        if (!$shipment) {
+            return "No shipment found for {$number}.";
+        }
+
+        return "{$shipment->tracking_number} — {$shipment->statusLabel()}\n"
+            . 'Service: ' . ($shipment->service?->name ?? '—') . "\n"
+            . "Route: {$shipment->sender_city}, {$shipment->sender_state} → {$shipment->recipient_city}, {$shipment->recipient_state}\n"
+            . "Recipient: {$shipment->recipient_name}\n"
+            . 'COD: $' . number_format((float) $shipment->cod_amount, 2)
+            . ($shipment->status === 'on_hold' ? "\nHold reason: " . ($shipment->hold_reason ?? '—') : '');
+    }
+
+    private function cmdTrack(string $args, string $chatId, string $actor, string $text): string
+    {
+        [$number] = $this->splitArgs($args);
+        if ($number === '') {
+            return 'Usage: /track <tracking number>';
+        }
+        $shipment = Shipment::where('tracking_number', $number)->first();
+        if (!$shipment) {
+            return "No shipment found for {$number}.";
+        }
+        $events = TrackingEvent::where('shipment_id', $shipment->id)->orderByDesc('event_at')->take(6)->get();
+        if ($events->isEmpty()) {
+            return "{$shipment->tracking_number} — {$shipment->statusLabel()} (no events yet)";
+        }
+        $lines = ["{$shipment->tracking_number} — {$shipment->statusLabel()}"];
+        foreach ($events as $event) {
+            $lines[] = '• ' . ($event->event_at?->format('M j H:i') ?? '') . " — {$event->status}" . ($event->location ? " ({$event->location})" : '');
+        }
+
         return implode("\n", $lines);
+    }
+
+    private function cmdSearch(string $args, string $chatId, string $actor, string $text): string
+    {
+        $query = trim($args);
+        if ($query === '') {
+            return 'Usage: /search <text>';
+        }
+        $rows = Shipment::where(function ($where) use ($query) {
+            $where->where('tracking_number', 'like', "%{$query}%")
+                ->orWhere('sender_name', 'like', "%{$query}%")
+                ->orWhere('recipient_name', 'like', "%{$query}%");
+        })->orderByDesc('created_at')->take(5)->get();
+        if ($rows->isEmpty()) {
+            return 'No shipments match.';
+        }
+
+        return implode("\n", $rows->map(
+            fn ($shipment) => "{$shipment->tracking_number} · {$shipment->statusLabel()} · {$shipment->sender_city} → {$shipment->recipient_city}"
+        )->all());
+    }
+
+    private function cmdUsers(string $args, string $chatId, string $actor, string $text): string
+    {
+        [$email] = $this->splitArgs($args);
+        if ($email === '') {
+            return 'Usage: /users <email>';
+        }
+        $user = User::where('email', mb_strtolower(trim($email)))->first();
+        if (!$user) {
+            return DeletedAccount::findByEmail($email)
+                ? "Account {$email} was deleted (tombstone on record)."
+                : "No user with email {$email}.";
+        }
+
+        return "{$user->email}\nName: {$user->name}\nRole: {$user->role} · Active: " . ($user->is_active ? 'yes' : 'no')
+            . "\nShipments: " . $user->shipments()->count()
+            . "\nLast login: " . ($user->last_login_at?->format('Y-m-d H:i') ?? 'never')
+            . "\nMFA methods: " . (implode(', ', $user->mfaMethods()) ?: 'none');
+    }
+
+    private function cmdSuspend(string $args, string $chatId, string $actor, string $text): string
+    {
+        return $this->setUserActive($args, false, $actor);
+    }
+
+    private function cmdActivate(string $args, string $chatId, string $actor, string $text): string
+    {
+        return $this->setUserActive($args, true, $actor);
+    }
+
+    private function setUserActive(string $args, bool $active, string $actor): string
+    {
+        [$email] = $this->splitArgs($args);
+        $user = User::where('email', mb_strtolower(trim($email)))->first();
+        if (!$user) {
+            return "No user with email {$email}.";
+        }
+        if ($user->isSuperAdmin() && !$active) {
+            return 'A super administrator cannot be suspended from Telegram.';
+        }
+        $user->forceFill(['is_active' => $active])->save();
+        AuditLog::record($active ? 'telegram_user_activated' : 'telegram_user_suspended', $user, ['email' => $user->email, 'by' => $actor]);
+
+        return ($active ? 'Activated ' : 'Suspended ') . $user->email . '.';
+    }
+
+    private function cmdDeleteUser(string $args, string $chatId, string $actor, string $text): string
+    {
+        [$email] = $this->splitArgs($args);
+        if ($email === '') {
+            return 'Usage: /deleteuser <email>';
+        }
+        $user = User::where('email', mb_strtolower(trim($email)))->first();
+        if (!$user) {
+            return "No user with email {$email}.";
+        }
+        if ($user->isSuperAdmin()) {
+            return 'Super administrator accounts cannot be deleted via Telegram.';
+        }
+        $pending = $this->approvals->request(
+            'user_delete',
+            User::class,
+            $user->id,
+            ['email' => $user->email, 'requested_by' => $actor],
+            "Approve permanent deletion of account {$user->email}?\nThis creates a deleted-account tombstone. Shipments are kept (detached).",
+            $chatId
+        );
+
+        return $pending
+            ? "Deletion approval requested (#{$pending->id})."
+            : 'Could not create approval request (Telegram not configured).';
+    }
+
+    private function cmdToggle(string $args, string $chatId, string $actor, string $text): string
+    {
+        [$feature, $value] = $this->splitArgs($args);
+        if (!in_array($feature, self::FEATURES, true)) {
+            return 'Unknown feature. Valid: ' . implode(', ', self::FEATURES);
+        }
+        $current = (string) Setting::getValue($feature, '0') === '1';
+        $target = match (mb_strtolower($value)) {
+            'on', '1', 'true', 'yes' => true,
+            'off', '0', 'false', 'no' => false,
+            default => !$current,
+        };
+        $pending = $this->approvals->request(
+            'feature_toggle',
+            Setting::class,
+            null,
+            ['key' => $feature, 'value' => $target, 'requested_by' => $actor],
+            "Approve setting {$feature} = " . ($target ? 'ON' : 'OFF') . '?',
+            $chatId
+        );
+
+        return $pending
+            ? "Toggle approval requested (#{$pending->id})."
+            : 'Could not create approval request (Telegram not configured).';
+    }
+
+    // ------------------------------------------------------------------
+    // Commands: locations / claims / staff / payments
+    // ------------------------------------------------------------------
+
+    private function cmdLocations(string $args, string $chatId, string $actor, string $text): string
+    {
+        $rows = Location::orderBy('name')->get();
+        if ($rows->isEmpty()) {
+            return 'No locations yet. Add one: /addlocation CODE | Name | Address | City | ST | ZIP';
+        }
+        $lines = ['Locations:'];
+        foreach ($rows as $location) {
+            $lines[] = "{$location->code} - {$location->name} ({$location->city}, {$location->state} {$location->postal_code})" . ($location->is_active ? '' : ' [inactive]');
+        }
+
+        return implode("\n", $lines);
+    }
+
+    private function cmdAddLocation(string $args, string $chatId, string $actor, string $text): string
+    {
+        return $this->saveLocation($args, false);
+    }
+
+    private function cmdModelLocation(string $args, string $chatId, string $actor, string $text): string
+    {
+        return $this->saveLocation($args, true);
     }
 
     private function saveLocation(string $payload, bool $isEdit): string
@@ -222,392 +811,439 @@ class TelegramWebhookController extends Controller
             return 'Usage: /' . ($isEdit ? 'modellocation' : 'addlocation') . ' CODE | Name | Address | City | ST | ZIP';
         }
         [$code, $name, $address, $city, $state, $zip] = $parts;
-        $data = ['name' => $name, 'address' => $address, 'city' => $city, 'state' => strtoupper($state), 'postal_code' => $zip, 'country' => 'US', 'type' => 'dropoff', 'is_active' => true];
+        $data = [
+            'name' => $name,
+            'address' => $address,
+            'city' => $city,
+            'state' => strtoupper($state),
+            'postal_code' => $zip,
+            'country' => 'US',
+            'type' => 'dropoff',
+            'is_active' => true,
+        ];
         if ($isEdit) {
-            $loc = \App\Models\Location::where('code', $code)->first();
-            if (!$loc) return "No location with code {$code}.";
-            $loc->update($data);
-            AuditLog::record('telegram_location_updated', $loc, ['code' => $code]);
+            $location = Location::where('code', $code)->first();
+            if (!$location) {
+                return "No location with code {$code}.";
+            }
+            $location->update($data);
+            AuditLog::record('telegram_location_updated', $location, ['code' => $code]);
+
             return "Location {$code} updated: {$name}, {$city} {$state} {$zip}.";
         }
-        $loc = \App\Models\Location::updateOrCreate(['code' => strtoupper($code)], $data);
-        AuditLog::record('telegram_location_created', $loc, ['code' => strtoupper($code)]);
-        return "Location saved: {$loc->code} - {$loc->name}, {$loc->city} {$loc->state} {$loc->postal_code}.";
+        $location = Location::updateOrCreate(['code' => strtoupper($code)], $data);
+        AuditLog::record('telegram_location_created', $location, ['code' => strtoupper($code)]);
+
+        return "Location saved: {$location->code} - {$location->name}, {$location->city} {$location->state} {$location->postal_code}.";
     }
 
-    private function deleteLocation(string $code): string
+    private function cmdDelLocation(string $args, string $chatId, string $actor, string $text): string
     {
+        [$code] = $this->splitArgs($args);
         $code = trim($code);
-        if ($code === '') return 'Usage: /dellocation <CODE>';
-        $loc = \App\Models\Location::where('code', $code)->first();
-        if (!$loc) return "No location with code {$code}.";
-        $name = $loc->name;
-        $loc->delete();
+        if ($code === '') {
+            return 'Usage: /dellocation <CODE>';
+        }
+        $location = Location::where('code', $code)->first();
+        if (!$location) {
+            return "No location with code {$code}.";
+        }
+        $name = $location->name;
+        $location->delete();
         AuditLog::record('telegram_location_deleted', null, ['code' => $code, 'name' => $name]);
+
         return "Location {$code} ({$name}) deleted.";
     }
 
-    private function claimsText(): string
+    private function cmdClaims(string $args, string $chatId, string $actor, string $text): ?string
     {
-        $rows = \App\Models\Claim::whereIn('status', ['open', 'in_review'])->latest()->take(15)->get();
-        if ($rows->isEmpty()) return 'No open claims.';
+        $claims = Claim::whereIn('status', ['open', 'in_review'])->latest()->take(15)->get();
+        if ($claims->isEmpty()) {
+            return 'No open claims.';
+        }
+
         $lines = ['Open claims:'];
-        foreach ($rows as $c) {
-            $lines[] = "CL-{$c->id} [{$c->status}] {$c->subject}" . ($c->tracking_number ? " ({$c->tracking_number})" : '') . ($c->amount ? ' $' . number_format((float) $c->amount, 2) : '');
+        foreach ($claims as $claim) {
+            $lines[] = "CL-{$claim->id} [{$claim->status}] {$claim->subject}"
+                . ($claim->tracking_number ? " ({$claim->tracking_number})" : '')
+                . ($claim->amount ? ' $' . number_format((float) $claim->amount, 2) : '');
         }
         $lines[] = 'Detail: /claim CL-<id>';
-        return implode("\n", $lines);
-    }
+        $this->telegram->send(implode("\n", $lines), $chatId);
 
-    private function claimIdFrom(string $arg): int
-    {
-        $arg = strtoupper(trim($arg));
-        return (int) preg_replace('/\D/', '', $arg);
-    }
-
-    private function claimText(string $arg): string
-    {
-        $id = $this->claimIdFrom($arg);
-        if (!$id) return 'Usage: /claim CL-<id>';
-        $c = \App\Models\Claim::with('user')->find($id);
-        if (!$c) return "No claim CL-{$id}.";
-        return "CL-{$c->id} [{$c->statusLabel()}] {$c->subject}\nType: " . ($c->type) . ($c->tracking_number ? "\nTracking: {$c->tracking_number}" : '') . ($c->amount ? '\nAmount: $' . number_format((float) $c->amount, 2) : '') . "\nCustomer: " . ($c->user->name ?? 'Guest') . "\n" . mb_substr((string) $c->description, 0, 400) . "\nDecide: /approveclaim CL-{$c->id} or /rejectclaim CL-{$c->id}";
-    }
-
-    private function decideClaim(string $arg, string $status, string $chatId, string $from): string
-    {
-        $id = $this->claimIdFrom($arg);
-        if (!$id) return 'Usage: /' . ($status === 'approved' ? 'approveclaim' : 'rejectclaim') . ' CL-<id>';
-        $c = \App\Models\Claim::find($id);
-        if (!$c) return "No claim CL-{$id}.";
-        $c->update(['status' => $status, 'decided_at' => now(), 'resolution' => ($status === 'approved' ? 'Approved via Telegram ops. ' : 'Rejected via Telegram ops. ') . 'Handled by ' . $from]);
-        AuditLog::record('telegram_claim_' . $status, $c, ['reference' => "CL-{$id}"], null);
-        try {
-            if ($c->user) app(NotifyService::class)->push($c->user, 'claim_update', 'Your claim CL-' . $c->id . ' update', 'Status: ' . $c->statusLabel(), $c->shipment_id);
-        } catch (\Throwable) {
+        foreach ($claims->take(3) as $claim) {
+            $this->telegram->sendWithButtons($this->claimCardText($claim), [[
+                ['text' => '✅ Approve', 'callback_data' => 'claim:approve:' . $claim->id],
+                ['text' => '❌ Reject', 'callback_data' => 'claim:reject:' . $claim->id],
+            ]], $chatId);
         }
-        return "Claim CL-{$c->id} marked {$status}.";
+
+        return null;
     }
 
-    private function paymentsText(): string
+    private function cmdClaim(string $args, string $chatId, string $actor, string $text): string
     {
-        $rows = \App\Models\PaymentCapture::with('shipment')->where('status', 'pending_manual')->latest()->take(15)->get();
-        if ($rows->isEmpty()) return 'No card payments waiting for manual charge.';
-        $lines = ['Pending manual card charges (full numbers never shown here):'];
-        foreach ($rows as $p) {
-            $lines[] = "#{$p->id} {$p->brand} ****{$p->last4} $" . number_format((float) $p->amount, 2) . ($p->shipment ? " ({$p->shipment->tracking_number})" : '') . " - " . ($p->user->name ?? $p->guest_email ?? 'Guest');
+        [$arg] = $this->splitArgs($args);
+        $claimId = (int) preg_replace('/\D/', '', strtoupper($arg));
+        if ($claimId <= 0) {
+            return 'Usage: /claim CL-<id>';
         }
-        $lines[] = 'Process them in Admin > Payments.';
-        return implode("\n", $lines);
+        $claim = Claim::with('user')->find($claimId);
+        if (!$claim) {
+            return "No claim CL-{$claimId}.";
+        }
+        if (in_array($claim->status, ['open', 'in_review'], true)) {
+            $this->telegram->sendWithButtons($this->claimCardText($claim), [[
+                ['text' => '✅ Approve', 'callback_data' => 'claim:approve:' . $claim->id],
+                ['text' => '❌ Reject', 'callback_data' => 'claim:reject:' . $claim->id],
+            ]], $chatId);
+        }
+
+        return "CL-{$claim->id} [{$claim->statusLabel()}] {$claim->subject}\n"
+            . 'Type: ' . $claim->type
+            . ($claim->tracking_number ? "\nTracking: {$claim->tracking_number}" : '')
+            . ($claim->amount ? "\nAmount: $" . number_format((float) $claim->amount, 2) : '')
+            . "\nCustomer: " . ($claim->user?->name ?? 'Guest') . "\n"
+            . mb_substr((string) $claim->description, 0, 400);
     }
 
-    private function staffText(): string
+    private function cmdApproveClaim(string $args, string $chatId, string $actor, string $text): string
     {
-        $logs = \App\Models\StaffTimeLog::whereNull('clock_out')->with('user')->latest()->get();
-        if ($logs->isEmpty()) return 'Nobody is clocked in right now.';
+        return $this->claimDecisionCommand($args, 'approved', $actor);
+    }
+
+    private function cmdRejectClaim(string $args, string $chatId, string $actor, string $text): string
+    {
+        return $this->claimDecisionCommand($args, 'rejected', $actor);
+    }
+
+    private function claimDecisionCommand(string $args, string $decision, string $actor): string
+    {
+        [$arg] = $this->splitArgs($args);
+        $claimId = (int) preg_replace('/\D/', '', strtoupper($arg));
+        if ($claimId <= 0) {
+            return 'Usage: /' . ($decision === 'approved' ? 'approveclaim' : 'rejectclaim') . ' CL-<id>';
+        }
+        $result = $this->approvals->decideClaim($claimId, $decision, $actor);
+
+        return ($result['ok'] ? '✅ ' : '⚠️ ') . $result['message'];
+    }
+
+    private function cmdStaff(string $args, string $chatId, string $actor, string $text): ?string
+    {
+        $logs = StaffTimeLog::whereNull('clock_out')->with('user')->latest()->take(10)->get();
+        $payouts = StaffPayoutRequest::where('status', 'pending')->latest()->take(15)->get();
+
         $lines = ['Clocked in now:'];
-        foreach ($logs as $l) {
-            $lines[] = "{$l->user->name}" . ($l->user->position ? " ({$l->user->position})" : '') . " since " . ($l->clock_in?->format('g:i A') ?? '') . ($l->status === 'on_break' ? ' [on break]' : '');
+        if ($logs->isEmpty()) {
+            $lines[] = 'Nobody is clocked in right now.';
+        } else {
+            foreach ($logs as $log) {
+                $lines[] = ($log->user?->name ?? 'Unknown staff')
+                    . ($log->user?->position ? " ({$log->user->position})" : '')
+                    . ' since ' . ($log->clock_in?->format('g:i A') ?? '')
+                    . ($log->status === 'on_break' ? ' [on break]' : '');
+            }
         }
+        if ($payouts->isNotEmpty()) {
+            $lines[] = 'Pending payouts:';
+            foreach ($payouts as $payout) {
+                $lines[] = "#{$payout->id} " . ($payout->user?->name ?? 'Staff')
+                    . ' — $' . number_format((float) $payout->amount, 2);
+            }
+        }
+        $this->telegram->send(implode("\n", $lines), $chatId);
+
+        foreach ($payouts->take(3) as $payout) {
+            $this->telegram->sendWithButtons(
+                "Staff payout #{$payout->id}\n"
+                . ($payout->user?->name ?? 'Staff') . " · $" . number_format((float) $payout->amount, 2)
+                . ($payout->period_start ? "\nPeriod: {$payout->period_start->format('Y-m-d')} → " . ($payout->period_end?->format('Y-m-d') ?? '—') : ''),
+                [[
+                    ['text' => '✅ Approve payout', 'callback_data' => 'payout:approve:' . $payout->id],
+                    ['text' => '❌ Reject payout', 'callback_data' => 'payout:reject:' . $payout->id],
+                ]],
+                $chatId
+            );
+        }
+
+        return null;
+    }
+
+    private function cmdPayments(string $args, string $chatId, string $actor, string $text): ?string
+    {
+        $payments = PaymentCapture::with('shipment')->where('status', 'pending_manual')->latest()->take(15)->get();
+        if ($payments->isEmpty()) {
+            return 'No card payments waiting for manual charge.';
+        }
+
+        $lines = ['Pending manual card charges (full numbers never shown here):'];
+        foreach ($payments as $payment) {
+            $lines[] = "#{$payment->id} {$payment->brand} ****{$payment->last4} $" . number_format((float) $payment->amount, 2)
+                . ($payment->shipment ? " ({$payment->shipment->tracking_number})" : '')
+                . ' - ' . ($payment->user?->name ?? $payment->guest_email ?? 'Guest');
+        }
+        $lines[] = 'Approve/reject from Admin > Payments, or use /approve <pending_id> after a request.';
+        $this->telegram->send(implode("\n", $lines), $chatId);
+
+        foreach ($payments->take(3) as $payment) {
+            $alreadyRequested = PendingAction::where('action', 'payment_capture_approve')
+                ->where('subject_id', $payment->id)
+                ->where('status', 'pending')
+                ->exists();
+            if ($alreadyRequested) {
+                continue;
+            }
+            $pending = $this->approvals->request(
+                'payment_capture_approve',
+                PaymentCapture::class,
+                $payment->id,
+                ['payment_id' => $payment->id],
+                "Approve manual card charge #{$payment->id} ({$payment->brand} ****{$payment->last4}, $"
+                . number_format((float) $payment->amount, 2) . ')?',
+                $chatId
+            );
+            if ($pending) {
+                break; // one approval card per /payments call, avoids keyboard spam
+            }
+        }
+
+        return null;
+    }
+
+    private function cmdSetup(string $args, string $chatId, string $actor, string $text): string
+    {
+        return "Bot setup (admin):\n"
+            . "1) @BotFather /newbot — copy the token\n"
+            . "2) Admin > Settings: telegram_enabled=1, telegram_bot_token=<token>\n"
+            . "3) Message this bot, note your chat id (groups: -100…)\n"
+            . "4) Settings: telegram_chat_id=<id>, telegram_webhook_secret=<random>\n"
+            . "5) Admin > Telegram Setup: Register webhook + Send test message\n"
+            . 'Confirm with /status and /health.';
+    }
+
+    // ------------------------------------------------------------------
+    // Reply-based approvals + card helpers
+    // ------------------------------------------------------------------
+
+    private function handleReplyToApproval(array $message, string $chatId, string $actor, string $text): bool
+    {
+        $replyTo = $message['reply_to_message']['message_id'] ?? null;
+        if (!$replyTo) {
+            return false;
+        }
+        $pending = PendingAction::where('telegram_message_id', (int) $replyTo)->where('status', 'pending')->first();
+        if (!$pending) {
+            return false;
+        }
+
+        $lower = mb_strtolower(trim($text));
+        $approve = in_array($lower, ['approve', 'confirm', 'yes', 'ok', 'y'], true);
+        $reject = in_array($lower, ['reject', 'cancel', 'no', 'n'], true)
+            || str_starts_with($lower, 'reject ')
+            || str_starts_with($lower, 'cancel ');
+
+        if ($approve || $reject) {
+            $reason = 'Rejected by reply';
+            if ($reject && str_starts_with($lower, 'reject ')) {
+                $reason = trim(substr($text, 7)) ?: $reason;
+            }
+            $result = $reject
+                ? $this->approvals->reject($pending, $actor, $reason)
+                : $this->approvals->execute($pending, $actor);
+            $this->telegram->send(($result['ok'] ? '✅ ' : '⚠️ ') . $result['message'], $chatId);
+            $this->updateApprovalCard($pending, $chatId, $actor, $result);
+
+            return true;
+        }
+
+        if ($pending->action === 'ticket_reply') {
+            $payload = is_array($pending->payload) ? $pending->payload : [];
+            $payload['text'] = $text;
+            $pending->forceFill(['payload' => $payload])->save();
+            $result = $this->approvals->execute($pending, $actor);
+            $this->telegram->send(($result['ok'] ? '✅ ' : '⚠️ ') . $result['message'], $chatId);
+
+            return true;
+        }
+
+        return false;
+    }
+
+    private function updateApprovalCard(PendingAction $pending, string $chatId, string $actor, array $result): void
+    {
+        if (!$pending->telegram_message_id) {
+            return;
+        }
+        $pending->refresh();
+        $state = $pending->status === 'done' ? 'approved' : ($pending->status === 'rejected' ? 'rejected' : 'not executed');
+        $this->telegram->editMessage(
+            $chatId,
+            (int) $pending->telegram_message_id,
+            "Action #{$pending->id} {$state} by {$actor}.\n" . Str::limit($result['message'] ?? '', 1200)
+        );
+    }
+
+    private function pendingCardText(PendingAction $pending): string
+    {
+        $payload = is_array($pending->payload) ? $pending->payload : [];
+        $lines = ["Approval #{$pending->id} — {$pending->action}"];
+        if ($pending->subject_type) {
+            $lines[] = 'Subject: ' . class_basename($pending->subject_type) . ' #' . $pending->subject_id;
+        }
+        $summary = $this->payloadSummary($payload);
+        if ($summary !== '') {
+            $lines[] = 'Details: ' . $summary;
+        }
+        $lines[] = $pending->isExpired()
+            ? '⚠️ EXPIRED — approve will be refused.'
+            : 'Expires: ' . ($pending->expires_at?->format('Y-m-d H:i') ?? 'never');
+
         return implode("\n", $lines);
     }
 
-    private function setupText(): string
+    private function claimCardText(Claim $claim): string
     {
-        return "Bot setup (admin):\n1) @BotFather /newbot - copy token\n2) Admin > Settings: telegram_enabled=1, telegram_bot_token=<token>\n3) Message this bot, note your chat ID\n4) Settings: telegram_chat_id=<id>, telegram_webhook_secret=<random>\n5) Admin > Telegram Setup page: Register webhook + Send test message\nFull guide: /portal/admin/telegram/setup";
+        return "Claim CL-{$claim->id} [{$claim->status}] {$claim->subject}\n"
+            . ($claim->tracking_number ? "Tracking: {$claim->tracking_number}\n" : '')
+            . ($claim->amount ? 'Amount: $' . number_format((float) $claim->amount, 2) . "\n" : '')
+            . 'Customer: ' . ($claim->user?->name ?? 'Guest') . "\n"
+            . mb_substr((string) $claim->description, 0, 300);
     }
 
-    private function pendingText(): string
+    /** Safe payload summary for chat cards: never prints secrets/card data. */
+    private function payloadSummary(array $payload): string
     {
-        $rows = PendingAction::where('status', 'pending')->orderBy('id')->take(15)->get();
-        if ($rows->isEmpty()) return 'No pending approvals.';
-        $lines = ['Pending approvals:'];
-        foreach ($rows as $p) {
-            $lines[] = "#{$p->id} {$p->action} · {$p->subject_type} #{$p->subject_id}" . ($p->isExpired() ? ' (expired)' : '');
+        $parts = [];
+        foreach ($payload as $key => $value) {
+            $key = (string) $key;
+            if (preg_match('/pass|pin|otp|secret|token|card|pan|cvv|cvc|encrypted|authoriz|cookie|hash/i', $key)) {
+                continue;
+            }
+            if (is_bool($value)) {
+                $value = $value ? 'yes' : 'no';
+            } elseif (is_array($value)) {
+                $value = implode(', ', array_map(static fn ($item) => is_scalar($item) ? (string) $item : '…', array_slice($value, 0, 5)));
+            }
+            $value = trim((string) $value);
+            if ($value === '') {
+                continue;
+            }
+            $parts[] = $key . '=' . mb_substr($value, 0, 80);
+            if (count($parts) >= 6) {
+                break;
+            }
         }
-        return implode("\n", $lines);
+
+        return implode(' · ', $parts);
     }
 
-    private function statsText(): string
-    {
-        $today = Shipment::whereDate('created_at', today())->count();
-        $open = SupportTicket::where('status', 'open')->count();
-        $exc = Shipment::where('status', 'exception')->count();
-        $held = Shipment::where('status', 'on_hold')->count();
-        $pool = TrackingNumber::where('status', 'available')->count();
-        return "Today's shipments: {$today}\nOpen tickets: {$open}\nExceptions: {$exc}\nOn hold: {$held}\nTracking pool available: {$pool}";
-    }
+    // ------------------------------------------------------------------
+    // Parsing helpers
+    // ------------------------------------------------------------------
 
-    private function poolText(): string
+    /** @return array{0:string,1:string}|null */
+    private function parseCommand(string $text): ?array
     {
-        $available = TrackingNumber::where('status', 'available')->count();
-        $threshold = (int) Setting::getValue('pool_low_threshold', '10');
-        return "Available tracking numbers: {$available} (low threshold: {$threshold})";
-    }
-
-    private function shipmentText(string $number): string
-    {
-        if ($number === '') return 'Usage: /shipment <tracking number>';
-        $s = Shipment::where('tracking_number', $number)->first();
-        if (!$s) return "No shipment found for {$number}.";
-        return "{$s->tracking_number} — {$s->statusLabel()}\n"
-            . "Service: " . ($s->service?->name ?? '—') . "\n"
-            . "Route: {$s->sender_city}, {$s->sender_state} → {$s->recipient_city}, {$s->recipient_state}\n"
-            . "Recipient: {$s->recipient_name}\n"
-            . "COD: $" . number_format((float) $s->cod_amount, 2)
-            . ($s->status === 'on_hold' ? "\nHold reason: " . ($s->hold_reason ?? '—') : '');
-    }
-
-    private function trackText(string $number): string
-    {
-        if ($number === '') return 'Usage: /track <tracking number>';
-        $s = Shipment::where('tracking_number', $number)->first();
-        if (!$s) return "No shipment found for {$number}.";
-        $events = TrackingEvent::where('shipment_id', $s->id)->orderByDesc('event_at')->take(6)->get();
-        if ($events->isEmpty()) return "{$s->tracking_number} — {$s->statusLabel()} (no events yet)";
-        $lines = ["{$s->tracking_number} — {$s->statusLabel()}"];
-        foreach ($events as $e) {
-            $lines[] = "• " . ($e->event_at?->format('M j H:i') ?? '') . " — {$e->status}" . ($e->location ? " ({$e->location})" : '');
+        if (!preg_match('/^\/([A-Za-z0-9_]+)(?:@[A-Za-z0-9_]+)?(?:\s+(.*))?$/s', $text, $matches)) {
+            return null;
         }
-        return implode("\n", $lines);
+
+        return ['/' . mb_strtolower($matches[1]), trim((string) ($matches[2] ?? ''))];
     }
 
-    private function searchText(string $q): string
+    /** @return array{0:string,1:string} first token + remainder */
+    private function splitArgs(string $args): array
     {
-        if ($q === '') return 'Usage: /search <text>';
-        $rows = Shipment::where(function ($w) use ($q) {
-            $w->where('tracking_number', 'like', "%{$q}%")
-              ->orWhere('sender_name', 'like', "%{$q}%")
-              ->orWhere('recipient_name', 'like', "%{$q}%");
-        })->orderByDesc('created_at')->take(5)->get();
-        if ($rows->isEmpty()) return 'No shipments match.';
-        return implode("\n", $rows->map(fn ($s) => "{$s->tracking_number} · {$s->statusLabel()} · {$s->sender_city} → {$s->recipient_city}")->all());
-    }
-
-    private function usersText(string $email): string
-    {
-        if ($email === '') return 'Usage: /users <email>';
-        $u = User::where('email', mb_strtolower(trim($email)))->first();
-        if (!$u) {
-            return DeletedAccount::findByEmail($email)
-                ? "Account {$email} was deleted (tombstone on record)."
-                : "No user with email {$email}.";
+        $args = trim($args);
+        if ($args === '') {
+            return ['', ''];
         }
-        return "{$u->email}\nName: {$u->name}\nRole: {$u->role} · Active: " . ($u->is_active ? 'yes' : 'no')
-            . "\nShipments: " . $u->shipments()->count()
-            . "\nLast login: " . ($u->last_login_at?->format('Y-m-d H:i') ?? 'never')
-            . "\nMFA methods: " . (implode(', ', $u->mfaMethods()) ?: 'none');
+        $parts = preg_split('/\s+/', $args, 2) ?: [$args, ''];
+
+        return [$parts[0] ?? '', $parts[1] ?? ''];
     }
 
-    private function setActive(string $email, bool $active, string $chatId, string $from): string
+    private function chatId(array $chat): string
     {
-        $u = User::where('email', mb_strtolower(trim($email)))->first();
-        if (!$u) return "No user with email {$email}.";
-        if ($u->isSuperAdmin() && !$active) return 'A super administrator cannot be suspended from Telegram.';
-        $u->forceFill(['is_active' => $active])->save();
-        AuditLog::record($active ? 'telegram_user_activated' : 'telegram_user_suspended', null, ['email' => $email, 'by' => $from]);
-        return ($active ? 'Activated ' : 'Suspended ') . $email . '.';
+        return $this->telegram->normalizeChatId((string) ($chat['id'] ?? ''));
     }
 
-    private function requestDeleteUser(string $email, string $chatId, string $from): string
+    private function actorName(array $from): string
     {
-        $u = User::where('email', mb_strtolower(trim($email)))->first();
-        if (!$u) return "No user with email {$email}.";
-        if ($u->isSuperAdmin()) return 'Super administrator accounts cannot be deleted via Telegram.';
-        $pending = $this->createPending($chatId, 'user_delete', User::class, $u->id, ['email' => $u->email, 'requested_by' => $from],
-            "Approve permanent deletion of account {$u->email}?\nThis creates a deleted-account tombstone. Shipments are kept (detached).");
-        return $pending ? "Deletion approval requested (#{$pending->id})." : 'Could not create approval request.';
-    }
-
-    private function requestToggle(string $feature, string $value, string $chatId, string $from): string
-    {
-        if (!in_array($feature, self::FEATURES, true)) {
-            return 'Unknown feature. Valid: ' . implode(', ', self::FEATURES);
+        $username = trim((string) ($from['username'] ?? ''));
+        if ($username !== '') {
+            return '@' . $username;
         }
-        $current = Setting::getValue($feature, '0') === '1';
-        $target = match (mb_strtolower($value)) {
-            'on', '1', 'true', 'yes' => true,
-            'off', '0', 'false', 'no' => false,
-            default => !$current,
-        };
-        $pending = $this->createPending($chatId, 'feature_toggle', Setting::class, null, ['key' => $feature, 'value' => $target, 'requested_by' => $from],
-            "Approve setting {$feature} = " . ($target ? 'ON' : 'OFF') . '?');
-        return $pending ? "Toggle approval requested (#{$pending->id})." : 'Could not create approval request.';
-    }
-
-    private function ticketReply(int $ticketId, string $text, string $chatId, string $from): string
-    {
-        if ($ticketId <= 0 || $text === '') return 'Usage: /reply <ticket_id> <text>';
-        $ticket = SupportTicket::find($ticketId);
-        if (!$ticket) return "Ticket #{$ticketId} not found.";
-        $admin = User::where('role', 'super_admin')->first() ?: User::where('role', 'admin')->first();
-        TicketMessage::create([
-            'ticket_id' => $ticket->id,
-            'sender_id' => $admin?->id,
-            'sender_role' => 'admin',
-            'body' => $text,
-        ]);
-        $ticket->forceFill(['admin_reply' => $text, 'status' => 'answered'])->save();
-        if ($ticket->user) {
-            $this->notify->push($ticket->user, 'ticket_reply', 'Support reply: ' . $ticket->subject, $text, null, null,
-                ['name' => $ticket->user->name, 'subject' => $ticket->subject, 'reply' => $text]);
+        $name = trim(((string) ($from['first_name'] ?? '')) . ' ' . ((string) ($from['last_name'] ?? '')));
+        if ($name !== '') {
+            return $name;
         }
-        AuditLog::record('telegram_ticket_reply', $admin, ['ticket_id' => $ticket->id, 'by' => $from]);
-        return "Reply posted to ticket #{$ticket->id}.";
+        $id = $from['id'] ?? null;
+
+        return $id !== null ? 'tg:' . $id : 'unknown';
     }
 
-    private function backupNow(string $chatId): string
+    private function updateType(array $update): string
     {
-        try {
-            $r = $this->backup->create();
-            $this->telegram->sendDocument($r['path'], "Backup {$r['name']} ({$r['tables']} tables)", $chatId);
-            AuditLog::record('telegram_backup', null, ['file' => $r['name']]);
-            return "Backup created: {$r['name']}";
-        } catch (\Throwable $e) {
-            return 'Backup failed: ' . $e->getMessage();
+        foreach (['message', 'callback_query', 'edited_message', 'channel_post', 'inline_query', 'poll', 'my_chat_member'] as $type) {
+            if (isset($update[$type])) {
+                return $type;
+            }
         }
+
+        return 'unknown';
     }
 
-    // ---------------- Pending actions ----------------
-
-    private function createPending(string $chatId, string $action, ?string $subjectType, ?int $subjectId, array $payload, string $prompt): ?PendingAction
+    private function updateChatId(array $update): ?string
     {
-        $pending = PendingAction::create([
-            'chat_id' => $chatId,
-            'action' => $action,
-            'subject_type' => $subjectType,
-            'subject_id' => $subjectId,
-            'payload' => $payload,
-            'status' => 'pending',
-            'expires_at' => now()->addHours(24),
-        ]);
-        $mid = $this->telegram->sendWithButtons($prompt, [[
-            ['text' => '✅ Approve', 'callback_data' => 'appr:' . $pending->id],
-            ['text' => '❌ Reject', 'callback_data' => 'rej:' . $pending->id],
-        ]], $chatId);
-        if ($mid) {
-            $pending->forceFill(['telegram_message_id' => $mid])->save();
+        $source = $update['message'] ?? $update['callback_query'] ?? $update['edited_message'] ?? null;
+        if (!is_array($source)) {
+            return null;
         }
-        return $pending;
+        $chatId = $this->chatId($source['chat'] ?? []);
+
+        return $chatId !== '' ? $chatId : null;
     }
 
-    /** Public helper for other controllers (hold/COD release approvals). */
+    /** Transient infra failures get an HTTP 5xx so Telegram retries. */
+    private function isTransientFailure(Throwable $e): bool
+    {
+        return $e instanceof QueryException
+            || $e instanceof \PDOException
+            || $e instanceof ConnectionException;
+    }
+
+    private function helpText(): string
+    {
+        return "FedEx ops bot — commands:\n"
+            . "/status — bot + operations status\n"
+            . "/health — system health checks\n"
+            . "/pending — approvals waiting (approve/reject buttons)\n"
+            . "/approve <id> · /reject <id> [reason]\n"
+            . "/claims — open claims with decision buttons\n"
+            . "/claim CL-<id> — claim detail + buttons\n"
+            . "/staff — who is clocked in + payout approvals\n"
+            . "/locations — drop-off locations\n"
+            . "/backup — create & send a database backup\n"
+            . "/broadcast <text> — send to all operations chats\n"
+            . "/reply <ticket_id> <text> — reply to a support ticket\n"
+            . "/stats · /pool · /shipment <tracking> · /track <tracking>\n"
+            . "/search <text> · /users <email> · /suspend <email> · /activate <email>\n"
+            . "/deleteuser <email> (approval) · /toggle <feature> [on|off] (approval)\n"
+            . "/payments — manual card charges waiting\n"
+            . "/locations: /addlocation CODE | Name | Address | City | ST | ZIP\n"
+            . "           /modellocation … · /dellocation CODE\n"
+            . "/claim decisions: /approveclaim CL-12 · /rejectclaim CL-12\n"
+            . "/setup — bot configuration steps · /test — send a test activity\n"
+            . "Features: " . implode(', ', self::FEATURES) . "\n"
+            . "You can also reply 'approve' or 'reject' to an approval message.\n"
+            . 'Secrets (passwords/PINs/codes/card numbers) are never sent here.';
+    }
+
+    /** Public helper kept for other controllers (shipment hold/COD release approvals). */
     public static function requestApproval(string $action, ?string $subjectType, ?int $subjectId, array $payload, string $prompt): ?PendingAction
     {
-        $svc = app(TelegramService::class);
-        if (!$svc->enabled()) return null;
-        $chatId = $svc->chats()[0] ?? null;
-        if (!$chatId) return null;
-        $pending = PendingAction::create([
-            'chat_id' => $chatId,
-            'action' => $action,
-            'subject_type' => $subjectType,
-            'subject_id' => $subjectId,
-            'payload' => $payload,
-            'status' => 'pending',
-            'expires_at' => now()->addHours(24),
-        ]);
-        $mid = $svc->sendWithButtons($prompt, [[
-            ['text' => '✅ Approve', 'callback_data' => 'appr:' . $pending->id],
-            ['text' => '❌ Reject', 'callback_data' => 'rej:' . $pending->id],
-        ]], $chatId);
-        if ($mid) $pending->forceFill(['telegram_message_id' => $mid])->save();
-        return $pending;
-    }
-
-    private function executePending(PendingAction $pending, string $chatId, string $from, ?int $editMessageId = null): string
-    {
-        if (!$pending->isPending()) {
-            $msg = "Action #{$pending->id} is no longer pending.";
-            $this->telegram->send($msg, $chatId);
-            return $msg;
-        }
-        if ($pending->isExpired()) {
-            $pending->forceFill(['status' => 'expired', 'executed_by' => $from])->save();
-            $msg = "Action #{$pending->id} has expired.";
-            $this->telegram->send($msg, $chatId);
-            return $msg;
-        }
-
-        $payload = is_array($pending->payload) ? $pending->payload : [];
-        $result = 'Done.';
-        try {
-            $result = match ($pending->action) {
-                'feature_toggle' => $this->execFeatureToggle($pending, $payload),
-                'user_delete' => $this->execUserDelete($pending, $payload, $from),
-                'hold_release' => $this->execHoldRelease($pending, $payload),
-                'cod_release' => $this->execCodRelease($pending, $payload),
-                'ticket_reply' => $this->ticketReply((int) $pending->subject_id, (string) ($payload['text'] ?? ''), $chatId, $from),
-                default => 'Unknown action.',
-            };
-        } catch (\Throwable $e) {
-            $result = 'Failed: ' . $e->getMessage();
-            Log::warning('pending action failed', ['id' => $pending->id, 'error' => $e->getMessage()]);
-        }
-
-        $pending->forceFill(['status' => 'done', 'executed_by' => $from])->save();
-        if ($editMessageId) {
-            $this->telegram->editMessage($chatId, $editMessageId, "Action #{$pending->id} executed by {$from}.\n{$result}");
-        } else {
-            $this->telegram->send("Action #{$pending->id} executed by {$from}.\n{$result}", $chatId);
-        }
-        AuditLog::record('telegram_pending_executed', null, ['pending_id' => $pending->id, 'action' => $pending->action, 'by' => $from]);
-        return $result;
-    }
-
-    private function execFeatureToggle(PendingAction $pending, array $payload): string
-    {
-        $key = (string) ($payload['key'] ?? '');
-        if (!in_array($key, self::FEATURES, true)) return 'Invalid feature.';
-        $value = (bool) ($payload['value'] ?? false);
-        Setting::setValue($key, $value ? '1' : '0', 'bool', 'features');
-        return "{$key} is now " . ($value ? 'ON' : 'OFF') . '.';
-    }
-
-    private function execUserDelete(PendingAction $pending, array $payload, string $from): string
-    {
-        $user = $pending->subject_id ? User::find($pending->subject_id) : null;
-        if (!$user) return 'User no longer exists.';
-        $actor = User::where('role', 'super_admin')->first() ?: User::where('role', 'admin')->first();
-        if (!$actor) return 'No administrator account available to execute.';
-        $r = $this->deleter->delete($user, $actor, 'Telegram approved deletion by ' . $from);
-        return $r['message'];
-    }
-
-    private function execHoldRelease(PendingAction $pending, array $payload): string
-    {
-        $s = $pending->subject_id ? Shipment::find($pending->subject_id) : null;
-        if (!$s) return 'Shipment not found.';
-        if ($s->status !== 'on_hold') return "Shipment {$s->tracking_number} is not on hold (status: {$s->statusLabel()}).";
-        $loc = $s->hold_location_id ? $s->holdLocation : null;
-        \App\Services\ShipmentService::addEvent($s, [
-            'type' => 'in_transit',
-            'location_id' => $s->hold_location_id,
-            'city' => $loc?->city,
-            'state' => $loc?->state,
-            'country' => $loc?->country ?? 'US',
-            'facility_code' => $loc?->code,
-            'remark_visible' => 'Hold released.',
-            'event_at' => now(),
-        ], null);
-        $s->forceFill(['hold_reason' => null])->save();
-        return "Hold released for {$s->tracking_number}.";
-    }
-
-    private function execCodRelease(PendingAction $pending, array $payload): string
-    {
-        $s = $pending->subject_id ? Shipment::find($pending->subject_id) : null;
-        if (!$s) return 'Shipment not found.';
-        if ((float) $s->cod_amount <= 0) return "No COD balance on {$s->tracking_number}.";
-        $amount = number_format((float) $s->cod_amount, 2);
-        $s->forceFill(['cod_amount' => 0])->save();
-        TrackingEvent::create([
-            'shipment_id' => $s->id,
-            'tracking_number' => $s->tracking_number,
-            'type' => $s->status === 'delivered' ? 'delivered' : 'in_transit',
-            'remark_visible' => "COD of \${$amount} released/collected.",
-            'event_at' => now(),
-        ]);
-        return "COD \${$amount} released for {$s->tracking_number}.";
+        return app(TelegramApprovalService::class)->request($action, $subjectType, $subjectId, $payload, $prompt);
     }
 }

@@ -1,5 +1,5 @@
 @extends('layouts.auth')
-@section('title', 'Login')
+@section('title', __('ui.auth.login.login'))
 @section('auth-css')
 <link rel="stylesheet" href="/portal-assets/fedex-login/styles.css" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="/portal-assets/fedex-login/styles.css"></noscript>
@@ -7,7 +7,7 @@
 @section('content')
 <div class="wlgn-wrap">
 <wlgn-credentials>
-  <h2 id="title" class="fdx-u-align--center">Enter your user ID and password to log in</h2>
+  <h2 id="title" class="fdx-u-align--center">{{ __('ui.auth.login.enter_your_user_id_and_password_to_log_in') }}</h2>
   <section>
     <form id="login-form" method="POST" action="{{ ($mode ?? 'customer') === 'admin' ? route('admin.login.post') : (($mode ?? 'customer') === 'staff' ? route('staff.login.post') : route('portal.login.post')) }}" novalidate>
       @csrf
@@ -15,11 +15,11 @@
         <fdx-grid-row>
           <fdx-grid-item columns="12" id="userIDSubTitle" class="fdx-u-align--center">
             @if(($mode ?? 'customer') === 'customer')
-            <wlgn-credentials-create-user-link><a fdxButton="text" id="createUserId" class="fdx-c-button fdx-c-button--text fdx-c-button--responsive" href="{{ url('/register') }}">CREATE A USER ID</a></wlgn-credentials-create-user-link>
+            <wlgn-credentials-create-user-link><a fdxButton="text" id="createUserId" class="fdx-c-button fdx-c-button--text fdx-c-button--responsive" href="{{ url('/register') }}">{{ __('ui.common.actions.create_a_user_id') }}</a></wlgn-credentials-create-user-link>
             @elseif(($mode ?? 'customer') === 'staff')
-            <span class="fdx-u-color--grey-40">Staff accounts are created by an administrator. Customers: <a href="{{ url('/secure-login/en-us') }}">customer login</a></span>
+            <span class="fdx-u-color--grey-40">{{ __('ui.auth.login.staff_accounts_are_created_by_an_administrator') }} <a href="{{ url('/secure-login/en-us') }}">{{ __('ui.auth.login.customer_login') }}</a></span>
             @else
-            <span class="fdx-u-color--grey-40">Administrators only. Staff: <a href="{{ url('/staff/login') }}">staff login</a> · Customers: <a href="{{ url('/secure-login/en-us') }}">customer login</a></span>
+            <span class="fdx-u-color--grey-40">{{ __('ui.auth.login.administrators_only_staff') }} <a href="{{ url('/staff/login') }}">{{ __('ui.auth.login.staff_login') }}</a> · {{ __('ui.auth.login.customers') }} <a href="{{ url('/secure-login/en-us') }}">{{ __('ui.auth.login.customer_login') }}</a></span>
             @endif
           </fdx-grid-item>
         </fdx-grid-row>
@@ -27,7 +27,7 @@
         <fdx-grid-row position="center">
           <fdx-grid-item columns="12">
             <fdx-form-field>
-              <fdx-label id="username_label" for="username">User ID</fdx-label>
+              <fdx-label id="username_label" for="username">{{ __('ui.common.fields.user_id') }}</fdx-label>
               <input autocomplete="username" fdxInput="" id="username" name="email" maxlength="80" minlength="6" type="text" value="{{ old('email') }}" aria-describedby="numCharError invalidCredentials" autofocus>
             </fdx-form-field>
           </fdx-grid-item>
@@ -36,15 +36,15 @@
         <fdx-grid-row position="center">
           <fdx-grid-item columns="12">
             <fdx-form-field>
-              <fdx-label id="password_label" for="password">Password</fdx-label>
+              <fdx-label id="password_label" for="password">{{ __('ui.common.fields.password') }}</fdx-label>
               <input autocomplete="current-password" fdxInput="" id="password" name="password" type="password" aria-describedby="numCharError invalidCredentials">
-              <fdx-message status="error" id="numCharError" hidden>Both user ID and password are required to log in.</fdx-message>
-              <fdx-message status="error" id="userIdMinLenErr" class="fdx-c-form__message__item fdx-c-form__message__item--error" hidden>User ID must be at least 6 characters.</fdx-message>
+              <fdx-message status="error" id="numCharError" hidden>{{ __('ui.auth.login.both_user_id_and_password_are_required_to_log') }}</fdx-message>
+              <fdx-message status="error" id="userIdMinLenErr" class="fdx-c-form__message__item fdx-c-form__message__item--error" hidden>{{ __('ui.auth.login.user_id_must_be_at_least_6_characters') }}</fdx-message>
               <fdx-message status="error" id="invalidCredentials" @if($errors->any())role="alert"@else hidden @endif>
-                @if($errors->any()){{ $errors->first() }}@else Login incorrect. Either the user ID or password combination is incorrect or the account has been locked. Please try again or reset your password.@endif
+                @if($errors->any()){{ $errors->first() }}@else {{ __('ui.auth.login.login_incorrect_either_the_user_id_or_password') }}@endif
               </fdx-message>
               <fdx-suffix>
-                <button type="button" id="togglePassword" aria-pressed="false" aria-label="SHOW PASSWORD">
+                <button type="button" id="togglePassword" aria-pressed="false" aria-label="{{ __('ui.auth.login.show_password') }}">
                   <span id="togglePasswordText">SHOW</span>
                   <ciam-icon key="utility_show" size="2em" color="#007ab7" id="eyeIcon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#007ab7" stroke-width="1.8"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></ciam-icon>
                 </button>
@@ -56,11 +56,13 @@
         <fdx-grid-row position="center">
           <fdx-grid-item columns="12">
             <input aria-describedby="phoneNumberAPP3537405Labels" autocomplete="off" formControlName="phoneNumberAPP3537405" hidden="" id="phoneNumberAPP3537405" maxlength="80" minlength="1" name="phoneNumberAPP3537405" type="text">
-            <label for="phoneNumberAPP3537405" id="phoneNumberAPP3537405Label" hidden="">Phone Number</label>
+            <label for="phoneNumberAPP3537405" id="phoneNumberAPP3537405Label" hidden="">{{ __('ui.common.fields.phone_number') }}</label>
             <fdx-grid-row>
-              <fdx-grid-item columns="12" class="fdx-u-align--center fdx-o-grid__item--12 fdx-o-grid__item--7@medium" style="text-align:center">
-                <fdx-checkbox class="fdx-u-mr--8"><input type="checkbox" id="rememberMe" name="remember" value="1" {{ old('remember') ? 'checked' : '' }}></fdx-checkbox>
-                <fdx-label id="remember_label" for="rememberMe">Remember my user ID.</fdx-label>
+              <fdx-grid-item columns="12" class="fdx-u-align--center">
+                <div class="remember-row">
+                  <input type="checkbox" id="rememberMe" name="remember" value="1" {{ old('remember') ? 'checked' : '' }}>
+                  <label id="remember_label" for="rememberMe">{{ __('ui.auth.login.remember_my_user_id') }}</label>
+                </div>
               </fdx-grid-item>
             </fdx-grid-row>
           </fdx-grid-item>
@@ -68,7 +70,7 @@
       </fdx-grid>
 
       <fdx-button-group align="center" class="fdx-u-pt--8">
-        <button fdxButton="" id="login_button" minWidth="" type="submit" class="fdx-c-button fdx-c-button--primary fdx-c-button--full-width fdx-c-button--responsive">Log in</button>
+        <button fdxButton="" id="login_button" minWidth="" type="submit" class="fdx-c-button fdx-c-button--primary fdx-c-button--full-width fdx-c-button--responsive">{{ __('ui.common.actions.log_in') }}</button>
       </fdx-button-group>
     </form>
 
@@ -76,7 +78,7 @@
       <fdx-grid class="fdx-u-pt--8">
         <fdx-grid-row position="center">
           <fdx-grid-item class="fdx-u-align--center">
-            <a fdxButton="text" aria-atomic="true" aria-live="assertive" id="requestCode-btn" tabindex="0" class="fdx-c-button fdx-c-button--text fdx-c-button--responsive" href="{{ url('/forgot-login-password/en-us') }}">FORGOT YOUR USER ID OR PASSWORD?</a>
+            <a fdxButton="text" aria-atomic="true" aria-live="assertive" id="requestCode-btn" tabindex="0" class="fdx-c-button fdx-c-button--text fdx-c-button--responsive" href="{{ url('/forgot-login-password/en-us') }}">{{ __('ui.auth.login.forgot_your_user_id_or_password') }}</a>
           </fdx-grid-item>
         </fdx-grid-row>
       </fdx-grid>
@@ -90,12 +92,12 @@
   <fdx-grid class="fdx-u-pt--16">
     <fdx-grid-row position="center">
       <fdx-grid-item class="fdx-u-align--center">
-        <h4>Need help?</h4>
+        <h4>{{ __('ui.common.shared.need_help') }}</h4>
       </fdx-grid-item>
     </fdx-grid-row>
     <fdx-grid-row position="center">
       <fdx-grid-item class="fdx-u-align--center">
-        <a fdxButton="secondary outline" target="_blank" rel="noopener noreferrer" id="support-link" tabindex="0" class="fdx-c-button fdx-c-button--primary-outline fdx-c-button--responsive fdx-u-mb--7" href="/portal/support" aria-label="CUSTOMER SUPPORT">CUSTOMER SUPPORT</a>
+        <a fdxButton="secondary outline" target="_blank" rel="noopener noreferrer" id="support-link" tabindex="0" class="fdx-c-button fdx-c-button--primary-outline fdx-c-button--responsive fdx-u-mb--7" href="/portal/support" aria-label="{{ __('ui.common.nav.customer_support') }}">{{ __('ui.common.nav.customer_support') }}</a>
       </fdx-grid-item>
     </fdx-grid-row>
   </fdx-grid>

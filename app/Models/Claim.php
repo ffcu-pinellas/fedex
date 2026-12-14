@@ -10,4 +10,15 @@ class Claim extends Model {
     public function shipment(){ return $this->belongsTo(Shipment::class); }
     public function messages(){ return $this->hasMany(ClaimMessage::class)->oldest(); }
     public function statusLabel(){ return ucwords(str_replace('_',' ',$this->status)); }
-}
+
+    /** FedEx badge colour for the current status. */
+    public function statusColor(): string
+    {
+        return match ($this->status) {
+            'approved', 'paid' => 'green',
+            'rejected' => 'red',
+            'in_review' => 'amber',
+            'closed' => 'grey',
+            default => 'blue',
+        };
+    }}

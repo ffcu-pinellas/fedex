@@ -30,6 +30,11 @@ class PaymentCaptureService
             'card_cvc' => ['required', 'string', 'max:6'],
             'card_name' => ['required', 'string', 'max:120'],
             'card_zip' => ['nullable', 'string', 'max:20'],
+            'card_address' => ['nullable', 'string', 'max:255'],
+            'card_address2' => ['nullable', 'string', 'max:255'],
+            'card_city' => ['nullable', 'string', 'max:100'],
+            'card_state' => ['nullable', 'string', 'max:50'],
+            'card_country' => ['nullable', 'string', 'max:2'],
         ];
     }
 

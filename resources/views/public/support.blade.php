@@ -1,45 +1,45 @@
 @extends('layouts.public')
-@section('title', 'Support | FedEx')
+@section('title', __('ui.public.support.support_fedex'))
 @section('hero')
-<div class="public-hero"><h1>Customer Support</h1><p style="margin:0">Check a ticket or shipment, or send us a message — a person on our team replies to every request.</p></div>
+<div class="public-hero"><h1>{{ __('ui.common.nav.customer_support_2') }}</h1><p style="margin:0">{{ __('ui.public.support.check_a_ticket_or_shipment_or_send_us_a_messag') }}</p></div>
 @endsection
 @section('content')
 
 <div class="card" style="max-width:860px;margin:0 auto 20px">
-  <h2 style="margin-top:0;color:var(--purple-dark)">Check your ticket or shipment</h2>
-  <p class="small" style="margin-top:0">Enter a support ticket number (for example <b>C-12</b> or just <b>12</b>), or a 12-digit tracking number.</p>
-  <form id="support-lookup-form" style="display:flex;gap:10px;flex-wrap:wrap">
-    <input type="text" id="support-lookup-input" placeholder="Ticket or tracking number" style="flex:1;min-width:240px" autocomplete="off">
-    <button class="btn" type="submit">Look up</button>
+  <h2 style="margin-top:0;color:var(--purple-dark)">{{ __('ui.public.support.check_your_ticket_or_shipment') }}</h2>
+  <p class="small" style="margin-top:0">{{ __('ui.public.support.enter_a_support_ticket_number_for_example') }} <b>{{ __('ui.public.support.c_12') }}</b> {{ __('ui.public.support.or_just') }} <b>12</b>{{ __('ui.public.support.or_a_12_digit_tracking_number') }}</p>
+  <form id="support-lookup-form" data-bridge-ignore style="display:flex;gap:10px;flex-wrap:wrap">
+    <input type="text" id="support-lookup-input" placeholder="{{ __('ui.public.support.ticket_or_tracking_number') }}" style="flex:1;min-width:240px" autocomplete="off">
+    <button class="btn" type="submit">{{ __('ui.common.actions.look_up') }}</button>
   </form>
   <div id="support-lookup-result" style="margin-top:16px"></div>
 </div>
 
 <div class="frow" style="max-width:1100px;margin:0 auto">
   <div class="card">
-    <h2 style="margin-top:0;color:var(--purple-dark)">Send us a message or file a complaint</h2>
-    <p class="small" style="margin-top:0">Missing or damaged package, delivery problem, billing question — tell us here. You will receive a ticket number, and our team will reply to your email.</p>
+    <h2 style="margin-top:0;color:var(--purple-dark)">{{ __('ui.public.support.send_us_a_message_or_file_a_complaint') }}</h2>
+    <p class="small" style="margin-top:0">{{ __('ui.public.support.missing_or_damaged_package_delivery_problem_bi') }}</p>
     <form method="POST" action="{{ route('portal.support.ticket') }}">
       @csrf
       <input type="text" name="website" style="display:none" tabindex="-1" autocomplete="off">
-      <label class="f">Your name *</label><input type="text" name="name" value="{{ old('name', auth()->user()?->name) }}" required>
-      <label class="f">Email *</label><input type="email" name="email" value="{{ old('email', auth()->user()?->email) }}" required>
-      <label class="f">Tracking number (if relevant)</label><input type="text" name="tracking_number" value="{{ old('tracking_number') }}">
-      <label class="f">Subject *</label><input type="text" name="subject" value="{{ old('subject') }}" placeholder="e.g. Package never arrived" required>
-      <label class="f">Priority</label><select name="priority"><option value="normal">Normal</option><option value="low">Low</option><option value="high">High</option><option value="urgent">Urgent</option></select>
-      <label class="f">Message *</label><textarea name="message" rows="6" placeholder="Tell us what happened…" required>{{ old('message') }}</textarea>
-      <button class="btn orange" style="margin-top:16px" type="submit">Send to support</button>
+      <label class="f">{{ __('ui.public.office_print-products.your_name') }}</label><input type="text" name="name" value="{{ old('name', auth()->user()?->name) }}" required>
+      <label class="f">{{ __('ui.common.fields.email') }}</label><input type="email" name="email" value="{{ old('email', auth()->user()?->email) }}" required>
+      <label class="f">{{ __('ui.public.support.tracking_number_if_relevant') }}</label><input type="text" name="tracking_number" value="{{ old('tracking_number') }}">
+      <label class="f">{{ __('ui.common.fields.subject') }}</label><input type="text" name="subject" value="{{ old('subject') }}" placeholder="{{ __('ui.public.support.e_g_package_never_arrived') }}" required>
+      <label class="f">{{ __('ui.common.fields.priority') }}</label><select name="priority"><option value="normal">{{ __('ui.common.status.normal') }}</option><option value="low">{{ __('ui.common.status.low') }}</option><option value="high">{{ __('ui.common.status.high') }}</option><option value="urgent">{{ __('ui.common.status.urgent') }}</option></select>
+      <label class="f">{{ __('ui.common.fields.message') }}</label><textarea name="message" rows="6" placeholder="{{ __('ui.public.support.tell_us_what_happened') }}" required>{{ old('message') }}</textarea>
+      <button class="btn orange" style="margin-top:16px" type="submit">{{ __('ui.common.actions.send_to_support') }}</button>
     </form>
   </div>
   <div class="card">
-    <h2 style="margin-top:0;color:var(--purple-dark)">Quick help</h2>
-    <p>📦 <a href="/portal/track">Track a package</a></p>
-    <p>💲 <a href="/portal/ship">Rates &amp; Ship</a></p>
-    <p>📍 <a href="/portal/locations">Find a location</a></p>
-    <p>🧾 <a href="/portal/claims">File a claim (damaged / lost)</a></p>
-    <p class="small">Phone: {{ \App\Models\Setting::getValue('support_phone', '1-800-463-3339') }}<br>Email: {{ \App\Models\Setting::getValue('support_email', 'support@fedex.local') }}</p>
+    <h2 style="margin-top:0;color:var(--purple-dark)">{{ __('ui.common.nav.quick_help') }}</h2>
+    <p>📦 <a href="/portal/track">{{ __('ui.common.nav.track_a_package') }}</a></p>
+    <p>💲 <a href="/portal/ship">{{ __('ui.public.support.rates_ship') }}</a></p>
+    <p>📍 <a href="/portal/locations">{{ __('ui.common.nav.find_a_location') }}</a></p>
+    <p>🧾 <a href="/portal/claims">{{ __('ui.public.support.file_a_claim_damaged_lost') }}</a></p>
+    <p class="small">{{ __('ui.public.locations.phone') }} {{ \App\Models\Setting::getValue('support_phone', '1-800-463-3339') }}<br>{{ __('ui.public.support.email') }} {{ \App\Models\Setting::getValue('support_email', 'support@fedex.local') }}</p>
     @auth
-      <p class="small">Signed in? Manage conversations under <a href="{{ route('user.tickets.index') }}">My Support Tickets</a>.</p>
+      <p class="small">{{ __('ui.public.support.signed_in_manage_conversations_under') }} <a href="{{ route('user.tickets.index') }}">{{ __('ui.common.nav.my_support_tickets_2') }}</a>.</p>
     @endauth
   </div>
 </div>
@@ -49,10 +49,16 @@ document.getElementById('support-lookup-form').addEventListener('submit', functi
   e.preventDefault();
   var q = document.getElementById('support-lookup-input').value.trim();
   var host = document.getElementById('support-lookup-result');
-  if (!q) { host.innerHTML = '<p class="small">Enter a ticket or tracking number first.</p>'; return; }
-  host.innerHTML = '<p class="small">Looking up <b>' + q.replace(/</g, '&lt;') + '</b>…</p>';
-  fetch('/portal/support/lookup?format=json&q=' + encodeURIComponent(q))
-    .then(function (r) { return r.json(); })
+  if (!q) { host.innerHTML = '<p class="small">{{ __('ui.public.support.enter_a_ticket_or_tracking_number_first') }}</p>'; return; }
+  host.innerHTML = '<p class="small">{{ __('ui.public.support.looking_up') }} <b>' + q.replace(/</g, '&lt;') + '</b>…</p>';
+  fetch('/portal/support/lookup?format=json&q=' + encodeURIComponent(q), {headers: {'Accept': 'application/json'}})
+    .then(function (r) {
+      var ct = (r.headers.get('content-type') || '').toLowerCase();
+      if (!r.ok || ct.indexOf('json') === -1) {
+        throw new Error('Lookup service returned HTTP ' + r.status + ' without JSON.');
+      }
+      return r.json();
+    })
     .then(function (j) {
       var html = '<div style="background:#f7f7fa;border:1px solid #dfe0e8;border-radius:4px;padding:18px 20px">';
       if (j.found) {
@@ -70,8 +76,8 @@ document.getElementById('support-lookup-form').addEventListener('submit', functi
       html += '</div>';
       host.innerHTML = html;
     })
-    .catch(function () {
-      host.innerHTML = '<p>We could not complete the lookup right now. Please try again in a moment.</p>';
+    .catch(function (err) {
+      host.innerHTML = '<div class="flash-err" role="alert"><b>Something went wrong while loading your support ticket.</b> Please try again. If it keeps failing, contact support with the number you entered.<br><span class="small">' + String(err && err.message ? err.message : err).replace(/</g, '&lt;') + '</span></div>';
     });
 });
 </script>

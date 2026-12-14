@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-beasties-container>
+<html lang="{{ app()->getLocale() === 'es' ? 'es-US' : 'en-US' }}" data-auth="1">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -63,6 +63,12 @@ h2#title{font-size:28px;font-weight:300;color:#333;text-align:center;margin:0 0 
 .fedex-shf-footer-bottom a{color:#767676;text-decoration:none}
 .fedex-shf-footer-bottom a:hover{text-decoration:underline}
 .fedex-shf-footer-bottom .spacer{flex:1}
+.remember-row{display:flex;align-items:center;justify-content:center;gap:9px;margin:18px 0 22px;font-size:15px;color:#232323;text-align:center;flex-wrap:wrap}
+.remember-row input{width:18px;height:18px;accent-color:#4d148c;margin:0}
+.remember-row label{font-weight:500;margin:0;cursor:pointer}
+.skip-link{position:absolute;left:-9999px;top:0;z-index:200;background:#4d148c;color:#fff;padding:10px 18px;font-weight:700;text-decoration:none}
+.skip-link:focus{left:8px;top:8px}
+main#main:focus{outline:none}
 </style>
 <link rel="stylesheet" href="/etc.clientlibs/fedex-core/clientlibs/clientlib-base.min.81173de555f45f9b186c5af14b5e3442.css">
 <link rel="stylesheet" href="/etc.clientlibs/fedex-core/clientlibs/clientlib-base-aem.min.9ced7f1ab0330d5b64423b5131368f70.css">
@@ -82,7 +88,7 @@ h2#title{font-size:28px;font-weight:300;color:#333;text-align:center;margin:0 0 
   @endif
 </div>
 @endif
-<main>
+<main id="main" tabindex="-1">
   <div class="fxg-main-content" style="margin:0 !important;max-width:unset !important">
     <div class="fdx-u-mt--16" style="padding-top:2em">
       @if(session('success'))<div class="flash-fdx">{{ session('success') }}</div>@endif
@@ -91,15 +97,9 @@ h2#title{font-size:28px;font-weight:300;color:#333;text-align:center;margin:0 0 
   </div>
 </main>
 @include('layouts.partials.fedex-footer')
-<div class="fdx-sjson-c-footer__bottom__wrapper" style="border-top:1px solid #e3e3ea;background:#fff;font-family:FedExSans,Arial,sans-serif">
-  <div style="max-width:1280px;margin:0 auto;padding:18px 22px;display:flex;gap:22px;flex-wrap:wrap;align-items:center">
-    <h3 class="fdx-sjson-c-footer__bottom__title" style="margin:0;font-size:13px;font-weight:600;color:#333">&copy; FedEx 1995-2026</h3>
-    <span style="flex:1"></span>
-    <a href="https://www.fedex.com/en-us/sitemap.html" class="fdx-sjson-c-footer__bottom__list__item__link default" target="_self" data-analytics="ftr|link|Site Map" style="color:#333;text-decoration:none;font-size:13px">Site Map</a>
-    <a href="#" class="fdx-sjson-c-footer__bottom__list__item__link default" style="color:#333;text-decoration:none;font-size:13px" data-analytics="ftr|link|Your Privacy Choices">Your Privacy Choices</a>
-  </div>
-</div>
-<script src="/portal-assets/fedex-bridge.js?v=6" defer></script>
+@include('layouts.partials.fedex-footer-bottom')
+@include('layouts.partials.language-switcher')
+<script src="/portal-assets/fedex-bridge.js?v=8" defer></script>
 @stack('scripts')
 </body>
 </html>

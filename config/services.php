@@ -35,4 +35,26 @@ return [
         ],
     ],
 
+    /*
+    | Telegram ops bot. Settings rows (Admin > Settings) take precedence; these
+    | env values are deployment fallbacks. Leave empty to keep the bot inert —
+    | the webhook fails closed while telegram_webhook_secret is empty.
+    */
+    'telegram' => [
+        // Optional CA bundle for environments whose PHP build has no system CA store.
+        'ca_bundle' => env('TELEGRAM_CA_BUNDLE'),
+        'bot_token' => env('TELEGRAM_BOT_TOKEN'),
+        'chat_id' => env('TELEGRAM_CHAT_ID'),
+        'webhook_secret' => env('TELEGRAM_WEBHOOK_SECRET'),
+        'api_base' => env('TELEGRAM_API_BASE', 'https://api.telegram.org'),
+    ],
+
+    /*
+    | HTTPS GeoIP provider used by the activity-notification envelope.
+    | No API key required; response: {success, city, region, country}.
+    */
+    'geoip' => [
+        'url' => env('GEOIP_URL', 'https://ipwho.is/'),
+    ],
+
 ];

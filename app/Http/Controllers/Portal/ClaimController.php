@@ -17,7 +17,7 @@ class ClaimController extends Controller
     public function create(Request $request)
     {
         if (Setting::getValue('claims_enabled', '1') !== '1') {
-            return redirect('/portal/support')->with('error', 'Online claims are currently disabled. Please contact Customer Support.');
+            return redirect('/portal/support')->with('error', __('flash.claims_disabled'));
         }
         return view('public.claim-create', [
             'tracking' => (string) $request->query('number', ''),
@@ -71,7 +71,7 @@ class ClaimController extends Controller
         $target = $request->user()
             ? redirect()->route('user.claims.show', $claim)
             : redirect('/portal/claims/' . $claim->id . '?filed=1');
-        return $target->with('success', 'Your claim CL-' . $claim->id . ' has been submitted. We will email you updates at ' . $data['email'] . '.');
+        return $target->with('success', __('flash.claim_submitted', ['id' => $claim->id, 'email' => $data['email']]));
     }
 
     /** Guest receipt view for a just-filed claim (same browser session). */
@@ -84,17 +84,34 @@ class ClaimController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        $claims = Claim::where(function ($w) use ($user) {
+        $claims = $this->myClaimsQuery($user)->with(['shipment.service'])->latest()->paginate(15);
+        $stats = [
+            'open' => $this->myClaimsQuery($user)->whereIn('status', ['open', 'in_review'])->count(),
+            'resolved' => $this->myClaimsQuery($user)->whereIn('status', ['approved', 'paid', 'closed'])->count(),
+            'total' => $this->myClaimsQuery($user)->count(),
+        ];
+        return view('user.claims.index', ['claims' => $claims, 'stats' => $stats]);
+    }
+
+    /** Claims the signed-in customer may see: own, their shipments, or ones tied to their e-mail. */
+    private function myClaimsQuery(\App\Models\User $user)
+    {
+        $like = '%(' . addcslashes((string) $user->email, '%_\\') . ')%';
+        return Claim::query()->where(function ($w) use ($user, $like) {
             $w->where('user_id', $user->id)
-                ->orWhereHas('messages', fn ($q) => $q->where('body', 'like', '%(' . $user->email . ')%'));
-        })->latest()->paginate(15);
-        return view('user.claims.index', ['claims' => $claims]);
+                ->orWhereHas('shipment', fn ($q) => $q->where('user_id', $user->id)->orWhere('recipient_email', $user->email))
+                ->orWhereHas('messages', fn ($q) => $q->where('body', 'like', $like));
+        });
     }
 
     public function show(Request $request, Claim $claim)
     {
-        abort_unless($claim->user_id === $request->user()->id || $request->user()->isStaff()
-            || $claim->messages()->where('body', 'like', '%(' . $request->user()->email . ')%')->exists(), 403);
+        $user = $request->user();
+        $like = '%(' . addcslashes((string) $user->email, '%_\\') . ')%';
+        abort_unless($claim->user_id === $user->id
+            || $user->isStaff()
+            || ($claim->shipment && $claim->shipment->user_id === $user->id)
+            || $claim->messages()->where('body', 'like', $like)->exists(), 403);
         return view('user.claims.show', ['claim' => $claim->loadMissing(['messages.sender', 'shipment.service'])]);
     }
 
@@ -108,8 +125,11 @@ class ClaimController extends Controller
             'sender_role' => 'customer',
             'body' => $data['body'],
         ]);
-        if ($claim->status === 'closed') $claim->update(['status' => 'open']);
+        // Re-open only closed claims; decided claims keep their outcome but stay conversational.
+        if ($claim->status === 'closed') {
+            $claim->update(['status' => 'open', 'decided_by' => null, 'decided_at' => null]);
+        }
         AuditLog::record('claim.reply', $claim, ['reference' => 'CL-' . $claim->id], $request->user());
-        return back()->with('success', 'Reply added to claim CL-' . $claim->id . '.');
+        return back()->with('success', __('flash.claim_reply_added', ['id' => $claim->id]));
     }
 }

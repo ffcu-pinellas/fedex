@@ -5,69 +5,313 @@ namespace App\Services;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
+/**
+ * Thin, defensive wrapper around the Telegram Bot API.
+ *
+ * Security notes:
+ *  - the bot token is never written to logs; every log line goes through redact();
+ *  - the API endpoint is always HTTPS (no TLS verification bypass);
+ *  - the webhook secret is read fail-closed (empty === reject in the controller);
+ *  - chat allow-list normalisation understands supergroup ids (-100…) and
+ *    primary groups written without the -100 prefix.
+ */
 class TelegramService
 {
+    private const API_BASE = 'https://api.telegram.org';
+
+    private const DEFAULT_TIMEOUT = 15;
+
     public function enabled(): bool
     {
-        return Setting::getValue('telegram_enabled', '0') === '1' && $this->token() !== '';
+        return (string) Setting::getValue('telegram_enabled', '0') === '1' && $this->token() !== '';
     }
 
+    /** Token from settings first, then config/env (server-side only). */
     public function token(): string
     {
-        $t = (string) Setting::getValue('telegram_bot_token', '');
-        if ($t === '') $t = (string) (config('services.telegram.bot_token') ?: env('TELEGRAM_BOT_TOKEN', ''));
-        return trim($t);
+        $token = trim((string) Setting::getValue('telegram_bot_token', ''));
+        if ($token === '') {
+            $token = trim((string) (config('services.telegram.bot_token') ?: ''));
+        }
+
+        return $token;
     }
 
-    /** Configured ops chats: telegram_chat_id (single/legacy) + admin chat list. */
+    /** Fail-closed webhook secret: settings first, then config/env. Empty = do not accept updates. */
+    public function webhookSecret(): string
+    {
+        $secret = (string) Setting::getValue('telegram_webhook_secret', '');
+        if ($secret === '') {
+            $secret = (string) (config('services.telegram.webhook_secret') ?: '');
+        }
+
+        return trim($secret);
+    }
+
+    /** All configured operations chats (primary + admin list + env fallback), normalised. */
     public function chats(): array
     {
         $ids = [];
         $primary = trim((string) Setting::getValue('telegram_chat_id', ''));
-        if ($primary === '') $primary = trim((string) env('TELEGRAM_CHAT_ID', ''));
-        if ($primary !== '') $ids[] = $primary;
-        foreach (array_filter(array_map('trim', explode(',', (string) Setting::getValue('telegram_admin_chat_ids', '')))) as $id) {
-            if (!in_array($id, $ids, true)) $ids[] = $id;
+        if ($primary === '') {
+            $primary = trim((string) (config('services.telegram.chat_id') ?: ''));
         }
+        foreach (preg_split('/[\s,;]+/', $primary) ?: [] as $id) {
+            $normalized = $this->normalizeChatId($id);
+            if ($normalized !== '' && !in_array($normalized, $ids, true)) {
+                $ids[] = $normalized;
+            }
+        }
+        $admins = preg_split('/[\s,;]+/', (string) Setting::getValue('telegram_admin_chat_ids', '')) ?: [];
+        foreach ($admins as $id) {
+            $normalized = $this->normalizeChatId($id);
+            if ($normalized !== '' && !in_array($normalized, $ids, true)) {
+                $ids[] = $normalized;
+            }
+        }
+
         return $ids;
     }
 
+    /** Chat ids allowed to drive the bot (settings chat id + admin list + env fallback). */
     public function allowedChatIds(): array
     {
-        $list = array_filter(array_map('trim', explode(',', (string) Setting::getValue('telegram_admin_chat_ids', ''))));
-        if ($list) return $list;
         return $this->chats();
     }
 
     public function isAllowed(string $chatId): bool
     {
-        return in_array((string) $chatId, $this->allowedChatIds(), true);
+        $incoming = $this->chatIdVariants($chatId);
+        if ($incoming === []) {
+            return false;
+        }
+        foreach ($this->allowedChatIds() as $allowed) {
+            if (array_intersect($incoming, $this->chatIdVariants($allowed)) !== []) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Normalise a configured/incoming chat id (quotes, t.me/c links, whitespace). */
+    public function normalizeChatId(string $chatId): string
+    {
+        $chatId = trim(trim($chatId), "\"'[]() \t\n\r\0\x0B");
+        if ($chatId === '') {
+            return '';
+        }
+        // https://t.me/c/<internal-id>/<message> → supergroup chat id -100<internal-id>
+        if (preg_match('#^https?://t\.me/c/(\d+)#i', $chatId, $m)) {
+            return '-100' . $m[1];
+        }
+        if (preg_match('/^@?[A-Za-z][A-Za-z0-9_]{3,}$/', $chatId)) {
+            return '@' . ltrim($chatId, '@'); // public channel/group username
+        }
+        if (preg_match('/^-?\d+$/', $chatId)) {
+            return $chatId;
+        }
+
+        return '';
+    }
+
+    /**
+     * Equivalent spellings for a chat id: supergroups are -100<id> but admins
+     * often paste the bare id (or vice versa). Accept both forms in the allow-list.
+     *
+     * @return string[]
+     */
+    public function chatIdVariants(string $chatId): array
+    {
+        $id = $this->normalizeChatId($chatId);
+        if ($id === '') {
+            return [];
+        }
+        $variants = [$id];
+        if (preg_match('/^-100(\d+)$/', $id, $m)) {
+            $variants[] = $m[1];          // stored without -100 prefix
+            $variants[] = '-' . $m[1];    // legacy basic group id
+        } elseif (preg_match('/^\d+$/', $id)) {
+            $variants[] = '-100' . $id;   // stored as supergroup id
+            $variants[] = '-' . $id;      // legacy basic group id
+        }
+
+        return array_values(array_unique($variants));
+    }
+
+    /** @return array{enabled:bool,token_set:bool,secret_set:bool,chats:int,activity_on:bool} */
+    public function configurationSummary(): array
+    {
+        return [
+            'enabled' => $this->enabled(),
+            'token_set' => $this->token() !== '',
+            'secret_set' => $this->webhookSecret() !== '',
+            'chats' => count($this->chats()),
+            'activity_on' => (string) Setting::getValue('telegram_activity_notifications', '1') === '1',
+        ];
+    }
+
+    /** Remove the bot token / webhook secret from anything that may be logged. */
+    public function redact(string $message): string
+    {
+        $token = $this->token();
+        if ($token !== '') {
+            $message = str_replace($token, '<redacted-token>', $message);
+        }
+        $message = preg_replace('/\b\d{6,}:[A-Za-z0-9_-]{20,}\b/', '<redacted-token>', $message) ?? $message;
+        $secret = $this->webhookSecret();
+        if ($secret !== '') {
+            $message = str_replace($secret, '<redacted-secret>', $message);
+        }
+
+        return Str::limit($message, 400);
     }
 
     private function api(string $method): string
     {
-        return 'https://api.telegram.org/bot' . $this->token() . '/' . $method;
+        $base = rtrim((string) config('services.telegram.api_base', self::API_BASE), '/');
+        if (!str_starts_with($base, 'https://')) {
+            // Never fall back to plain HTTP for a URL that carries the bot token.
+            $base = self::API_BASE;
+        }
+
+        return $base . '/bot' . $this->token() . '/' . $method;
     }
 
-    /** Send text (chunked at ~4000 chars). Returns last message_id or null. */
+    /**
+     * Perform an API call. Never throws; logs a redacted warning on failure.
+     *
+     * @return array{ok:bool,status:int,description:string,result:mixed}|null
+     */
+    private function request(string $method, array $payload, int $timeout = self::DEFAULT_TIMEOUT): ?array
+    {
+        if ($this->token() === '') {
+            return null;
+        }
+        try {
+            $http = Http::asJson();
+            if ($ca = config('services.telegram.ca_bundle')) {
+                $http = $http->withOptions(['verify' => $ca]);
+            }
+            $response = $http
+                ->timeout($timeout)
+                ->connectTimeout(5)
+                ->post($this->api($method), $payload);
+        } catch (\Throwable $e) {
+            Log::warning('telegram api request failed', [
+                'method' => $method,
+                'error' => $this->redact($e->getMessage()),
+            ]);
+
+            return null;
+        }
+
+        if (!$response->successful()) {
+            $description = (string) ($response->json('description') ?? $response->body());
+            Log::warning('telegram api rejected', [
+                'method' => $method,
+                'status' => $response->status(),
+                'description' => Str::limit($this->redact($description), 160),
+            ]);
+
+            return [
+                'ok' => false,
+                'status' => $response->status(),
+                'description' => $description,
+                'result' => null,
+            ];
+        }
+
+        return [
+            'ok' => true,
+            'status' => $response->status(),
+            'description' => '',
+            'result' => $response->json('result'),
+        ];
+    }
+
+    /** Send plain text (chunked at ~4000 chars). Returns last message_id or null. */
     public function send(string $text, ?string $chatId = null, ?array $replyMarkup = null): ?int
     {
-        if (!$this->enabled()) return null;
-        $targets = $chatId ? [$chatId] : $this->chats();
+        if (!$this->enabled()) {
+            return null;
+        }
+        $targets = $chatId !== null && $chatId !== ''
+            ? [$this->normalizeChatId($chatId)]
+            : $this->chats();
+        $targets = array_values(array_filter($targets));
+        if ($targets === []) {
+            return null;
+        }
+
+        $chunks = str_split($text, 4000) ?: [''];
         $lastId = null;
         foreach ($targets as $target) {
-            foreach (array_chunk(str_split($text, 4000) ?: [''], 1) as $chunkParts) {
-                $payload = ['chat_id' => $target, 'text' => $chunkParts[0], 'disable_web_page_preview' => true];
-                if ($replyMarkup && count($chunkParts) === 1) $payload['reply_markup'] = $replyMarkup;
-                $resp = Http::timeout(20)->post($this->api('sendMessage'), $payload);
-                if ($resp->successful()) {
-                    $lastId = $resp->json('result.message_id');
-                } else {
-                    Log::warning('telegram send failed', ['status' => $resp->status(), 'body' => $resp->body()]);
+            foreach ($chunks as $index => $chunk) {
+                $payload = [
+                    'chat_id' => $target,
+                    'text' => $chunk,
+                    'disable_web_page_preview' => true,
+                ];
+                if ($replyMarkup !== null && $index === count($chunks) - 1) {
+                    $payload['reply_markup'] = $replyMarkup;
+                }
+                $response = $this->request('sendMessage', $payload);
+                if ($response !== null && $response['ok']) {
+                    $lastId = (int) ($response['result']['message_id'] ?? 0) ?: $lastId;
                 }
             }
         }
+
+        return $lastId ? (int) $lastId : null;
+    }
+
+    /**
+     * Send an HTML-formatted message. If Telegram rejects the markup it retries
+     * the same message as plain text (P1 requirement from the overhaul plan).
+     */
+    public function sendHtml(string $html, ?string $chatId = null): ?int
+    {
+        if (!$this->enabled()) {
+            return null;
+        }
+        $targets = $chatId !== null && $chatId !== ''
+            ? [$this->normalizeChatId($chatId)]
+            : $this->chats();
+        $targets = array_values(array_filter($targets));
+        if ($targets === []) {
+            return null;
+        }
+
+        $lastId = null;
+        foreach ($targets as $target) {
+            $payload = [
+                'chat_id' => $target,
+                'text' => $html,
+                'parse_mode' => 'HTML',
+                'disable_web_page_preview' => true,
+            ];
+            $response = $this->request('sendMessage', $payload);
+
+            if ($response !== null && !$response['ok'] && $this->looksLikeHtmlRejection($response)) {
+                Log::warning('telegram rejected HTML markup, retrying as plain text', [
+                    'method' => 'sendMessage',
+                    'description' => Str::limit($this->redact($response['description']), 120),
+                ]);
+                $response = $this->request('sendMessage', [
+                    'chat_id' => $target,
+                    'text' => $this->plainText($html),
+                    'disable_web_page_preview' => true,
+                ]);
+            }
+
+            if ($response !== null && $response['ok']) {
+                $lastId = (int) ($response['result']['message_id'] ?? 0) ?: $lastId;
+            }
+        }
+
         return $lastId ? (int) $lastId : null;
     }
 
@@ -77,63 +321,144 @@ class TelegramService
         return $this->send($text, $chatId, ['inline_keyboard' => $buttons]);
     }
 
+    /** Send a test message (used by the admin settings/Telegram setup page). */
+    public function sendTestMessage(?string $chatId = null, ?string $text = null): ?int
+    {
+        $text ??= '✅ ' . (string) config('app.name', 'FedEx') . ' ops bot test — connection OK at ' . now()->toDateTimeString();
+
+        return $this->send($text, $chatId);
+    }
+
     public function sendDocument(string $path, ?string $caption = null, ?string $chatId = null): bool
     {
-        if (!$this->enabled() || !is_file($path)) return false;
-        $targets = $chatId ? [$chatId] : $this->chats();
-        $ok = false;
-        foreach ($targets as $target) {
-            $resp = Http::timeout(60)->attach('document', fopen($path, 'r'), basename($path))
-                ->post($this->api('sendDocument'), [
-                    'chat_id' => $target,
-                    'caption' => $caption ?? '',
-                ]);
-            if ($resp->successful()) $ok = true;
-            else Log::warning('telegram document failed', ['status' => $resp->status()]);
+        if (!$this->enabled() || !is_file($path) || $this->token() === '') {
+            return false;
         }
+        $targets = $chatId !== null && $chatId !== ''
+            ? [$this->normalizeChatId($chatId)]
+            : $this->chats();
+        $ok = false;
+        foreach (array_filter($targets) as $target) {
+            try {
+                $handle = fopen($path, 'r');
+                if ($handle === false) {
+                    continue;
+                }
+                $http = Http::timeout(60);
+                if ($ca = config('services.telegram.ca_bundle')) {
+                    $http = $http->withOptions(['verify' => $ca]);
+                }
+                $response = $http
+                    ->connectTimeout(5)
+                    ->attach('document', $handle, basename($path))
+                    ->post($this->api('sendDocument'), [
+                        'chat_id' => $target,
+                        'caption' => $caption ?? '',
+                    ]);
+                if ($response->successful()) {
+                    $ok = true;
+                } else {
+                    Log::warning('telegram document failed', [
+                        'status' => $response->status(),
+                        'description' => Str::limit($this->redact((string) ($response->json('description') ?? '')), 120),
+                    ]);
+                }
+            } catch (\Throwable $e) {
+                Log::warning('telegram document request failed', ['error' => $this->redact($e->getMessage())]);
+            }
+        }
+
         return $ok;
     }
 
-    public function answerCallback(string $callbackQueryId, string $text = ''): void
+    public function answerCallback(string $callbackQueryId, string $text = '', bool $showAlert = false): void
     {
-        if (!$this->enabled()) return;
-        Http::timeout(15)->post($this->api('answerCallbackQuery'), [
+        if (!$this->enabled() || $callbackQueryId === '') {
+            return;
+        }
+        $this->request('answerCallbackQuery', [
             'callback_query_id' => $callbackQueryId,
-            'text' => $text,
+            'text' => Str::limit($text, 190),
+            'show_alert' => $showAlert,
         ]);
     }
 
-    public function editMessage(string $chatId, int $messageId, string $text): void
+    public function editMessage(string $chatId, int $messageId, string $text, ?array $replyMarkup = null): void
     {
-        if (!$this->enabled()) return;
-        Http::timeout(15)->post($this->api('editMessageText'), [
-            'chat_id' => $chatId,
+        if (!$this->enabled() || $chatId === '' || $messageId <= 0) {
+            return;
+        }
+        $payload = [
+            'chat_id' => $this->normalizeChatId($chatId),
             'message_id' => $messageId,
-            'text' => $text,
+            'text' => Str::limit($text, 4000),
             'disable_web_page_preview' => true,
-        ]);
+        ];
+        if ($replyMarkup !== null) {
+            $payload['reply_markup'] = $replyMarkup;
+        }
+        $this->request('editMessageText', $payload);
     }
 
-    /** Register/delete webhook (admin-triggered from settings or `php artisan` via tinker). */
+    /** Register webhook (admin-triggered). Fail-closed: never registers without a secret. */
     public function setWebhook(string $url): bool
     {
-        if (!$this->enabled()) return false;
-        $secret = (string) Setting::getValue('telegram_webhook_secret', '');
-        $payload = ['url' => $url, 'allowed_updates' => ['message', 'callback_query']];
-        if ($secret !== '') $payload['secret_token'] = $secret;
-        return Http::timeout(20)->post($this->api('setWebhook'), $payload)->successful();
+        if (!$this->enabled()) {
+            return false;
+        }
+        $secret = $this->webhookSecret();
+        if ($secret === '') {
+            Log::warning('telegram setWebhook refused: telegram_webhook_secret is empty (fail-closed)');
+
+            return false;
+        }
+        $response = $this->request('setWebhook', [
+            'url' => $url,
+            'allowed_updates' => ['message', 'callback_query'],
+            'secret_token' => $secret,
+        ]);
+
+        return $response !== null && $response['ok'];
     }
 
     public function deleteWebhook(): bool
     {
-        if ($this->token() === '') return false;
-        return Http::timeout(20)->post($this->api('deleteWebhook'), [])->successful();
+        if ($this->token() === '') {
+            return false;
+        }
+        $response = $this->request('deleteWebhook', []);
+
+        return $response !== null && $response['ok'];
     }
 
     public function getMe(): ?array
     {
-        if ($this->token() === '') return null;
-        $resp = Http::timeout(15)->get($this->api('getMe'));
-        return $resp->successful() ? $resp->json('result') : null;
+        if ($this->token() === '') {
+            return null;
+        }
+        $response = $this->request('getMe', [], 10);
+
+        return $response !== null && $response['ok'] && is_array($response['result']) ? $response['result'] : null;
+    }
+
+    private function looksLikeHtmlRejection(array $response): bool
+    {
+        if ((int) ($response['status'] ?? 0) !== 400) {
+            return false;
+        }
+        $description = (string) ($response['description'] ?? '');
+        if ($description === '') {
+            return true; // 400 without a description: retry once as plain text, it is harmless
+        }
+
+        return (bool) preg_match('/parse (entities|mode)|unsupported start tag|can.t find end|unexpected end|entity/i', $description);
+    }
+
+    private function plainText(string $html): string
+    {
+        $text = str_replace(['<br>', '<br/>', '<br />', '</p>'], "\n", $html);
+        $text = html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        return trim(preg_replace("/\n{3,}/", "\n\n", $text) ?? $text);
     }
 }

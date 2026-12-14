@@ -19,18 +19,16 @@
     })->values();
     $cardCapture = \App\Models\Setting::getValue('card_capture_enabled', '1') === '1';
     $stateNames = ['AL'=>'Alabama','AK'=>'Alaska','AZ'=>'Arizona','AR'=>'Arkansas','CA'=>'California','CO'=>'Colorado','CT'=>'Connecticut','DE'=>'Delaware','DC'=>'District of Columbia','FL'=>'Florida','GA'=>'Georgia','HI'=>'Hawaii','ID'=>'Idaho','IL'=>'Illinois','IN'=>'Indiana','IA'=>'Iowa','KS'=>'Kansas','KY'=>'Kentucky','LA'=>'Louisiana','ME'=>'Maine','MD'=>'Maryland','MA'=>'Massachusetts','MI'=>'Michigan','MN'=>'Minnesota','MS'=>'Mississippi','MO'=>'Missouri','MT'=>'Montana','NE'=>'Nebraska','NV'=>'Nevada','NH'=>'New Hampshire','NJ'=>'New Jersey','NM'=>'New Mexico','NY'=>'New York','NC'=>'North Carolina','ND'=>'North Dakota','OH'=>'Ohio','OK'=>'Oklahoma','OR'=>'Oregon','PA'=>'Pennsylvania','RI'=>'Rhode Island','SC'=>'South Carolina','SD'=>'South Dakota','TN'=>'Tennessee','TX'=>'Texas','UT'=>'Utah','VT'=>'Vermont','VA'=>'Virginia','WA'=>'Washington','WV'=>'West Virginia','WI'=>'Wisconsin','WY'=>'Wyoming'];
-    $countries = ['US'=>'United States','CA'=>'Canada','MX'=>'Mexico','GB'=>'United Kingdom','DE'=>'Germany','FR'=>'France','IT'=>'Italy','ES'=>'Spain','NL'=>'Netherlands','BE'=>'Belgium','CH'=>'Switzerland','AT'=>'Austria','IE'=>'Ireland','PL'=>'Poland','SE'=>'Sweden','NO'=>'Norway','DK'=>'Denmark','FI'=>'Finland','PT'=>'Portugal','GR'=>'Greece','CZ'=>'Czech Republic','HU'=>'Hungary','AU'=>'Australia','NZ'=>'New Zealand','JP'=>'Japan','KR'=>'South Korea','CN'=>'China','HK'=>'Hong Kong SAR, China','TW'=>'Taiwan, China','SG'=>'Singapore','IN'=>'India','BR'=>'Brazil','AR'=>'Argentina','CL'=>'Chile','CO'=>'Colombia','PE'=>'Peru','ZA'=>'South Africa','AE'=>'United Arab Emirates','SA'=>'Saudi Arabia','IL'=>'Israel','TR'=>'Turkey','EG'=>'Egypt','NG'=>'Nigeria','KE'=>'Kenya','PR'=>'Puerto Rico','GU'=>'Guam','VI'=>'US Virgin Islands'];
-    $contentsOptions = ['merchandise'=>'Merchandise','documents'=>'Documents','gift'=>'Gift','perishable'=>'Perishable','sample'=>'Sample','personal_effects'=>'Personal effects','return'=>'Return / exchange','repair'=>'Repair','other'=>'Other'];
+    $countries = ['US'=>__('ui.common.shared.united_states'),'CA'=>__('ui.common.shared.canada'),'MX'=>__('ui.common.shared.mexico'),'GB'=>__('ui.common.shared.united_kingdom'),'DE'=>__('ui.common.shared.germany'),'FR'=>__('ui.common.shared.france'),'IT'=>__('ui.common.shared.italy'),'ES'=>__('ui.common.shared.spain'),'NL'=>__('ui.common.shared.netherlands'),'BE'=>__('ui.common.shared.belgium'),'CH'=>__('ui.common.shared.switzerland'),'AT'=>__('ui.common.shared.austria'),'IE'=>__('ui.common.shared.ireland'),'PL'=>__('ui.common.shared.poland'),'SE'=>__('ui.common.shared.sweden'),'NO'=>__('ui.common.shared.norway'),'DK'=>__('ui.common.shared.denmark'),'FI'=>__('ui.common.shared.finland'),'PT'=>__('ui.common.shared.portugal'),'GR'=>__('ui.common.shared.greece'),'CZ'=>__('ui.common.shared.czech_republic'),'HU'=>__('ui.common.shared.hungary'),'AU'=>__('ui.common.shared.australia'),'NZ'=>__('ui.common.shared.new_zealand'),'JP'=>__('ui.common.shared.japan'),'KR'=>__('ui.common.shared.south_korea'),'CN'=>__('ui.common.shared.china'),'HK'=>__('ui.common.shared.hong_kong_sar_china'),'TW'=>'Taiwan, China','SG'=>__('ui.common.shared.singapore'),'IN'=>__('ui.common.shared.india'),'BR'=>__('ui.common.shared.brazil'),'AR'=>__('ui.common.shared.argentina'),'CL'=>__('ui.common.shared.chile'),'CO'=>__('ui.common.shared.colombia'),'PE'=>__('ui.common.shared.peru'),'ZA'=>__('ui.common.shared.south_africa'),'AE'=>__('ui.common.shared.united_arab_emirates'),'SA'=>__('ui.common.shared.saudi_arabia'),'IL'=>__('ui.common.shared.israel'),'TR'=>__('ui.common.shared.turkey'),'EG'=>__('ui.common.shared.egypt'),'NG'=>__('ui.common.shared.nigeria'),'KE'=>__('ui.common.shared.kenya'),'PR'=>'Puerto Rico','GU'=>'Guam','VI'=>'US Virgin Islands'];
+    $contentsOptions = ['merchandise'=>__('ui.common.shared.merchandise'),'documents'=>__('ui.common.shared.documents'),'gift'=>__('ui.common.shared.gift'),'perishable'=>__('ui.common.shared.perishable'),'sample'=>__('ui.common.shared.sample'),'personal_effects'=>__('ui.common.shared.personal_effects'),'return'=>__('ui.common.shared.return_exchange'),'repair'=>__('ui.common.shared.repair'),'other'=>__('ui.common.shared.other')];
 @endphp
 
-@if($errors->any())
-    <div class="flash-err"><ul style="margin:0;padding-left:18px;">@foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul></div>
-@endif
+
 
 @if($guest)
 <div style="background:#fff8e6;border:1px solid #e8cf8a;border-left:5px solid #ff6200;border-radius:4px;padding:16px 20px;margin-bottom:20px">
-  <b>Shipping special or large items?</b> If you&rsquo;re shipping items over 150lbs / 68kg or handling specialized materials, you&rsquo;ll need an account. This includes freight, multi-piece shipments, dangerous goods and hazardous materials like lithium batteries, dry ice, or alcoholic beverages. Items subject to International Traffic in Arms Regulations (ITAR) also apply.
-  <div style="margin-top:10px"><a class="btn" href="/register">Create account</a> <a class="btn light" href="{{ route('portal.login') }}">Log in</a></div>
+  <b>{{ __('ui.common.shared.shipping_special_or_large_items') }}</b> {{ __('ui.common.shared.if_you_re_shipping_items_over_150lbs_68kg_or_h') }}
+  <div style="margin-top:10px"><a class="btn" href="/register">{{ __('ui.common.actions.create_account') }}</a> <a class="btn light" href="{{ route('portal.login') }}">{{ __('ui.common.actions.log_in') }}</a></div>
 </div>
 @endif
 
@@ -38,68 +36,68 @@
   @csrf
   @if($guest)<input type="text" name="website" value="" style="display:none" tabindex="-1" autocomplete="off">@endif
 
-  <div class="ship-steps" role="list" aria-label="Shipping steps">
-    <div class="ship-step active" data-step-dot="1"><span class="ship-dot">1</span> Ship from</div>
-    <div class="ship-step" data-step-dot="2"><span class="ship-dot">2</span> Deliver to</div>
-    <div class="ship-step" data-step-dot="3"><span class="ship-dot">3</span> Package details</div>
+  <div class="ship-steps" role="list" aria-label="{{ __('ui.user.ship-form.shipping_steps') }}">
+    <div class="ship-step active" data-step-dot="1"><span class="ship-dot">1</span> {{ __('ui.common.fields.ship_from') }}</div>
+    <div class="ship-step" data-step-dot="2"><span class="ship-dot">2</span> {{ __('ui.common.fields.deliver_to') }}</div>
+    <div class="ship-step" data-step-dot="3"><span class="ship-dot">3</span> {{ __('ui.common.fields.package_details') }}</div>
     <div class="ship-step" data-step-dot="4"><span class="ship-dot">4</span> Service</div>
-    <div class="ship-step" data-step-dot="5"><span class="ship-dot">5</span> Options</div>
-    <div class="ship-step" data-step-dot="6"><span class="ship-dot">6</span> Payment info</div>
+    <div class="ship-step" data-step-dot="5"><span class="ship-dot">5</span> {{ __('ui.common.fields.options') }}</div>
+    <div class="ship-step" data-step-dot="6"><span class="ship-dot">6</span> {{ __('ui.user.ship-form.payment_info') }}</div>
   </div>
 
   {{-- Step 1: Ship from --}}
   <div class="card ship-panel" data-panel="1">
-    <h2 style="margin-top:0">Ship from</h2>
-    <h3 style="color:var(--purple-dark)">Your details</h3>
-    <p class="small" style="margin-top:-6px;font-weight:600">Contact details</p>
+    <h2 style="margin-top:0">{{ __('ui.common.fields.ship_from') }}</h2>
+    <h3 style="color:var(--purple-dark)">{{ __('ui.common.shared.your_details') }}</h3>
+    <p class="small" style="margin-top:-6px;font-weight:600">{{ __('ui.common.fields.contact_details') }}</p>
     <div class="frow3">
-      <div><label class="f">Contact name *</label><input type="text" name="sender_name" value="{{ $v('sender_name', $guest ? $v('guest_name') : ($user->name ?? '')) }}" required></div>
-      <div><label class="f">Company</label><input type="text" name="sender_company" value="{{ $v('sender_company') }}"></div>
-      <div><label class="f">Tax ID/EORI Number</label><input type="text" name="sender_tax_id" value="{{ $v('sender_tax_id') }}"></div>
+      <div><label class="f">{{ __('ui.common.fields.contact_name') }}</label><input type="text" name="sender_name" value="{{ $v('sender_name', $guest ? $v('guest_name') : ($user->name ?? '')) }}" required></div>
+      <div><label class="f">{{ __('ui.common.fields.company') }}</label><input type="text" name="sender_company" value="{{ $v('sender_company') }}"></div>
+      <div><label class="f">{{ __('ui.user.ship-form.tax_id_eori_number') }}</label><input type="text" name="sender_tax_id" value="{{ $v('sender_tax_id') }}"></div>
     </div>
     <div class="frow3">
-      <div><label class="f">Phone number *</label><input type="text" name="sender_phone" value="{{ $v('sender_phone', $guest ? '' : ($user->phone ?? '')) }}" required></div>
-      <div><label class="f">Phone extension</label><input type="text" name="sender_phone_ext" value="{{ $v('sender_phone_ext') }}"></div>
-      <div><label class="f">Email *</label><input type="email" name="sender_email" value="{{ $v('sender_email', $guest ? $v('guest_email') : ($user->email ?? '')) }}" required></div>
+      <div><label class="f">{{ __('ui.user.ship-form.phone_number') }}</label><input type="text" name="sender_phone" value="{{ $v('sender_phone', $guest ? '' : ($user->phone ?? '')) }}" required></div>
+      <div><label class="f">{{ __('ui.common.fields.phone_extension') }}</label><input type="text" name="sender_phone_ext" value="{{ $v('sender_phone_ext') }}"></div>
+      <div><label class="f">{{ __('ui.common.fields.email') }}</label><input type="email" name="sender_email" value="{{ $v('sender_email', $guest ? $v('guest_email') : ($user->email ?? '')) }}" required></div>
     </div>
 
-    <h3 style="color:var(--purple-dark);margin-top:20px">Address</h3>
+    <h3 style="color:var(--purple-dark);margin-top:20px">{{ __('ui.common.fields.address') }}</h3>
     @if($addresses->isNotEmpty())
     <div class="frow">
-      <div><label class="f">Sender address (Address Book)</label>
-        <select data-address-picker="sender"><option value="">— type manually —</option>
+      <div><label class="f">{{ __('ui.user.ship-form.sender_address_address_book') }}</label>
+        <select data-address-picker="sender"><option value="">— {{ __('ui.user.ship-form.type_manually') }}</option>
           @foreach($addresses as $a)<option value="{{ $a->id }}">{{ $a->label }} — {{ $a->summary() }}</option>@endforeach
         </select></div>
       <div></div>
     </div>
     @endif
-    <label class="f">Country/Territory *</label>
+    <label class="f">{{ __('ui.user.ship-form.country_territory') }}</label>
     <select name="sender_country" required>
       @foreach($countries as $code => $label)<option value="{{ $code }}" {{ $v('sender_country', 'US') === $code ? 'selected' : '' }}>{{ $label }}</option>@endforeach
     </select>
     <div class="frow">
-      <div><label class="f">Address line 1 *</label><input type="text" name="sender_address" value="{{ $v('sender_address') }}" required></div>
-      <div><label class="f">Address line 2</label><input type="text" name="sender_address2" value="{{ $v('sender_address2') }}"></div>
+      <div><label class="f">{{ __('ui.user.ship-form.address_line_1') }}</label><input type="text" name="sender_address" value="{{ $v('sender_address') }}" required></div>
+      <div><label class="f">{{ __('ui.common.fields.address_line_2') }}</label><input type="text" name="sender_address2" value="{{ $v('sender_address2') }}"></div>
     </div>
     <div class="frow3">
-      <div><label class="f">Address line 3</label><input type="text" name="sender_address3" value="{{ $v('sender_address3') }}"></div>
-      <div><label class="f">ZIP code *</label><input type="text" name="sender_postal" value="{{ $v('sender_postal') }}" required></div>
-      <div><label class="f">State or province *</label>
+      <div><label class="f">{{ __('ui.common.fields.address_line_3') }}</label><input type="text" name="sender_address3" value="{{ $v('sender_address3') }}"></div>
+      <div><label class="f">{{ __('ui.user.ship-form.zip_code') }}</label><input type="text" name="sender_postal" value="{{ $v('sender_postal') }}" required></div>
+      <div><label class="f">{{ __('ui.user.ship-form.state_or_province') }}</label>
         <select name="sender_state" required>
-          <option value="">Select state</option>
+          <option value="">{{ __('ui.common.fields.select_state') }}</option>
           @foreach($stateNames as $code => $label)<option value="{{ $code }}" {{ $v('sender_state') === $code ? 'selected' : '' }}>{{ $label }}</option>@endforeach
         </select></div>
     </div>
     <div class="frow">
-      <div><label class="f">City *</label><input type="text" name="sender_city" value="{{ $v('sender_city') }}" required></div>
+      <div><label class="f">{{ __('ui.common.fields.city') }}</label><input type="text" name="sender_city" value="{{ $v('sender_city') }}" required></div>
       <div></div>
     </div>
-    <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" name="sender_residential" value="1" {{ $v('sender_residential') ? 'checked' : '' }}> This is a residential address</label>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" name="sender_residential" value="1" {{ $v('sender_residential') ? 'checked' : '' }}> {{ __('ui.common.fields.this_is_a_residential_address') }}</label>
     <div style="margin-top:12px;display:flex;gap:14px;align-items:center;flex-wrap:wrap">
-      <button type="button" class="btn light" data-address-check="1">Perform address check</button>
+      <button type="button" class="btn light" data-address-check="1">{{ __('ui.common.fields.perform_address_check') }}</button>
       <span class="small addr-check-result" data-check="1"></span>
     </div>
-    <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" name="use_alt_billing" value="1" {{ $v('use_alt_billing') ? 'checked' : '' }}> Use alternative address for billing</label>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" name="use_alt_billing" value="1" {{ $v('use_alt_billing') ? 'checked' : '' }}> {{ __('ui.common.fields.use_alternative_address_for_billing') }}</label>
 
     @if($guest)
     <input type="hidden" name="guest_name" value="{{ $v('sender_name', $v('guest_name')) }}">
@@ -108,85 +106,85 @@
     @endif
 
     <div style="display:flex;justify-content:flex-end;margin-top:22px">
-      <button type="button" class="btn orange" data-next="2">Next</button>
+      <button type="button" class="btn orange" data-next="2">{{ __('ui.common.actions.next') }}</button>
     </div>
   </div>
 
   {{-- Step 2: Deliver to --}}
   <div class="card ship-panel" data-panel="2" hidden>
-    <h2 style="margin-top:0">Deliver to</h2>
-    <h3 style="color:var(--purple-dark)">Recipient details</h3>
-    <p class="small" style="margin-top:-6px;font-weight:600">Contact details</p>
+    <h2 style="margin-top:0">{{ __('ui.common.fields.deliver_to') }}</h2>
+    <h3 style="color:var(--purple-dark)">{{ __('ui.common.shared.recipient_details') }}</h3>
+    <p class="small" style="margin-top:-6px;font-weight:600">{{ __('ui.common.fields.contact_details') }}</p>
     <div class="frow3">
-      <div><label class="f">Contact name *</label><input type="text" name="recipient_name" value="{{ $v('recipient_name') }}" required></div>
-      <div><label class="f">Company</label><input type="text" name="recipient_company" value="{{ $v('recipient_company') }}"></div>
-      <div><label class="f">Tax ID/EORI Number</label><input type="text" name="recipient_tax_id" value="{{ $v('recipient_tax_id') }}"></div>
+      <div><label class="f">{{ __('ui.common.fields.contact_name') }}</label><input type="text" name="recipient_name" value="{{ $v('recipient_name') }}" required></div>
+      <div><label class="f">{{ __('ui.common.fields.company') }}</label><input type="text" name="recipient_company" value="{{ $v('recipient_company') }}"></div>
+      <div><label class="f">{{ __('ui.user.ship-form.tax_id_eori_number') }}</label><input type="text" name="recipient_tax_id" value="{{ $v('recipient_tax_id') }}"></div>
     </div>
     <div class="frow3">
-      <div><label class="f">Phone number</label><input type="text" name="recipient_phone" value="{{ $v('recipient_phone') }}"></div>
-      <div><label class="f">Phone extension</label><input type="text" name="recipient_phone_ext" value="{{ $v('recipient_phone_ext') }}"></div>
+      <div><label class="f">{{ __('ui.common.fields.phone_number_2') }}</label><input type="text" name="recipient_phone" value="{{ $v('recipient_phone') }}"></div>
+      <div><label class="f">{{ __('ui.common.fields.phone_extension') }}</label><input type="text" name="recipient_phone_ext" value="{{ $v('recipient_phone_ext') }}"></div>
       <div><label class="f">Email</label><input type="email" name="recipient_email" value="{{ $v('recipient_email') }}"></div>
     </div>
 
-    <h3 style="color:var(--purple-dark);margin-top:20px">Address</h3>
+    <h3 style="color:var(--purple-dark);margin-top:20px">{{ __('ui.common.fields.address') }}</h3>
     @if($addresses->isNotEmpty())
     <div class="frow">
-      <div><label class="f">Recipient address (Address Book)</label>
-        <select data-address-picker="recipient"><option value="">— type manually —</option>
+      <div><label class="f">{{ __('ui.user.ship-form.recipient_address_address_book') }}</label>
+        <select data-address-picker="recipient"><option value="">— {{ __('ui.user.ship-form.type_manually') }}</option>
           @foreach($addresses as $a)<option value="{{ $a->id }}">{{ $a->label }} — {{ $a->summary() }}</option>@endforeach
         </select></div>
       <div></div>
     </div>
     @endif
-    <label class="f">Country/Territory *</label>
+    <label class="f">{{ __('ui.user.ship-form.country_territory') }}</label>
     <select name="recipient_country" required>
       @foreach($countries as $code => $label)<option value="{{ $code }}" {{ $v('recipient_country', 'US') === $code ? 'selected' : '' }}>{{ $label }}</option>@endforeach
     </select>
     <div class="frow">
-      <div><label class="f">Address line 1 *</label><input type="text" name="recipient_address" value="{{ $v('recipient_address') }}" required></div>
-      <div><label class="f">Address line 2</label><input type="text" name="recipient_address2" value="{{ $v('recipient_address2') }}"></div>
+      <div><label class="f">{{ __('ui.user.ship-form.address_line_1') }}</label><input type="text" name="recipient_address" value="{{ $v('recipient_address') }}" required></div>
+      <div><label class="f">{{ __('ui.common.fields.address_line_2') }}</label><input type="text" name="recipient_address2" value="{{ $v('recipient_address2') }}"></div>
     </div>
     <div class="frow3">
-      <div><label class="f">Address line 3</label><input type="text" name="recipient_address3" value="{{ $v('recipient_address3') }}"></div>
-      <div><label class="f">ZIP code *</label><input type="text" name="recipient_postal" value="{{ $v('recipient_postal') }}" required></div>
-      <div><label class="f">State or province *</label>
+      <div><label class="f">{{ __('ui.common.fields.address_line_3') }}</label><input type="text" name="recipient_address3" value="{{ $v('recipient_address3') }}"></div>
+      <div><label class="f">{{ __('ui.user.ship-form.zip_code') }}</label><input type="text" name="recipient_postal" value="{{ $v('recipient_postal') }}" required></div>
+      <div><label class="f">{{ __('ui.user.ship-form.state_or_province') }}</label>
         <select name="recipient_state" required>
-          <option value="">Select state</option>
+          <option value="">{{ __('ui.common.fields.select_state') }}</option>
           @foreach($stateNames as $code => $label)<option value="{{ $code }}" {{ $v('recipient_state') === $code ? 'selected' : '' }}>{{ $label }}</option>@endforeach
         </select></div>
     </div>
     <div class="frow">
-      <div><label class="f">City *</label><input type="text" name="recipient_city" value="{{ $v('recipient_city') }}" required></div>
+      <div><label class="f">{{ __('ui.common.fields.city') }}</label><input type="text" name="recipient_city" value="{{ $v('recipient_city') }}" required></div>
       <div></div>
     </div>
-    <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" name="recipient_residential" value="1" {{ $v('recipient_residential') ? 'checked' : '' }}> This is a residential address</label>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" name="recipient_residential" value="1" {{ $v('recipient_residential') ? 'checked' : '' }}> {{ __('ui.common.fields.this_is_a_residential_address') }}</label>
     <div style="margin-top:12px;display:flex;gap:14px;align-items:center;flex-wrap:wrap">
-      <button type="button" class="btn light" data-address-check="2">Perform address check</button>
+      <button type="button" class="btn light" data-address-check="2">{{ __('ui.common.fields.perform_address_check') }}</button>
       <span class="small addr-check-result" data-check="2"></span>
     </div>
 
     <div style="display:flex;justify-content:space-between;margin-top:22px">
-      <button type="button" class="btn light" data-back="1">Back</button>
-      <button type="button" class="btn orange" data-next="3">Next</button>
+      <button type="button" class="btn light" data-back="1">{{ __('ui.common.actions.back') }}</button>
+      <button type="button" class="btn orange" data-next="3">{{ __('ui.common.actions.next') }}</button>
     </div>
   </div>
 
   {{-- Step 3: Package details --}}
   <div class="card ship-panel" data-panel="3" hidden>
-    <h2 style="margin-top:0">Package details</h2>
+    <h2 style="margin-top:0">{{ __('ui.common.fields.package_details') }}</h2>
     <div class="frow3">
-      <div><label class="f">Weight (kg) *</label><input type="number" id="weight_kg" step="0.01" min="0.01" name="weight_kg" value="{{ $v('weight_kg', '2') }}" required></div>
-      <div><label class="f">Packages</label><input type="number" id="packages" name="packages" value="{{ $v('packages', 1) }}" min="1" max="100"></div>
+      <div><label class="f">{{ __('ui.common.fields.weight_kg') }}</label><input type="number" id="weight_kg" step="0.01" min="0.01" name="weight_kg" value="{{ $v('weight_kg', '2') }}" required></div>
+      <div><label class="f">{{ __('ui.common.fields.packages') }}</label><input type="number" id="packages" name="packages" value="{{ $v('packages', 1) }}" min="1" max="100"></div>
       <div><label class="f">Declared value ($)</label><input type="number" step="0.01" min="0" name="declared_value" value="{{ $v('declared_value') }}"></div>
     </div>
     <div class="frow3">
-      <div><label class="f">Length (cm)</label><input type="number" step="0.01" name="length_cm" value="{{ $v('length_cm') }}"></div>
-      <div><label class="f">Width (cm)</label><input type="number" step="0.01" name="width_cm" value="{{ $v('width_cm') }}"></div>
-      <div><label class="f">Height (cm)</label><input type="number" step="0.01" name="height_cm" value="{{ $v('height_cm') }}"></div>
+      <div><label class="f">{{ __('ui.common.shared.length_cm') }}</label><input type="number" step="0.01" name="length_cm" value="{{ $v('length_cm') }}"></div>
+      <div><label class="f">{{ __('ui.common.shared.width_cm') }}</label><input type="number" step="0.01" name="width_cm" value="{{ $v('width_cm') }}"></div>
+      <div><label class="f">{{ __('ui.common.shared.height_cm') }}</label><input type="number" step="0.01" name="height_cm" value="{{ $v('height_cm') }}"></div>
     </div>
     <div class="frow">
       <div>
-        <label class="f">Content type *</label>
+        <label class="f">{{ __('ui.common.fields.content_type') }}</label>
         <select name="contents_type" id="contents_type" required>
           @foreach($contentsOptions as $code => $label)
           <option value="{{ $code }}" {{ $v('contents_type', 'merchandise') === $code ? 'selected' : '' }}>{{ $label }}</option>
@@ -194,28 +192,28 @@
         </select>
       </div>
       <div id="contents_other_wrap" style="display:none">
-        <label class="f">Please describe the contents *</label>
-        <input type="text" name="contents_detail" id="contents_detail" value="{{ $v('contents_detail') }}" placeholder="e.g. Handmade ceramics">
+        <label class="f">{{ __('ui.user.ship-form.please_describe_the_contents') }}</label>
+        <input type="text" name="contents_detail" id="contents_detail" value="{{ $v('contents_detail') }}" placeholder="{{ __('ui.user.ship-form.e_g_handmade_ceramics') }}">
       </div>
     </div>
     <div style="margin-top:16px">
-      <label class="f">Upload a photo of your package (optional)</label>
+      <label class="f">{{ __('ui.user.ship-form.upload_a_photo_of_your_package_optional') }}</label>
       <input type="file" name="package_photo" id="package_photo" accept="image/*" style="border:1px dashed #767676;border-radius:4px;padding:16px;width:100%;background:#f7f7fa">
-      <div class="small" style="margin-top:6px">JPG or PNG helps our team verify packing before pickup. Max 8 MB.</div>
+      <div class="small" style="margin-top:6px">{{ __('ui.common.shared.jpg_or_png_helps_our_team_verify_packing_befor') }}</div>
       <img id="package_photo_preview" alt="" style="display:none;max-width:260px;margin-top:10px;border:1px solid #dfe0e8;border-radius:4px">
     </div>
-    <p class="small">Dimensions are used for the volumetric rate when they produce a higher chargeable weight. Multi-package shipments are rated per package.</p>
+    <p class="small">{{ __('ui.common.shared.dimensions_are_used_for_the_volumetric_rate_wh') }}</p>
 
     <div style="display:flex;justify-content:space-between;margin-top:22px">
-      <button type="button" class="btn light" data-back="2">Back</button>
-      <button type="button" class="btn orange" data-next="4">Next</button>
+      <button type="button" class="btn light" data-back="2">{{ __('ui.common.actions.back') }}</button>
+      <button type="button" class="btn orange" data-next="4">{{ __('ui.common.actions.next') }}</button>
     </div>
   </div>
 
   {{-- Step 4: Service --}}
   <div class="card ship-panel" data-panel="4" hidden>
     <h2 style="margin-top:0">Service</h2>
-    <p class="small">Please provide the sender and recipient addresses, package details, and select a service to see the estimated delivery date and total costs.</p>
+    <p class="small">{{ __('ui.common.shared.please_provide_the_sender_and_recipient_addres') }}</p>
     <div id="service-cards" style="display:grid;gap:10px;margin-top:14px">
       @foreach($services as $s)
       <label class="service-card" data-service-id="{{ $s->id }}" style="display:flex;gap:14px;align-items:flex-start;border:1px solid #dfe0e8;border-radius:4px;padding:14px 16px;cursor:pointer;background:#fff">
@@ -233,17 +231,17 @@
       <option value="{{ $s->id }}" {{ $v('service_id', $services->first()->id) == $s->id ? 'selected' : '' }}>{{ $s->name }} — ${{ number_format($s->base_rate, 2) }} base + ${{ number_format($s->per_kg_rate, 2) }}/kg · ~{{ $s->estimated_days }} day(s)</option>
       @endforeach
     </select>
-    <div id="quoteBox" class="flash-ok" style="margin-top:16px;display:none">Estimated rate: <b id="quoteAmount"></b> <span class="small" id="quoteNote"></span></div>
+    <div id="quoteBox" class="flash-ok" style="margin-top:16px;display:none">{{ __('ui.common.fields.estimated_rate') }} <b id="quoteAmount"></b> <span class="small" id="quoteNote"></span></div>
 
     <div style="display:flex;justify-content:space-between;margin-top:22px">
-      <button type="button" class="btn light" data-back="3">Back</button>
-      <button type="button" class="btn orange" data-next="5">Next</button>
+      <button type="button" class="btn light" data-back="3">{{ __('ui.common.actions.back') }}</button>
+      <button type="button" class="btn orange" data-next="5">{{ __('ui.common.actions.next') }}</button>
     </div>
   </div>
 
   {{-- Step 5: Options --}}
   <div class="card ship-panel" data-panel="5" hidden>
-    <h2 style="margin-top:0">Options</h2>
+    <h2 style="margin-top:0">{{ __('ui.common.fields.options') }}</h2>
     <div class="frow3">
       <div>
         <label class="f">Insurance coverage ($)</label>
@@ -251,41 +249,41 @@
         <div class="small" id="insuranceNote">Premium ≈ {{ $insuranceRatePercent ?? 2 }}% of coverage, added to the rate.</div>
       </div>
       <div><label class="f">COD amount ($) — collect on delivery</label><input type="number" step="0.01" min="0" name="cod_amount" value="{{ $v('cod_amount') }}"></div>
-      <div><label class="f">Delivery instructions</label><input type="text" name="delivery_instructions" value="{{ $v('delivery_instructions') }}" placeholder="e.g. Leave at front door"></div>
+      <div><label class="f">{{ __('ui.common.shared.delivery_instructions') }}</label><input type="text" name="delivery_instructions" value="{{ $v('delivery_instructions') }}" placeholder="{{ __('ui.user.ship-form.e_g_leave_at_front_door') }}"></div>
     </div>
-    <h3 style="color:var(--purple-dark);margin-top:20px">Billing references (optional)</h3>
+    <h3 style="color:var(--purple-dark);margin-top:20px">{{ __('ui.common.shared.billing_references_optional') }}</h3>
     <div class="frow3">
-      <div><label class="f">PO number</label><input type="text" name="billing_ref_po" value="{{ $v('billing_ref_po') }}"></div>
-      <div><label class="f">Department</label><input type="text" name="billing_ref_dept" value="{{ $v('billing_ref_dept') }}"></div>
-      <div><label class="f">Invoice #</label><input type="text" name="billing_ref_invoice" value="{{ $v('billing_ref_invoice') }}"></div>
+      <div><label class="f">{{ __('ui.common.shared.po_number') }}</label><input type="text" name="billing_ref_po" value="{{ $v('billing_ref_po') }}"></div>
+      <div><label class="f">{{ __('ui.common.shared.department') }}</label><input type="text" name="billing_ref_dept" value="{{ $v('billing_ref_dept') }}"></div>
+      <div><label class="f">{{ __('ui.common.shared.invoice') }}</label><input type="text" name="billing_ref_invoice" value="{{ $v('billing_ref_invoice') }}"></div>
     </div>
-    <label class="f" style="margin-top:16px">Notes for our team</label>
+    <label class="f" style="margin-top:16px">{{ __('ui.common.shared.notes_for_our_team') }}</label>
     <textarea name="notes" rows="2">{{ $v('notes') }}</textarea>
     @unless($guest)
-    <label class="f">Save this shipment as a template (optional)</label>
-    <input type="text" name="save_template_name" value="" placeholder="e.g. Monthly parts to Chicago">
+    <label class="f">{{ __('ui.common.actions.save_this_shipment_as_a_template_optional') }}</label>
+    <input type="text" name="save_template_name" value="" placeholder="{{ __('ui.user.ship-form.e_g_monthly_parts_to_chicago') }}">
     @endunless
 
     <div style="display:flex;justify-content:space-between;margin-top:22px">
-      <button type="button" class="btn light" data-back="4">Back</button>
-      <button type="button" class="btn orange" data-next="6">Next</button>
+      <button type="button" class="btn light" data-back="4">{{ __('ui.common.actions.back') }}</button>
+      <button type="button" class="btn orange" data-next="6">{{ __('ui.common.actions.next') }}</button>
     </div>
   </div>
 
   {{-- Step 6: Payment info --}}
   <div class="card ship-panel" data-panel="6" hidden>
-    <h2 style="margin-top:0">Payment info</h2>
+    <h2 style="margin-top:0">{{ __('ui.user.ship-form.payment_info') }}</h2>
     <div id="reviewBox" class="review-box"></div>
 
     @if($cardCapture)
-    <h3 style="color:var(--purple-dark);margin-top:22px">Payment</h3>
-    <p class="small">Accepted payment methods: Visa, Mastercard, American Express, Discover. If you&rsquo;re looking to &lsquo;Bill to an Account&rsquo;, please create an account or log in.</p>
+    <h3 style="color:var(--purple-dark);margin-top:22px">{{ __('ui.common.fields.payment') }}</h3>
+    <p class="small">{{ __('ui.common.shared.accepted_payment_methods_visa_mastercard_ameri') }}</p>
 
     <div style="border:1px solid #dfe0e8;border-radius:6px;padding:20px;max-width:560px;background:#fff" id="card-box">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
-        <b>Card payment</b><span class="small" id="card-brand" style="font-weight:700;color:var(--purple)"></span>
+        <b>{{ __('ui.common.shared.card_payment') }}</b><span class="small" id="card-brand" style="font-weight:700;color:var(--purple)"></span>
       </div>
-      <label class="f">Card number</label>
+      <label class="f">{{ __('ui.common.shared.card_number') }}</label>
       <input type="text" name="card_number" id="card_number" inputmode="numeric" autocomplete="cc-number" placeholder="1234 1234 1234 1234" maxlength="23" style="font-size:17px;letter-spacing:.04em">
       <div class="frow" style="margin-top:0">
         <div>
@@ -297,19 +295,27 @@
           <input type="text" name="card_cvc" id="card_cvc" inputmode="numeric" autocomplete="cc-csc" placeholder="CVC" maxlength="4">
         </div>
       </div>
-      <label class="f">Name on card</label>
-      <input type="text" name="card_name" id="card_name" autocomplete="cc-name" placeholder="Full name">
-      <label class="f">Billing ZIP / postal code</label>
-      <input type="text" name="card_zip" id="card_zip" autocomplete="postal-code" placeholder="ZIP code">
-    </div>
+      <label class="f">{{ __('ui.common.shared.name_on_card') }}</label>
+      <input type="text" name="card_name" id="card_name" autocomplete="cc-name" placeholder="{{ __('ui.user.ship-form.full_name') }}">
+      <label class="f">{{ __('ui.common.shared.billing_address') }}</label>
+      <input type="text" name="card_address" id="card_address" autocomplete="billing address-line1" placeholder="{{ __('ui.common.fields.street_address') }}">
+      <div class="frow3" style="margin-top:10px">
+        <div><label class="f">{{ __('ui.common.fields.city_2') }}</label><input type="text" name="card_city" id="card_city" autocomplete="billing address-level2" placeholder="{{ __('ui.common.fields.city_2') }}"></div>
+        <div><label class="f">{{ __('ui.common.fields.state_province_2') }}</label><input type="text" name="card_state" id="card_state" autocomplete="billing address-level1" placeholder="{{ __('ui.common.fields.state') }}"></div>
+        <div><label class="f">{{ __('ui.common.fields.zip_postal_code') }}</label><input type="text" name="card_zip" id="card_zip" autocomplete="postal-code" placeholder="{{ __('ui.common.fields.zip_code') }}"></div>
+      </div>
+      <div class="frow" style="margin-top:10px">
+        <div><label class="f">{{ __('ui.common.shared.country_2_letter') }}</label><input type="text" name="card_country" id="card_country" value="US" maxlength="2" placeholder="US"></div>
+        <div></div>
+      </div>    </div>
     <div id="card-error" class="flash-err" style="display:none;margin-top:14px;max-width:560px"></div>
     @else
-    <p class="small" style="margin-top:16px">Payment by account invoice. Card checkout is currently turned off by the administrator.</p>
+    <p class="small" style="margin-top:16px">{{ __('ui.common.shared.payment_by_account_invoice_card_checkout_is_cu') }}</p>
     @endif
 
     <div style="display:flex;justify-content:space-between;margin-top:22px">
-      <button type="button" class="btn light" data-back="5">Back</button>
-      <button type="submit" class="btn orange" id="payBtn">Pay &amp; Create Shipment</button>
+      <button type="button" class="btn light" data-back="5">{{ __('ui.common.actions.back') }}</button>
+      <button type="submit" class="btn orange" id="payBtn">{{ __('ui.user.ship-form.pay_create_shipment') }}</button>
     </div>
   </div>
 </form>

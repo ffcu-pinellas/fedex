@@ -29,7 +29,7 @@ class AccountController extends Controller
             'vacation_end' => $data['vacation_end'] ?? null,
         ])->save();
         AuditLog::record('account.delivery_prefs_updated', $request->user());
-        return back()->with('success', 'Delivery preferences saved.');
+        return back()->with('success', __('flash.delivery_saved'));
     }
 
     public function updateLocale(Request $request)
@@ -38,6 +38,22 @@ class AccountController extends Controller
         $request->user()->forceFill(['preferred_locale' => $data['locale']])->save();
         $request->session()->put('locale', $data['locale']);
         app()->setLocale($data['locale']);
-        return back()->with('success', $data['locale'] === 'es' ? 'Idioma cambiado a Español.' : 'Language set to English.');
+        return back()->with('success', $data['locale'] === 'es' ? __('flash.locale_es') : __('flash.locale_en'));
     }
-}
+
+    /** Customer profile: editable name/phone (e-mail changes go through support for verification). */
+    public function updateProfile(Request $request)
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'phone' => ['nullable', 'string', 'max:32'],
+        ]);
+        $user = $request->user();
+        $before = $user->only(['name', 'phone']);
+        $user->forceFill($data)->save();
+        AuditLog::record('account.profile_updated', $user, [
+            'changed' => array_keys(array_filter(array_diff_assoc($data, $before))),
+            'name' => $user->name,
+        ]);
+        return back()->with('success', __('flash.profile_updated'));
+    }}

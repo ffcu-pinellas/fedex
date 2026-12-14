@@ -1,17 +1,17 @@
 @extends('layouts.public')
-@section('title', 'Advanced Shipment Tracking | FedEx')
+@section('title', __('ui.public.advanced-track.advanced_shipment_tracking_fedex'))
 @section('content')
 <div style="max-width:1000px;margin:0 auto;padding:10px 16px 24px;font-family:FedExSans,Arial,sans-serif">
-  <div style="font-size:13px;color:#58595b;margin:6px 0 14px"><a href="/portal/track" style="color:#007ab7">Tracking</a> › Advanced Shipment Tracking</div>
-  <h1 style="font-size:30px;font-weight:500;margin:0 0 8px">Advanced Shipment Tracking</h1>
-  <p style="color:#58595b;max-width:680px">Track up to 30 shipments at once, view detailed events for each, and sign up for email updates — all in one place. Enter one tracking number per line.</p>
+  <div style="font-size:13px;color:#58595b;margin:6px 0 14px"><a href="/portal/track" style="color:#007ab7">{{ __('ui.common.fields.tracking') }}</a> {{ __('ui.common.nav.advanced_shipment_tracking') }}</div>
+  <h1 style="font-size:30px;font-weight:500;margin:0 0 8px">{{ __('ui.public.advanced-track.advanced_shipment_tracking') }}</h1>
+  <p style="color:#58595b;max-width:680px">{{ __('ui.public.advanced-track.track_up_to_30_shipments_at_once_view_detailed') }}</p>
 
   <form method="GET" action="/en-us/tracking/advanced.html" style="max-width:640px;margin-top:18px">
     @csrf
-    <label class="f" for="numbers" style="font-weight:600">Tracking numbers</label>
+    <label class="f" for="numbers" style="font-weight:600">{{ __('ui.public.advanced-track.tracking_numbers') }}</label>
     <textarea id="numbers" name="numbers" rows="6" placeholder="281397569145&#10;784512369852" style="width:100%;border:1px solid #767676;border-radius:2px;padding:12px 14px;font-size:16px;font-family:inherit">{{ $raw }}</textarea>
-    <div style="margin-top:14px"><button class="btn orange" type="submit">Track</button></div>
-    <p class="small" style="margin-top:8px">Separate numbers with commas, spaces or new lines.</p>
+    <div style="margin-top:14px"><button class="btn orange" type="submit">{{ __('ui.common.actions.track') }}</button></div>
+    <p class="small" style="margin-top:8px">{{ __('ui.public.advanced-track.separate_numbers_with_commas_spaces_or_new_lin') }}</p>
   </form>
 
   @if($searched)
@@ -24,23 +24,23 @@
             <span style="color:var(--purple-dark,#4d148c);font-weight:700;text-transform:uppercase">{{ $r['shipment']->statusLabel() }}</span>
             <span style="color:#58595b">{{ $r['shipment']->service->name ?? '' }}</span>
             <span style="flex:1"></span>
-            <a href="/portal/track?number={{ urlencode($r['shipment']->tracking_number) }}" style="color:#007ab7">View details</a>
+            <a href="/portal/track?number={{ urlencode($r['shipment']->tracking_number) }}" style="color:#007ab7">{{ __('ui.public.advanced-track.view_details') }}</a>
           </div>
-          <div style="color:#58595b;margin-top:6px">{{ $r['shipment']->routeSummary() }}@if($r['shipment']->estimated_delivery_at) · Estimated delivery {{ $r['shipment']->estimated_delivery_at->format('M j, Y') }}@endif</div>
+          <div style="color:#58595b;margin-top:6px">{{ $r['shipment']->routeSummary() }}@if($r['shipment']->estimated_delivery_at) · {{ __('ui.common.fields.estimated_delivery') }} {{ $r['shipment']->estimated_delivery_at->format('M j, Y') }}@endif</div>
         @else
-          <b>{{ $r['input'] }}</b> <span style="color:#b9002b;font-weight:600">No results found</span>
-          <div class="small" style="margin-top:4px">Check the number and try again — tracking details appear after the first scan.</div>
+          <b>{{ $r['input'] }}</b> <span style="color:#b9002b;font-weight:600">{{ __('ui.public.advanced-track.no_results_found') }}</span>
+          <div class="small" style="margin-top:4px">{{ __('ui.public.advanced-track.check_the_number_and_try_again_tracking_detail') }}</div>
         @endif
       </div>
     @empty
-      <p>Enter at least one tracking number.</p>
+      <p>{{ __('ui.public.advanced-track.enter_at_least_one_tracking_number') }}</p>
     @endforelse
   @endif
 
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:30px">
-    <div class="card"><h3 style="margin-top:0;color:#4d148c">Detailed events</h3><p class="small">See every scan, facility and delivery attempt for each shipment.</p></div>
-    <div class="card"><h3 style="margin-top:0;color:#4d148c">Email updates</h3><p class="small">Subscribe on any tracking result to get status emails as your shipment moves.</p></div>
-    <div class="card"><h3 style="margin-top:0;color:#4d148c">Manage delivery</h3><p class="small">Signed-in customers can add delivery instructions, hold requests and saved templates.</p></div>
+    <div class="card"><h3 style="margin-top:0;color:#4d148c">{{ __('ui.public.advanced-track.detailed_events') }}</h3><p class="small">{{ __('ui.public.advanced-track.see_every_scan_facility_and_delivery_attempt_f') }}</p></div>
+    <div class="card"><h3 style="margin-top:0;color:#4d148c">{{ __('ui.public.advanced-track.email_updates') }}</h3><p class="small">{{ __('ui.public.advanced-track.subscribe_on_any_tracking_result_to_get_status') }}</p></div>
+    <div class="card"><h3 style="margin-top:0;color:#4d148c">{{ __('ui.public.advanced-track.manage_delivery') }}</h3><p class="small">{{ __('ui.public.advanced-track.signed_in_customers_can_add_delivery_instructi') }}</p></div>
   </div>
 </div>
 @endsection

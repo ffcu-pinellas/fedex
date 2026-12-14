@@ -14,6 +14,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->trustProxies(at: '*');
+        // Public quote calculator: read-only, throttled, called by fetch from the guest wizard.
+        $middleware->validateCsrfTokens(except: ['portal/api/quote-public']);
         $middleware->redirectGuestsTo(function (Request $request) {
             if ($request->is('admin*') || $request->is('portal/admin*')) {
                 return url('/admin/login');

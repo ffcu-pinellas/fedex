@@ -51,7 +51,7 @@ class DocumentController extends Controller
         ]);
         AuditLog::record('document.uploaded', $doc, ['category' => $doc->category]);
         $this->notify->pushAdmins('document_submitted', 'Document submitted', $user->email . ': ' . $doc->title, true);
-        return back()->with('success', 'Document uploaded. Our team will review it.');
+        return back()->with('success', __('flash.document_uploaded'));
     }
 
     public function destroy(Request $request, Document $document)
@@ -59,7 +59,7 @@ class DocumentController extends Controller
         abort_unless($document->user_id === $request->user()->id || $request->user()->isAdmin(), 403);
         if ($document->path) Storage::disk('local')->delete($document->path);
         $document->delete();
-        return back()->with('success', 'Document deleted.');
+        return back()->with('success', __('flash.document_deleted'));
     }
 
     public function download(Request $request, Document $document)

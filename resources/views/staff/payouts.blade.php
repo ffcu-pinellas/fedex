@@ -1,46 +1,164 @@
 @extends('layouts.portal')
-@section('title', 'Pay & Payouts')
+@section('title', __('staff.pay_title'))
 @section('content')
+<div class="page-head">
+  <div>
+    <h1 class="page">{{ __('staff.pay_title') }}</h1>
+    <p class="subtitle">
+      {{ __('staff.rate_label') }}:
+      <b>{{ $detail ? \App\Models\StaffLedgerEntry::formatCents($detail->hourlyRateCents()) . __('staff.per_hour') : __('staff.rate_not_set') }}</b>
+      · {{ __('staff.pay_schedule') }}: <b>{{ ucfirst(str_replace('_', ' ', $detail->pay_schedule ?? 'biweekly')) }}</b>
+      · {{ __('staff.next_pay_date') }}: <b>{{ $detail?->next_pay_date?->format('M j, Y') ?? '—' }}</b>
+    </p>
+  </div>
+  <div class="actions">
+    <a class="btn light" href="{{ route('staff.timesheet') }}">{{ __('staff.nav_timesheet') }}</a>
+    <a class="btn light" href="{{ route('staff.profile') }}">{{ __('staff.nav_profile') }}</a>
+  </div>
+</div>
+
+<div class="grid">
+  <div class="kpi green">
+    <span class="small" style="color:#e5f6e8">{{ __('staff.available_balance') }}</span>
+    <b style="font-size:26px">{{ \App\Models\StaffLedgerEntry::formatCents($balance['available_cents']) }}</b>
+    <span class="small" style="color:#e5f6e8">{{ __('staff.balance_raw', ['amount' => \App\Models\StaffLedgerEntry::formatCents($balance['balance_cents'])]) }}</span>
+  </div>
+  <div class="kpi">
+    <span class="small" style="color:#e8dcf5">{{ __('staff.earned') }}</span>
+    <b style="font-size:26px">{{ \App\Models\StaffLedgerEntry::formatCents($balance['earned_cents']) }}</b>
+    <span class="small" style="color:#e8dcf5">{{ __('staff.clocked_earnings') }}</span>
+  </div>
+  <div class="kpi">
+    <span class="small" style="color:#e8dcf5">{{ __('staff.credits') }}</span>
+    <b style="font-size:26px">{{ \App\Models\StaffLedgerEntry::formatCents($balance['credits_cents']) }}</b>
+    <span class="small" style="color:#e8dcf5">{{ __('staff.bonuses_reimbursements') }}</span>
+  </div>
+  <div class="kpi orange">
+    <span class="small" style="color:#fff2e2">{{ __('staff.debts_holds') }}</span>
+    <b style="font-size:26px">{{ \App\Models\StaffLedgerEntry::formatCents($balance['debts_cents'] + $balance['holds_cents']) }}</b>
+    <span class="small" style="color:#fff2e2">{{ __('staff.debts') }} {{ \App\Models\StaffLedgerEntry::formatCents($balance['debts_cents']) }} · {{ __('staff.holds') }} {{ \App\Models\StaffLedgerEntry::formatCents($balance['holds_cents']) }}</span>
+  </div>
+</div>
+
 <div class="card">
-  <h2 style="margin-top:0">Pay</h2>
-  <p class="small">Your hourly rate on file: <b>{{ $user->hourly_rate ? '$' . number_format($user->hourly_rate, 2) . '/hr' : 'Not set (ask an administrator)' }}</b>
-    · Suggested payout for hours clocked this week: <b>${{ number_format($suggested, 2) }}</b></p>
-
-  <form method="POST" action="{{ route('staff.payouts.store') }}" style="border:1px solid #dfe0e8;border-radius:4px;padding:18px;margin-top:16px">
+  <div class="card-title"><h2>{{ __('staff.request_payout') }}</h2></div>
+  <p class="small">{{ __('staff.payout_cap_hint') }}</p>
+  <form method="POST" action="{{ route('staff.payouts.store') }}">
     @csrf
-    <h3 style="margin-top:0;color:var(--purple-dark)">Request a payout</h3>
     <div class="frow3">
-      <div><label class="f">Amount *</label><input type="number" step="0.01" min="0.01" name="amount" value="{{ $suggested ?: '' }}" required></div>
-      <div><label class="f">Period start</label><input type="date" name="period_start"></div>
-      <div><label class="f">Period end</label><input type="date" name="period_end"></div>
+      <div>
+        <label class="f" for="payout-amount">{{ __('staff.amount') }} *</label>
+        <input id="payout-amount" type="number" step="0.01" min="0.01" name="amount"
+               value="{{ $suggestedCents > 0 ? \App\Models\StaffLedgerEntry::formatAmount($suggestedCents) : '' }}" required>
+      </div>
+      <div>
+        <label class="f" for="payout-period-start">{{ __('staff.period_start') }}</label>
+        <input id="payout-period-start" type="date" name="period_start">
+      </div>
+      <div>
+        <label class="f" for="payout-period-end">{{ __('staff.period_end') }}</label>
+        <input id="payout-period-end" type="date" name="period_end">
+      </div>
     </div>
-    <label class="f">Notes</label>
-    <input type="text" name="notes" placeholder="Optional note for payroll">
-    <div style="margin-top:12px"><button class="btn orange">Submit request</button></div>
+    <label class="f" for="payout-notes">{{ __('staff.notes') }}</label>
+    <input id="payout-notes" type="text" name="notes" maxlength="1000" placeholder="{{ __('staff.payout_notes_placeholder') }}">
+    <div style="margin-top:12px"><button class="btn orange" type="submit">{{ __('staff.submit_request') }}</button></div>
   </form>
+</div>
 
-  <h3 style="color:var(--purple-dark);margin-top:24px">My payout requests</h3>
-  <table>
-    <thead><tr><th>Amount</th><th>Period</th><th>Status</th><th>Requested</th></tr></thead>
-    <tbody>
-    @forelse($mine as $p)
-      <tr><td><b>${{ number_format($p->amount, 2) }}</b></td><td>{{ $p->period_start?->format('M j') ?? '—' }} – {{ $p->period_end?->format('M j') ?? '—' }}</td><td><span class="badge">{{ ucfirst($p->status) }}</span></td><td>{{ $p->created_at->format('M j, Y') }}</td></tr>
-    @empty<tr><td colspan="4">No requests yet.</td></tr>@endforelse
-    </tbody>
-  </table>
+<div class="card">
+  <div class="card-title"><h2>{{ __('staff.my_requests') }}</h2></div>
+  <div class="table-scroll">
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th>{{ __('staff.amount') }}</th>
+          <th>{{ __('staff.period') }}</th>
+          <th>{{ __('staff.table_status') }}</th>
+          <th>{{ __('staff.method') }}</th>
+          <th>{{ __('staff.requested') }}</th>
+          <th>{{ __('staff.table_actions') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+      @forelse($mine as $payout)
+        <tr>
+          <td><b>{{ \App\Models\StaffLedgerEntry::formatCents($payout->amountCents()) }}</b></td>
+          <td>{{ $payout->period_start?->format('M j') ?? '—' }} – {{ $payout->period_end?->format('M j') ?? '—' }}</td>
+          <td>
+            <span class="badge {{ $payout->status === 'paid' ? 'green' : ($payout->status === 'rejected' ? 'red' : ($payout->status === 'approved' ? 'amber' : '')) }}">{{ ucfirst($payout->status) }}</span>
+            @if($payout->rejection_reason)<div class="small">{{ $payout->rejection_reason }}</div>@endif
+          </td>
+          <td>{{ $payout->method ? ucwords(str_replace('_', ' ', $payout->method)) : ($detail?->payment_method ? ucwords(str_replace('_', ' ', $detail->payment_method)) : '—') }}</td>
+          <td>{{ $payout->created_at->format('M j, Y') }}</td>
+          <td><a class="btn sm light" href="{{ route('staff.payouts.paystub', $payout) }}">{{ __('staff.paystub') }}</a></td>
+        </tr>
+      @empty
+        <tr><td colspan="6">{{ __('staff.no_requests') }}</td></tr>
+      @endforelse
+      </tbody>
+    </table>
+  </div>
+</div>
 
-  @if($pending->isNotEmpty())
-  <h3 style="color:var(--purple-dark);margin-top:26px">Pending team requests (admin review)</h3>
-  @foreach($pending as $p)
-    <div style="border:1px solid #dfe0e8;border-radius:4px;padding:14px 16px;margin-top:12px;display:flex;gap:12px;flex-wrap:wrap;align-items:center">
-      <div style="flex:1;min-width:220px"><b>{{ $p->user->name }}</b> — ${{ number_format($p->amount, 2) }}<div class="small">{{ $p->period_start?->format('M j') ?? '' }} – {{ $p->period_end?->format('M j') ?? '' }} · {{ $p->created_at->format('M j, Y') }}@if($p->notes) · {{ $p->notes }}@endif</div></div>
-      <form method="POST" action="{{ route('staff.payouts.review', $p) }}" style="display:flex;gap:8px;align-items:center">
+<div class="card">
+  <div class="card-title"><h2>{{ __('staff.ledger_history') }}</h2></div>
+  <div class="table-scroll">
+    <table class="tbl">
+      <thead>
+        <tr>
+          <th>{{ __('staff.table_date') }}</th>
+          <th>{{ __('staff.table_type') }}</th>
+          <th>{{ __('staff.table_amount') }}</th>
+          <th>{{ __('staff.table_paid') }}</th>
+          <th>{{ __('staff.table_status') }}</th>
+          <th>{{ __('staff.table_details') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+      @forelse($entries as $entry)
+        <tr>
+          <td>{{ $entry->entry_date?->format('M j, Y') ?? $entry->created_at->format('M j, Y') }}</td>
+          <td><span class="badge {{ $entry->type === 'debt' ? 'red' : ($entry->type === 'payout_hold' ? 'amber' : 'green') }}">{{ ucwords(str_replace('_', ' ', $entry->type)) }}</span></td>
+          <td>{{ \App\Models\StaffLedgerEntry::formatCents($entry->amount_cents) }}</td>
+          <td>{{ \App\Models\StaffLedgerEntry::formatCents($entry->paid_cents) }}</td>
+          <td>{{ ucwords(str_replace('_', ' ', $entry->status)) }}</td>
+          <td class="small">{{ $entry->description ?: '—' }}</td>
+        </tr>
+      @empty
+        <tr><td colspan="6">{{ __('staff.no_entries') }}</td></tr>
+      @endforelse
+      </tbody>
+    </table>
+  </div>
+</div>
+
+@if($canReview && $pending->isNotEmpty())
+<div class="card">
+  <div class="card-title"><h2>{{ __('staff.pending_queue') }}</h2><span class="badge amber">{{ $pending->count() }}</span></div>
+  @foreach($pending as $payout)
+    <div style="border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-top:12px;display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+      <div style="flex:1;min-width:220px">
+        <b>{{ $payout->user?->name }}</b> — {{ \App\Models\StaffLedgerEntry::formatCents($payout->amountCents()) }}
+        <div class="small">
+          {{ $payout->period_start?->format('M j') ?? '' }} – {{ $payout->period_end?->format('M j') ?? '' }}
+          · {{ $payout->created_at->format('M j, Y') }}
+          @if($payout->notes) · {{ $payout->notes }}@endif
+        </div>
+      </div>
+      <form method="POST" action="{{ route('staff.payouts.review', $payout) }}" enctype="multipart/form-data" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         @csrf
-        <select name="status"><option value="approved">Approved</option><option value="paid">Paid</option><option value="rejected">Rejected</option></select>
-        <button class="btn">Save</button>
+        <select name="decision" aria-label="{{ __('staff.decision') }}">
+          <option value="approved">{{ __('staff.approve') }}</option>
+          <option value="paid">{{ __('staff.mark_paid') }}</option>
+          <option value="rejected">{{ __('staff.reject') }}</option>
+        </select>
+        <input type="text" name="rejection_reason" placeholder="{{ __('staff.rejection_reason') }}" style="min-width:160px">
+        <input type="file" name="proof" class="small" accept=".jpg,.jpeg,.png,.webp,.pdf">
+        <button class="btn sm" type="submit">{{ __('staff.save') }}</button>
       </form>
     </div>
   @endforeach
-  @endif
 </div>
+@endif
 @endsection

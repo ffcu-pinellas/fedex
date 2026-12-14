@@ -36,9 +36,16 @@ class TicketController extends Controller
             'assigned_to' => ['nullable', 'exists:users,id'],
             'admin_reply' => ['nullable', 'string', 'max:5000'],
         ]);
-        $reply = $data['admin_reply'] ?? null;
+                $reply = trim((string) ($data['admin_reply'] ?? ''));
+        unset($data['admin_reply']);
+        // Only send a new message when the text actually changed; otherwise every
+        // status/priority save re-sends the same reply to the customer.
+        $isNewReply = $reply !== '' && $reply !== trim((string) $ticket->admin_reply);
+        if ($isNewReply) {
+            $data['admin_reply'] = $reply;
+        }
         $ticket->update($data);
-        if ($reply) {
+        if ($isNewReply) {
             TicketMessage::create([
                 'ticket_id' => $ticket->id,
                 'sender_id' => $request->user()->id,

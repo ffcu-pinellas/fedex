@@ -62,12 +62,17 @@ class SettingController extends Controller
 
     public function telegramTest(Request $request, TelegramService $telegram)
     {
-        if (!$telegram->enabled()) {
-            return back()->withErrors(['telegram' => 'Telegram is not enabled (set telegram_enabled=1 and a bot token).']);
+        if (! $telegram->enabled()) {
+            return back()->withErrors(['telegram' => 'Telegram is not enabled. Set telegram_enabled=1, telegram_bot_token and telegram_chat_id (or telegram_admin_chat_ids) first.']);
         }
-        $id = $telegram->send('✅ FedEx ops bot test — connection OK at ' . now()->toDateTimeString());
+        if ($telegram->token() === '' || $telegram->chats() === []) {
+            return back()->withErrors(['telegram' => 'Telegram is missing its bot token or allowed chat id. Configure both settings, then try again.']);
+        }
+        $id = $telegram->sendTestMessage();
         AuditLog::record('telegram_test', null, ['message_id' => $id]);
-        return back()->with('success', $id ? 'Test message sent.' : 'Telegram send failed — check token/chat id settings.');
+        return $id
+            ? back()->with('success', 'Test message sent to ' . count($telegram->chats()) . ' allowed chat(s).')
+            : back()->withErrors(['telegram' => 'Telegram send failed — check the bot token, chat id and that the bot has started a conversation.']);
     }
 
     public function telegramSetWebhook(Request $request, TelegramService $telegram)

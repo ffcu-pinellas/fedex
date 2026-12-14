@@ -35,6 +35,13 @@
   document.addEventListener('submit', function (e) {
     var form = e.target;
     if (!form || !form.querySelector) return;
+    // Never interfere with the authenticated portals or with real POSTs.
+    if (document.documentElement.hasAttribute('data-portal')) return;
+    if ((form.getAttribute('method') || 'get').toLowerCase() !== 'get') return;
+    if (form.hasAttribute('data-bridge-ignore')) return;
+    // Only hijack the public FedEx marketing chrome, never app forms in <main>.
+    var chrome = form.closest ? form.closest('header, .fxg-header, .fxgc-header, .fxg-tracking-module, [data-bridge-track]') : null;
+    if (!chrome) return;
     if (form.id === 'fxg-support-form') return;
 
     var input = form.querySelector('input[name="number"], input[name="trackingNumber"]');
@@ -57,20 +64,6 @@
       if (/^\d{12,34}$/.test(fv) || /^DT\d{12}$/i.test(fv)) go(trackUrl(fv));
       else go('/portal/search?q=' + encodeURIComponent(fv));
       return;
-    }
-    // Site search (header search boxes) -> our search results page
-    var sInput = form.querySelector('input[type="search"]');
-    if (sInput) {
-      e.preventDefault(); e.stopPropagation();
-      go('/portal/search?q=' + encodeURIComponent((sInput.value || '').trim()));
-      return;
-    }
-    // Location locator forms on FedEx pages -> our locations results
-    var lInput = form.querySelector('input[name="q"], input[placeholder*="address" i], input[placeholder*="ZIP" i], input[placeholder*="postal" i]');
-    var action = form.getAttribute('action') || '';
-    if (lInput && (/locat/i.test(action) || /locat/i.test(form.innerHTML.slice(0, 400)))) {
-      e.preventDefault(); e.stopPropagation();
-      go('/portal/locations?q=' + encodeURIComponent((lInput.value || '').trim()));
     }
   }, true);
 

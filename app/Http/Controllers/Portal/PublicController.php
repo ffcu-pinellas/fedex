@@ -36,60 +36,63 @@ class PublicController extends Controller
 
     public function trackPage(Request $request)
     {
-        $number = (string) ($request->query('number') ?: $request->query('trknbr') ?: $request->query('tracknumbers') ?: $request->query('trackingNumber') ?: '');
-        $shipment = $number !== '' ? self::lookup($number) : null;
+        // Accept every FedEx tracking query param, split comma/space-separated
+        // values, dedupe, and cap at 10 numbers like FedEx does.
+        $numbers = [];
+        foreach (['number', 'trknbr', 'tracknumbers', 'trackingNumber'] as $key) {
+            $value = $request->query($key);
+            if (! is_string($value) || trim($value) === '') {
+                continue;
+            }
+            foreach (preg_split('/[\s,;]+/', trim($value)) ?: [] as $part) {
+                $normalized = TrackingNumberService::normalize($part);
+                if ($normalized === '' || in_array($normalized, $numbers, true)) {
+                    continue;
+                }
+                $numbers[] = $normalized;
+                if (count($numbers) >= 10) {
+                    break 2;
+                }
+            }
+        }
+
+        $results = [];
+        foreach ($numbers as $normalized) {
+            $results[] = [
+                'number' => $normalized,
+                'shipment' => self::lookup($normalized),
+                'validation' => TrackingNumberService::validate($normalized),
+            ];
+        }
+        $first = $results[0] ?? null;
+
         return view('public.track', [
-            'number' => $number,
-            'shipment' => $shipment,
-            'searched' => $number !== '',
-            'validation' => $number !== '' ? TrackingNumberService::validate($number) : null,
+            'number' => $first['number'] ?? '',
+            'shipment' => $first['shipment'] ?? null,
+            'searched' => $results !== [],
+            'validation' => $first['validation'] ?? null,
+            'results' => $results,
         ]);
     }
 
     public function locationsPage(Request $request)
     {
-        $mirror = base_path('fedex-mirror/www.fedex.com/en-us/shipping/hold-at-location.html');
-        if (! is_file($mirror)) {
-            return $this->locationsFallback($request);
-        }
-        $html = file_get_contents($mirror);
-        if ($request->filled('q')) {
-            $q = trim((string) $request->string('q'));
-            $results = Location::where('is_active', true)
-                ->where(fn ($w) => $w->where('name', 'like', "%{$q}%")
-                    ->orWhere('city', 'like', "%{$q}%")
-                    ->orWhere('state', 'like', "%{$q}%")
-                    ->orWhere('postal_code', 'like', "%{$q}%")
-                    ->orWhere('code', 'like', "%{$q}%"))
-                ->orderBy('name')->get();
-            $cards = '';
-            foreach ($results as $l) {
-                $cards .= '<div style="border:1px solid #dfe0e8;border-radius:4px;background:#fff;padding:16px 20px;margin:0 0 10px"><b style="color:#4d148c">' . e($l->name) . '</b><div>' . e($l->address_line1) . ', ' . e($l->city) . ', ' . e($l->state) . ' ' . e($l->postal_code) . '</div><div style="color:#58595b">' . e($l->phone) . '</div></div>';
-            }
-            if ($cards === '') {
-                $cards = '<p>No FedEx locations matched “' . e($q) . '”. Try a city, state or ZIP code.</p>';
-            }
-            $section = '<section id="portal-locations-results" style="max-width:980px;margin:24px auto;padding:0 16px;font-family:FedExSans,Arial,sans-serif">'
-                . '<h2 style="color:#232323;font-weight:500">Locations matching “' . e($q) . '”</h2>' . $cards . '</section>';
-            $html = str_replace('</body>', $section . '</body>', $html);
-        }
-        return response($html, 200, ['Content-Type' => 'text/html; charset=UTF-8']);
-    }
-
-    private function locationsFallback(Request $request)
-    {
-        $query = Location::where('is_active', true)->orderBy('name');
-        if ($request->filled('q')) {
-            $q = trim($request->string('q'));
-            $query->where(fn ($w) => $w->where('name', 'like', "%{$q}%")
-                ->orWhere('city', 'like', "%{$q}%")
-                ->orWhere('state', 'like', "%{$q}%")
-                ->orWhere('postal_code', 'like', "%{$q}%")
-                ->orWhere('code', 'like', "%{$q}%"));
+        $q = trim((string) $request->query('q', ''));
+        $query = Location::query()->where('is_active', true)->orderBy('name');
+        if ($q !== '') {
+            $like = '%' . addcslashes($q, '%_\\') . '%';
+            $query->where(fn ($w) => $w->where('name', 'like', $like)
+                ->orWhere('city', 'like', $like)
+                ->orWhere('state', 'like', $like)
+                ->orWhere('postal_code', 'like', $like)
+                ->orWhere('code', 'like', $like)
+                ->orWhere('address', 'like', $like));
         }
         return view('public.locations', [
             'locations' => $query->paginate(12)->withQueryString(),
-            'q' => $request->query('q', ''),
+            'q' => $q,
+            'totalActive' => Location::where('is_active', true)->count(),
+            'types' => Location::query()->where('is_active', true)->distinct()->orderBy('type')->pluck('type'),
         ]);
     }
 
@@ -102,10 +105,30 @@ class PublicController extends Controller
     public function supportLookup(Request $request)
     {
         $q = trim((string) ($request->query('t') ?: $request->query('number') ?: $request->query('q') ?: ''));
-        $resolved = $this->resolveCase($q);
-        if ($request->query('format') === 'json' || $request->expectsJson()) {
-            return response()->json($resolved);
+        $q = mb_substr($q, 0, 64);
+        $wantsJson = $request->query('format') === 'json' || $request->expectsJson();
+
+        try {
+            $resolved = $this->resolveCase($q);
+        } catch (\Throwable $e) {
+            report($e);
+            $resolved = [
+                'found' => false,
+                'kind' => 'error',
+                'title' => '',
+                'status' => '',
+                'lines' => [],
+                'ticket' => null,
+                'shipment' => null,
+                'tickets' => collect(),
+                'message' => 'We could not load that ticket right now. Please try again, or contact support.',
+            ];
         }
+
+        if ($wantsJson) {
+            return response()->json($resolved)->header('Cache-Control', 'no-store');
+        }
+
         return view('public.support-lookup', ['q' => $q] + $resolved);
     }
 
@@ -139,7 +162,7 @@ class PublicController extends Controller
             ? SupportTicket::where('subject', 'like', '%[Tracking: ' . $shipment->tracking_number . ' ]%')
                 ->orWhere('subject', 'like', '%Tracking: ' . $shipment->tracking_number . '%')
                 ->oldest()->get()
-            : SupportTicket::where('subject', 'like', '%' . $q . '%')->oldest()->get();
+            : SupportTicket::where('subject', 'like', '%' . addcslashes($q, '%_\\\\') . '%')->oldest()->get();
         $out['tickets'] = $tickets;
         if ($shipment) {
             $out['found'] = true;
@@ -309,7 +332,7 @@ class PublicController extends Controller
     public function subscribeTrack(Request $request)
     {
         if (Setting::getValue('tracking_subscriptions_enabled', '1') !== '1') {
-            return back()->withErrors(['email' => 'Tracking subscriptions are currently disabled.']);
+            return back()->withErrors(['email' => __('flash.subscriptions_disabled')]);
         }
         $data = $request->validate([
             'number' => ['required', 'string', 'max:40'],
@@ -320,14 +343,14 @@ class PublicController extends Controller
             ['tracking_number' => $number, 'email' => mb_strtolower(trim($data['email']))],
             ['token' => Str::random(40)]
         );
-        return back()->with('success', 'Subscribed — status updates for ' . $number . ' will be emailed to ' . $data['email'] . '.');
+        return back()->with('success', __('flash.subscribed', ['number' => $number, 'email' => $data['email']]));
     }
 
     public function unsubscribeTrack(string $token)
     {
         $sub = TrackingSubscription::where('token', $token)->first();
         if ($sub) $sub->delete();
-        return redirect('/portal/track')->with('success', 'You have been unsubscribed from tracking updates.');
+        return redirect('/portal/track')->with('success', __('flash.unsubscribed'));
     }
 
     private function ticketResponse(Request $request, string $message, ?SupportTicket $ticket = null)

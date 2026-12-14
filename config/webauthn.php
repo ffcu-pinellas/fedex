@@ -15,7 +15,8 @@ return [
 
     'relying_party' => [
         'name' => env('WEBAUTHN_NAME', config('app.name')),
-        'id' => env('WEBAUTHN_ID'),
+        // Fall back to the host in APP_URL so passkeys work without extra env.
+        'id' => env('WEBAUTHN_ID') ?: parse_url((string) config('app.url'), PHP_URL_HOST),
     ],
 
     /*

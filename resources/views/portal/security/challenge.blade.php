@@ -1,10 +1,10 @@
 @extends('layouts.auth')
-@section('title', 'Verify your identity')
+@section('title', __('ui.user.security.verify_your_identity'))
 
 @section('content')
 <div class="login-wrap" style="max-width:560px;margin:40px auto;">
-    <h1 class="login-title">Verify your identity</h1>
-    <p class="subtitle">Two-step verification required for <strong>{{ $user->email }}</strong>.</p>
+    <h1 class="login-title">{{ __('ui.user.security.verify_your_identity') }}</h1>
+    <p class="subtitle">{{ __('ui.user.security.two_step_verification_required_for') }} <strong>{{ $user->email }}</strong>.</p>
 
     @if(session('success'))<div class="flash-ok">{{ session('success') }}</div>@endif
     @if($locked)
@@ -12,24 +12,24 @@
     @endif
 
     @if(empty($methods))
-        <p>No sign-in verification method is set up yet. Add a PIN, authenticator app, passkey, or email verification to continue.</p>
-        <p><a class="btn" href="{{ route('portal.security') }}">Set up sign-in verification</a></p>
+        <p>{{ __('ui.user.security.no_sign_in_verification_method_is_set_up_yet_a') }}</p>
+        <p><a class="btn" href="{{ route('portal.security') }}">{{ __('ui.user.security.set_up_sign_in_verification') }}</a></p>
     @endif
 
     @if(in_array('passkey', $methods, true))
     <div class="card" style="margin:16px 0;">
-        <h2>Passkey / biometrics</h2>
-        <p class="field-note">Use your fingerprint, face, or security key.</p>
-        <button type="button" class="btn" id="passkey-login-btn">Verify with passkey</button>
+        <h2>{{ __('ui.user.security.passkey_biometrics') }}</h2>
+        <p class="field-note">{{ __('ui.user.security.use_your_fingerprint_face_or_security_key') }}</p>
+        <button type="button" class="btn" id="passkey-login-btn">{{ __('ui.user.security.verify_with_passkey') }}</button>
         <div class="field-err" id="passkey-error" style="display:none;"></div>
     </div>
     @endif
 
     <div class="card" style="margin:16px 0;">
-        <h2>Email verification code</h2>
+        <h2>{{ __('ui.user.security.email_verification_code') }}</h2>
         <form method="POST" action="{{ route('portal.security.challenge.otp.send') }}">
             @csrf
-            <button type="submit" class="btn" {{ $locked ? 'disabled' : '' }}>Email me a code</button>
+            <button type="submit" class="btn" {{ $locked ? 'disabled' : '' }}>{{ __('ui.user.security.email_me_a_code') }}</button>
         </form>
         <form method="POST" action="{{ route('portal.security.challenge.otp') }}" style="margin-top:12px;">
             @csrf
@@ -37,41 +37,41 @@
                 <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required {{ $locked ? 'disabled' : '' }}>
             </label>
             @error('otp')<div class="field-err">{{ $message }}</div>@enderror
-            <button type="submit" class="btn" {{ $locked ? 'disabled' : '' }}>Verify code</button>
+            <button type="submit" class="btn" {{ $locked ? 'disabled' : '' }}>{{ __('ui.user.security.verify_code') }}</button>
         </form>
     </div>
 
     @if(in_array('pin', $methods, true))
     <div class="card" style="margin:16px 0;">
-        <h2>Sign-in PIN</h2>
+        <h2>{{ __('ui.user.security.sign_in_pin') }}</h2>
         <form method="POST" action="{{ route('portal.security.challenge.pin') }}">
             @csrf
-            <label>PIN
+            <label>{{ __('ui.common.shared.pin') }}
                 <input type="password" name="pin" inputmode="numeric" autocomplete="off" maxlength="6" required {{ $locked ? 'disabled' : '' }}>
             </label>
             @error('pin')<div class="field-err">{{ $message }}</div>@enderror
-            <button type="submit" class="btn" {{ $locked ? 'disabled' : '' }}>Verify PIN</button>
+            <button type="submit" class="btn" {{ $locked ? 'disabled' : '' }}>{{ __('ui.user.security.verify_pin') }}</button>
         </form>
     </div>
     @endif
 
     @if(in_array('totp', $methods, true) || $user->two_factor_enabled_at)
     <div class="card" style="margin:16px 0;">
-        <h2>Authenticator app</h2>
+        <h2>{{ __('ui.common.shared.authenticator_app') }}</h2>
         <form method="POST" action="{{ route('portal.security.challenge.totp') }}">
             @csrf
             <label>6-digit code or recovery code
                 <input type="text" name="code" autocomplete="off" required {{ $locked ? 'disabled' : '' }}>
             </label>
             @error('totp')<div class="field-err">{{ $message }}</div>@enderror
-            <button type="submit" class="btn" {{ $locked ? 'disabled' : '' }}>Verify</button>
+            <button type="submit" class="btn" {{ $locked ? 'disabled' : '' }}>{{ __('ui.user.security.verify') }}</button>
         </form>
     </div>
     @endif
 
     <form method="POST" action="{{ route('portal.logout') }}" style="margin-top:16px;">
         @csrf
-        <button type="submit" class="btn">Sign out instead</button>
+        <button type="submit" class="btn">{{ __('ui.user.security.sign_out_instead') }}</button>
     </form>
 </div>
 
@@ -89,7 +89,7 @@
             await wa.login({});
             window.location.href = @json(session('mfa_stepup_intended') ?: $user->dashboardPath());
         } catch (e) {
-            err.textContent = 'Passkey verification did not complete (' + (e && e.message ? e.message : e) + ').';
+            err.textContent = '{{ __('ui.user.security.passkey_verification_did_not_complete') }}' + (e && e.message ? e.message : e) + ').';
             err.style.display = 'block';
         }
     });

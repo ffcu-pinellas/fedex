@@ -290,6 +290,30 @@ class WebAuthn {
      * @returns Promise<JSON|ReadableStream>
      * @throws Response
      */
+    /**
+     * Reads a JSON body, but fails with a human-readable error when the
+     * server answers with HTML (redirects, 419 pages, broken proxy routes).
+     *
+     * @param response {Response}
+     * @returns Promise<JSON>
+     */
+    static async #expectJson(response) {
+        const type = (response.headers.get("content-type") || "").toLowerCase();
+        if (!response.ok || !type.includes("json")) {
+            let hint = "";
+            try {
+                hint = (await response.text())
+                    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+                    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+                    .replace(/<[^>]+>/g, " ")
+                    .replace(/\s+/g, " ")
+                    .trim()
+                    .slice(0, 140);
+            } catch (e) { /* ignore */ }
+            throw new Error("The sign-in service did not return JSON (HTTP " + response.status + "). Check that /webauthn routes are forwarded by the web server." + (hint ? " Server said: " + hint : ""));
+        }
+        return response.json();
+    }
     static #handleResponse(response) {
         if (!response.ok) {
             throw response;
@@ -317,7 +341,7 @@ class WebAuthn {
      */
     async register(request = {}, response = {}) {
         const optionsResponse = await this.#fetch(request, this.#routes.registerOptions);
-        const json = await optionsResponse.json();
+        const json = await WebAuthn.#expectJson(optionsResponse);
         const publicKey = this.#parseIncomingServerOptions(json);
         const credentials = await navigator.credentials.create({publicKey});
         const publicKeyCredential = this.#parseOutgoingCredentials(credentials);
@@ -339,7 +363,7 @@ class WebAuthn {
      */
     async login(request = {}, response = {}) {
         const optionsResponse = await this.#fetch(request, this.#routes.loginOptions);
-        const json = await optionsResponse.json();
+        const json = await WebAuthn.#expectJson(optionsResponse);
         const publicKey = this.#parseIncomingServerOptions(json);
         const credentials = await navigator.credentials.get({publicKey});
         const publicKeyCredential = this.#parseOutgoingCredentials(credentials);

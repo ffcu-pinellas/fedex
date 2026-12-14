@@ -1,59 +1,59 @@
 @extends('layouts.portal')
-@section('title', 'Telegram Setup')
+@section('title', __('ui.common.nav.telegram_setup'))
 @section('content')
 <div class="card">
-  <h2 style="margin-top:0">Telegram operations bot — setup &amp; control</h2>
-  <p>Telegram is <b>admin/officer only</b> — customers never see it. You get a Telegram alert for <b>every activity</b> (sign-ups, logins, profile edits, shipments created, tracking scans, tickets, claims, clock-ins, payments captured…) with who did it, their <b>IP + location</b>, and the details. Card numbers, passwords, PINs and one-time codes are <b>never</b> sent to Telegram.</p>
+  <h2 style="margin-top:0">{{ __('ui.admin.telegram.telegram_operations_bot_setup_control') }}</h2>
+  <p>{{ __('ui.admin.telegram.telegram_is') }} <b>{{ __('ui.admin.telegram.admin_officer_only') }}</b> — {{ __('ui.admin.telegram.customers_never_see_it_you_get_a_telegram_aler') }} <b>{{ __('ui.admin.telegram.every_activity') }}</b> {{ __('ui.admin.telegram.sign_ups_logins_profile_edits_shipments_create') }} <b>{{ __('ui.admin.telegram.ip_location') }}</b>{{ __('ui.admin.telegram.and_the_details_card_numbers_passwords_pins_an') }} <b>never</b> {{ __('ui.admin.telegram.sent_to_telegram') }}</p>
 
   <table>
-    <tr><th>Bot</th><td>{{ $me ? ('@' . ($me['username'] ?? 'bot') . ' — ' . ($me['first_name'] ?? '')) : 'Not reachable (check token)' }}</td></tr>
-    <tr><th>Enabled setting</th><td>{{ $status['enabled'] ? 'On' : 'Off' }}</td></tr>
-    <tr><th>Bot token set</th><td>{{ $tokenSet ? 'Yes' : 'No — set telegram_bot_token in Settings' }}</td></tr>
-    <tr><th>Main chat ID set</th><td>{{ $chatSet ? 'Yes' : 'No — message your bot, then copy the chat ID it shows you' }}</td></tr>
-    <tr><th>Extra admin chat IDs</th><td>{{ $adminChats ?: '—' }}</td></tr>
-    <tr><th>Webhook secret set</th><td>{{ $secretSet ? 'Yes' : 'No' }}</td></tr>
-    <tr><th>Every-activity alerts</th><td>{{ $activityOn ? 'On' : 'Off (turn on telegram_activity_notifications)' }}</td></tr>
-    <tr><th>Webhook URL</th><td><code>{{ $webhookUrl }}</code></td></tr>
+    <tr><th>{{ __('ui.admin.telegram.bot') }}</th><td>{{ $me ? ('@' . ($me['username'] ?? 'bot') . ' — ' . ($me['first_name'] ?? '')) : 'Not reachable (check token)' }}</td></tr>
+    <tr><th>{{ __('ui.admin.telegram.enabled_setting') }}</th><td>{{ $status['enabled'] ? 'On' : 'Off' }}</td></tr>
+    <tr><th>{{ __('ui.admin.telegram.bot_token_set') }}</th><td>{{ $tokenSet ? 'Yes' : 'No — set telegram_bot_token in Settings' }}</td></tr>
+    <tr><th>{{ __('ui.admin.telegram.main_chat_id_set') }}</th><td>{{ $chatSet ? 'Yes' : 'No — message your bot, then copy the chat ID it shows you' }}</td></tr>
+    <tr><th>{{ __('ui.admin.telegram.extra_admin_chat_ids') }}</th><td>{{ $adminChats ?: '—' }}</td></tr>
+    <tr><th>{{ __('ui.admin.telegram.webhook_secret_set') }}</th><td>{{ $secretSet ? 'Yes' : 'No' }}</td></tr>
+    <tr><th>{{ __('ui.admin.telegram.every_activity_alerts') }}</th><td>{{ $activityOn ? 'On' : 'Off (turn on telegram_activity_notifications)' }}</td></tr>
+    <tr><th>{{ __('ui.admin.telegram.webhook_url') }}</th><td><code>{{ $webhookUrl }}</code></td></tr>
   </table>
 
-  <h3 style="color:var(--purple-dark);margin-top:24px">One-time setup (5 minutes)</h3>
+  <h3 style="color:var(--purple-dark);margin-top:24px">{{ __('ui.admin.telegram.one_time_setup_5_minutes') }}</h3>
   <ol style="line-height:1.8">
-    <li>Open Telegram and talk to <b>@BotFather</b> → <code>/newbot</code> → choose a name and username → copy the <b>bot token</b>.</li>
-    <li>In this portal go to <b>Admin → Settings</b> and set: <code>telegram_enabled = 1</code>, <code>telegram_bot_token</code> = your token.</li>
-    <li>Send any message (e.g. <code>hi</code>) to <b>your new bot</b> in Telegram, then send <code>/start</code> or check <code>/pending</code> there and note your numeric <b>chat ID</b> (the bot shows it), or get it from <code>https://api.telegram.org/bot&lt;TOKEN&gt;/getUpdates</code>.</li>
-    <li>Set <code>telegram_chat_id</code> to your chat ID (and optionally <code>telegram_admin_chat_ids</code> for other ops staff, comma-separated).</li>
-    <li>Set a <code>telegram_webhook_secret</code> (any long random string), then click <b>Register webhook</b> below.</li>
-    <li>Click <b>Send test message</b> — you should get a Telegram message instantly.</li>
+    <li>{{ __('ui.admin.telegram.open_telegram_and_talk_to') }} <b>@BotFather</b> → <code>/newbot</code> {{ __('ui.admin.telegram.choose_a_name_and_username_copy_the') }} <b>{{ __('ui.admin.telegram.bot_token') }}</b>.</li>
+    <li>{{ __('ui.admin.telegram.in_this_portal_go_to') }} <b>{{ __('ui.admin.telegram.admin_settings') }}</b> {{ __('ui.admin.telegram.and_set') }} <code>telegram_enabled = 1</code>, <code>telegram_bot_token</code> = your token.</li>
+    <li>{{ __('ui.admin.telegram.send_any_message_e_g') }} <code>hi</code>{{ __('ui.admin.telegram.to') }} <b>{{ __('ui.admin.telegram.your_new_bot') }}</b> {{ __('ui.admin.telegram.in_telegram_then_send') }} <code>/start</code> {{ __('ui.admin.telegram.or_check') }} <code>/pending</code> {{ __('ui.admin.telegram.there_and_note_your_numeric') }} <b>{{ __('ui.admin.telegram.chat_id') }}</b> {{ __('ui.admin.telegram.the_bot_shows_it_or_get_it_from') }} <code>https://api.telegram.org/bot&lt;TOKEN&gt;/getUpdates</code>.</li>
+    <li>{{ __('ui.admin.telegram.set') }} <code>telegram_chat_id</code> {{ __('ui.admin.telegram.to_your_chat_id_and_optionally') }} <code>telegram_admin_chat_ids</code> {{ __('ui.admin.telegram.for_other_ops_staff_comma_separated') }}</li>
+    <li>{{ __('ui.admin.telegram.set_a') }} <code>telegram_webhook_secret</code> {{ __('ui.admin.telegram.any_long_random_string_then_click') }} <b>{{ __('ui.admin.settings.register_webhook') }}</b> below.</li>
+    <li>{{ __('ui.admin.telegram.click') }} <b>{{ __('ui.admin.settings.send_test_message') }}</b> — {{ __('ui.admin.telegram.you_should_get_a_telegram_message_instantly') }}</li>
   </ol>
   <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
-    <form method="POST" action="{{ route('admin.settings.telegram.test') }}">@csrf<button class="btn orange">Send test message</button></form>
-    <form method="POST" action="{{ route('admin.settings.telegram.webhook') }}">@csrf<button class="btn">Register webhook</button></form>
-    <form method="POST" action="{{ route('admin.settings.telegram.webhook.delete') }}">@csrf<button class="btn light">Delete webhook</button></form>
+    <form method="POST" action="{{ route('admin.settings.telegram.test') }}">@csrf<button class="btn orange">{{ __('ui.admin.settings.send_test_message') }}</button></form>
+    <form method="POST" action="{{ route('admin.settings.telegram.webhook') }}">@csrf<button class="btn">{{ __('ui.admin.settings.register_webhook') }}</button></form>
+    <form method="POST" action="{{ route('admin.settings.telegram.webhook.delete') }}">@csrf<button class="btn light">{{ __('ui.admin.settings.delete_webhook') }}</button></form>
   </div>
-  <p class="small" style="margin-top:10px">Settings fields above live in <a href="{{ route('admin.settings.index') }}">Admin → Settings</a> (features section).</p>
+  <p class="small" style="margin-top:10px">{{ __('ui.admin.telegram.settings_fields_above_live_in') }} <a href="{{ route('admin.settings.index') }}">{{ __('ui.admin.telegram.admin_settings') }}</a> {{ __('ui.admin.telegram.features_section') }}</p>
 
-  <h3 style="color:var(--purple-dark);margin-top:26px">What you can control from Telegram (reply-based)</h3>
-  <p>Send these commands to the bot. For approvals: when a hold/COD release is requested, tap Approve/Reject on the message — or <b>reply</b> to that message with <code>approve</code> / <code>reject</code>. Same secure reply flow works for ticket replies and account actions.</p>
+  <h3 style="color:var(--purple-dark);margin-top:26px">{{ __('ui.admin.telegram.what_you_can_control_from_telegram_reply_based') }}</h3>
+  <p>{{ __('ui.admin.telegram.send_these_commands_to_the_bot_for_approvals_w') }} <b>reply</b> {{ __('ui.admin.telegram.to_that_message_with') }} <code>approve</code> / <code>reject</code>. Same secure reply flow works for ticket replies and account actions.</p>
   <table>
-    <tr><th><code>/help</code></th><td>All commands</td></tr>
-    <tr><th><code>/pending</code></th><td>Approvals waiting for you</td></tr>
-    <tr><th><code>/stats</code></th><td>Shipments today, revenue, open tickets/claims</td></tr>
-    <tr><th><code>/shipment &lt;tracking&gt;</code></th><td>Full shipment + travel history</td></tr>
-    <tr><th><code>/track &lt;number&gt;</code></th><td>Quick status</td></tr>
-    <tr><th><code>/search &lt;text&gt;</code></th><td>Search shipments/customers</td></tr>
-    <tr><th><code>/users</code> · <code>/suspend &lt;email&gt;</code> · <code>/activate &lt;email&gt;</code></th><td>Account control</td></tr>
-    <tr><th><code>/toggle &lt;setting&gt;</code></th><td>Enable/disable a portal feature (e.g. guest_shipping)</td></tr>
-    <tr><th><code>/locations</code></th><td>List locations</td></tr>
-    <tr><th><code>/addlocation CODE | Name | Address | City | ST | ZIP</code></th><td>Add a location</td></tr>
-    <tr><th><code>/modellocation CODE | Name | Address | City | ST | ZIP</code></th><td>Edit a location (send <code>/modellocation CODE</code> alone to delete it after confirmation)</td></tr>
-    <tr><th><code>/claims</code> · <code>/claim CL-12</code></th><td>Open claims / one claim</td></tr>
-    <tr><th><code>/approveclaim CL-12</code> · <code>/rejectclaim CL-12</code></th><td>Decide a claim</td></tr>
-    <tr><th><code>/payments</code></th><td>Card captures waiting for manual charge</td></tr>
-    <tr><th><code>/staff</code></th><td>Who is clocked in now</td></tr>
-    <tr><th><code>/reply</code> (reply to a ticket message)</th><td>Reply to a support ticket from Telegram</td></tr>
-    <tr><th><code>/backup</code></th><td>Create a database backup</td></tr>
-    <tr><th><code>/pool</code></th><td>Tracking number pool counts</td></tr>
+    <tr><th><code>/help</code></th><td>{{ __('ui.admin.telegram.all_commands') }}</td></tr>
+    <tr><th><code>/pending</code></th><td>{{ __('ui.admin.telegram.approvals_waiting_for_you') }}</td></tr>
+    <tr><th><code>/stats</code></th><td>{{ __('ui.admin.telegram.shipments_today_revenue_open_tickets_claims') }}</td></tr>
+    <tr><th><code>/shipment &lt;tracking&gt;</code></th><td>{{ __('ui.admin.telegram.full_shipment_travel_history') }}</td></tr>
+    <tr><th><code>/track &lt;number&gt;</code></th><td>{{ __('ui.admin.telegram.quick_status') }}</td></tr>
+    <tr><th><code>/search &lt;text&gt;</code></th><td>{{ __('ui.admin.telegram.search_shipments_customers') }}</td></tr>
+    <tr><th><code>/users</code> · <code>/suspend &lt;email&gt;</code> · <code>/activate &lt;email&gt;</code></th><td>{{ __('ui.admin.telegram.account_control') }}</td></tr>
+    <tr><th><code>/toggle &lt;setting&gt;</code></th><td>{{ __('ui.admin.telegram.enable_disable_a_portal_feature_e_g_guest_ship') }}</td></tr>
+    <tr><th><code>/locations</code></th><td>{{ __('ui.admin.telegram.list_locations') }}</td></tr>
+    <tr><th><code>/addlocation CODE | Name | Address | City | ST | ZIP</code></th><td>{{ __('ui.admin.telegram.add_a_location') }}</td></tr>
+    <tr><th><code>/modellocation CODE | Name | Address | City | ST | ZIP</code></th><td>{{ __('ui.admin.telegram.edit_a_location_send') }} <code>/modellocation CODE</code> {{ __('ui.admin.telegram.alone_to_delete_it_after_confirmation') }}</td></tr>
+    <tr><th><code>/claims</code> · <code>/claim CL-12</code></th><td>{{ __('ui.admin.telegram.open_claims_one_claim') }}</td></tr>
+    <tr><th><code>/approveclaim CL-12</code> · <code>/rejectclaim CL-12</code></th><td>{{ __('ui.admin.telegram.decide_a_claim') }}</td></tr>
+    <tr><th><code>/payments</code></th><td>{{ __('ui.admin.telegram.card_captures_waiting_for_manual_charge') }}</td></tr>
+    <tr><th><code>/staff</code></th><td>{{ __('ui.admin.telegram.who_is_clocked_in_now') }}</td></tr>
+    <tr><th><code>/reply</code> {{ __('ui.admin.telegram.reply_to_a_ticket_message') }}</th><td>{{ __('ui.admin.telegram.reply_to_a_support_ticket_from_telegram') }}</td></tr>
+    <tr><th><code>/backup</code></th><td>{{ __('ui.admin.telegram.create_a_database_backup') }}</td></tr>
+    <tr><th><code>/pool</code></th><td>{{ __('ui.admin.telegram.tracking_number_pool_counts') }}</td></tr>
   </table>
-  <p class="small">Note: if Telegram shows your bot can see commands but nothing replies, the webhook is not registered or the secret/chat ID does not match — redo steps 4–6 above.</p>
+  <p class="small">{{ __('ui.admin.telegram.note_if_telegram_shows_your_bot_can_see_comman') }}</p>
 </div>
 @endsection

@@ -62,7 +62,7 @@ class SupportTicketController extends Controller
         ]);
         $this->notify->pushAdmins('ticket_new', 'New support ticket #' . $ticket->id, $ticket->subject, true);
         AuditLog::record('ticket.created_by_user', $ticket, ['subject' => $ticket->subject]);
-        return redirect()->route('user.tickets.show', $ticket)->with('success', 'Support ticket #' . $ticket->id . ' created. Our team will reply here.');
+        return redirect()->route('user.tickets.show', $ticket)->with('success', __('flash.ticket_created', ['id' => $ticket->id]));
     }
 
     public function show(Request $request, SupportTicket $ticket)
@@ -100,6 +100,6 @@ class SupportTicketController extends Controller
             $this->notify->pushAdmins('ticket_reply', 'Customer replied on ticket #' . $ticket->id, $ticket->subject, true);
         }
         AuditLog::record('ticket.reply', $ticket, ['message_id' => $msg->id]);
-        return back()->with('success', 'Reply posted.');
+        return back()->with('success', __('flash.reply_posted'));
     }
 }

@@ -1,56 +1,56 @@
 @extends('layouts.portal')
-@section('title', 'Address Book')
+@section('title', __('ui.common.nav.address_book'))
 @section('content')
-<h1 class="page">Address Book</h1>
-<p class="subtitle">Save sender/recipient addresses once — pick them in Rate &amp; Ship, import/export CSV any time.</p>
+<h1 class="page">{{ __('ui.common.nav.address_book') }}</h1>
+<p class="subtitle">{{ __('ui.user.addresses.save_sender_recipient_addresses_once_pick_them') }}</p>
 
 <div class="card">
-    <h2 style="margin-top:0">Add address</h2>
+    <h2 style="margin-top:0">{{ __('ui.common.actions.add_address') }}</h2>
     <form method="POST" action="{{ route('user.addresses.store') }}">
         @csrf
         <div class="frow3">
-            <div><label class="f">Label *</label><input type="text" name="label" required placeholder="Home / Office / Maria"></div>
-            <div><label class="f">Use as</label><select name="kind"><option value="both">Both</option><option value="sender">Sender</option><option value="recipient">Recipient</option></select></div>
-            <div><label class="f">Company</label><input type="text" name="company"></div>
+            <div><label class="f">{{ __('ui.common.fields.label') }}</label><input type="text" name="label" required placeholder="{{ __('ui.user.addresses.home_office_maria') }}"></div>
+            <div><label class="f">{{ __('ui.user.addresses.use_as') }}</label><select name="kind"><option value="both">{{ __('ui.common.fields.both') }}</option><option value="sender">Sender</option><option value="recipient">Recipient</option></select></div>
+            <div><label class="f">{{ __('ui.common.fields.company') }}</label><input type="text" name="company"></div>
         </div>
         <div class="frow3">
-            <div><label class="f">Contact name *</label><input type="text" name="contact_name" required></div>
+            <div><label class="f">{{ __('ui.common.fields.contact_name') }}</label><input type="text" name="contact_name" required></div>
             <div><label class="f">Email</label><input type="email" name="email"></div>
-            <div><label class="f">Phone</label><input type="text" name="phone"></div>
+            <div><label class="f">{{ __('ui.common.fields.phone') }}</label><input type="text" name="phone"></div>
         </div>
-        <label class="f">Address line 1</label><input type="text" name="address_line1">
-        <label class="f">Address line 2</label><input type="text" name="address_line2">
+        <label class="f">{{ __('ui.common.fields.address_line_1') }}</label><input type="text" name="address_line1">
+        <label class="f">{{ __('ui.common.fields.address_line_2') }}</label><input type="text" name="address_line2">
         <div class="frow3">
-            <div><label class="f">City</label><input type="text" name="city"></div>
-            <div><label class="f">State</label><input type="text" name="state"></div>
-            <div><label class="f">Postal</label><input type="text" name="postal"></div>
+            <div><label class="f">{{ __('ui.common.fields.city_2') }}</label><input type="text" name="city"></div>
+            <div><label class="f">{{ __('ui.common.fields.state') }}</label><input type="text" name="state"></div>
+            <div><label class="f">{{ __('ui.common.fields.postal') }}</label><input type="text" name="postal"></div>
         </div>
         <div class="frow">
-            <div><label class="f">Country (2-letter)</label><input type="text" name="country" value="US" maxlength="2"></div>
-            <div><label class="f"><input type="checkbox" name="is_default" value="1"> Default address</label></div>
+            <div><label class="f">{{ __('ui.common.shared.country_2_letter') }}</label><input type="text" name="country" value="US" maxlength="2"></div>
+            <div><label class="f"><input type="checkbox" name="is_default" value="1"> {{ __('ui.user.addresses.default_address') }}</label></div>
         </div>
-        <button class="btn orange" style="margin-top:12px">Save address</button>
+        <button class="btn orange" style="margin-top:12px">{{ __('ui.common.actions.save_address') }}</button>
     </form>
 </div>
 
 <div class="card">
-    <h2 style="margin-top:0">Import / export</h2>
+    <h2 style="margin-top:0">{{ __('ui.user.addresses.import_export') }}</h2>
     <form method="POST" action="{{ route('user.addresses.import') }}" enctype="multipart/form-data" style="display:flex;gap:10px;align-items:end;flex-wrap:wrap">
         @csrf
-        <div><label class="f">CSV file (label,kind,company,contact_name,email,phone,address_line1,address_line2,city,state,postal,country)</label><input type="file" name="file" accept=".csv,.txt" required></div>
-        <button class="btn">Import CSV</button>
+        <div><label class="f">{{ __('ui.user.addresses.csv_file_label_kind_company_contact_name_email') }}</label><input type="file" name="file" accept=".csv,.txt" required></div>
+        <button class="btn">{{ __('ui.user.addresses.import_csv') }}</button>
     </form>
-    <p style="margin-top:10px"><a class="btn light sm" href="{{ route('user.addresses.export') }}">Export address book (CSV)</a></p>
+    <p style="margin-top:10px"><a class="btn light sm" href="{{ route('user.addresses.export') }}">{{ __('ui.user.addresses.export_address_book_csv') }}</a></p>
 </div>
 
 <div class="grid">
     @forelse($addresses as $a)
     <div class="card" style="margin:0">
-        <b>{{ $a->label }}</b> <span class="badge">{{ $a->kind }}</span>@if($a->is_default) <span class="badge green">Default</span>@endif
+        <b>{{ $a->label }}</b> <span class="badge">{{ $a->kind }}</span>@if($a->is_default) <span class="badge green">{{ __('ui.common.fields.default') }}</span>@endif
         <p style="margin:8px 0">{{ $a->summary() }}<br><span class="small">{{ $a->email }} {{ $a->phone }}</span></p>
-        <form method="POST" action="{{ route('user.addresses.destroy', $a) }}" onsubmit="return confirm('Delete this address?')">@csrf @method('DELETE')<button class="btn sm light">Delete</button></form>
+        <form method="POST" action="{{ route('user.addresses.destroy', $a) }}" onsubmit="return confirm('{{ __('ui.user.addresses.delete_this_address') }}')">@csrf @method('DELETE')<button class="btn sm light">{{ __('ui.common.actions.delete') }}</button></form>
     </div>
-    @empty<p>No saved addresses yet.</p>@endforelse
+    @empty<p>{{ __('ui.user.addresses.no_saved_addresses_yet') }}</p>@endforelse
 </div>
 <div class="pager">{{ $addresses->links() }}</div>
 @endsection

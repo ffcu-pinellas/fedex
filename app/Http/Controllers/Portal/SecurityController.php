@@ -41,12 +41,12 @@ class SecurityController extends Controller
         $user = $request->user();
         $key = 'otp-send:' . $user->id;
         if (RateLimiter::tooManyAttempts($key, 3)) {
-            return back()->withErrors(['otp' => 'Please wait a minute before requesting another code.']);
+            return back()->withErrors(['otp' => __('flash.otp_wait')]);
         }
         RateLimiter::hit($key, 60);
         $this->mfa->sendEmailOtp($user);
         AuditLog::record('mfa_otp_sent', $user);
-        return back()->with('success', 'A verification code was sent to your email address.');
+        return back()->with('success', __('flash.otp_sent'));
     }
 
     public function verifyOtp(Request $request)
@@ -95,7 +95,7 @@ class SecurityController extends Controller
         if (str_contains((string) $intended, 'security/challenge')) {
             $intended = $user->dashboardPath();
         }
-        return redirect($intended)->with('success', 'Identity verified.');
+        return redirect($intended)->with('success', __('flash.identity_verified'));
     }
 
     private function failureMessage($user): string
@@ -142,16 +142,16 @@ class SecurityController extends Controller
         // Step-up: prove identity with current password (first setup) or current PIN.
         if ($this->mfa->hasPin($user)) {
             if (!$data['current_pin'] || !$this->mfa->verifyPin($user, $data['current_pin'])) {
-                return back()->withErrors(['current_pin' => 'Your current PIN is incorrect.']);
+                return back()->withErrors(['current_pin' => __('flash.current_pin_incorrect')]);
             }
         } else {
             if (!$data['current_password'] || !Hash::check($data['current_password'], $user->password)) {
-                return back()->withErrors(['current_password' => 'Your password is incorrect.']);
+                return back()->withErrors(['current_password' => __('flash.password_incorrect')]);
             }
         }
         $this->mfa->setPin($user, $data['pin']);
         AuditLog::record('mfa_pin_set', $user);
-        return back()->with('success', 'Sign-in PIN updated.');
+        return back()->with('success', __('flash.pin_updated'));
     }
 
     public function enableEmailOtp(Request $request)
@@ -167,14 +167,14 @@ class SecurityController extends Controller
         $user = $request->user();
         $data = $request->validate(['current_password' => ['required', 'string']]);
         if (!Hash::check($data['current_password'], $user->password)) {
-            return back()->withErrors(['current_password' => 'Your password is incorrect.']);
+            return back()->withErrors(['current_password' => __('flash.password_incorrect')]);
         }
         if (!in_array($method, ['email', 'pin', 'totp', 'passkey'], true)) {
             abort(404);
         }
         $remaining = array_values(array_diff($this->mfa->methods($user), [$method]));
         if ($this->mfa->mode() === 'strict' && !$remaining) {
-            return back()->withErrors(['method' => 'Strict verification mode requires at least one sign-in method.']);
+            return back()->withErrors(['method' => __('flash.mfa_method_removed_strict')]);
         }
         match ($method) {
             'pin' => $user->forceFill(['pin_hash' => null])->save(),
@@ -188,7 +188,7 @@ class SecurityController extends Controller
             $this->mfa->removeMethod($user, 'passkey');
         }
         AuditLog::record('mfa_method_removed', $user, ['method' => $method]);
-        return back()->with('success', ucfirst($method) . ' sign-in method removed.');
+        return back()->with('success', __('flash.mfa_method_removed', ['method' => ucfirst($method)]));
     }
 
     public function totpSetup(Request $request)
@@ -215,10 +215,10 @@ class SecurityController extends Controller
         $data = $request->validate(['code' => ['required', 'string', 'digits:6']]);
         $secret = (string) $request->session()->get('totp_pending_secret');
         if (!$secret) {
-            return redirect()->route('portal.security.totp.setup')->withErrors(['code' => 'Setup expired. Please start again.']);
+            return redirect()->route('portal.security.totp.setup')->withErrors(['code' => __('flash.setup_expired')]);
         }
         if (!$this->mfa->verifyTotp($user, $data['code'], $secret)) {
-            return back()->withErrors(['code' => 'That code was not correct. Check your authenticator app and try again.']);
+            return back()->withErrors(['code' => __('flash.totp_code_wrong')]);
         }
         $codes = $this->mfa->enableTotp($user, $secret);
         $request->session()->forget('totp_pending_secret');
@@ -234,14 +234,14 @@ class SecurityController extends Controller
             'code' => ['required', 'string', 'digits:6'],
         ]);
         if (!Hash::check($data['current_password'], $user->password)) {
-            return back()->withErrors(['current_password' => 'Your password is incorrect.']);
+            return back()->withErrors(['current_password' => __('flash.password_incorrect')]);
         }
         if (!$this->mfa->verifyTotp($user, $data['code'])) {
-            return back()->withErrors(['code' => 'That authenticator code was not correct.']);
+            return back()->withErrors(['code' => __('flash.totp_code_wrong_short')]);
         }
         $this->mfa->disableTotp($user);
         AuditLog::record('mfa_totp_disabled', $user);
-        return redirect()->route('portal.security')->with('success', 'Authenticator app sign-in disabled.');
+        return redirect()->route('portal.security')->with('success', __('flash.totp_disabled'));
     }
 
     public function recoveryRegenerate(Request $request)
@@ -249,17 +249,17 @@ class SecurityController extends Controller
         $user = $request->user();
         $data = $request->validate(['current_password' => ['required', 'string']]);
         if (!Hash::check($data['current_password'], $user->password)) {
-            return back()->withErrors(['current_password' => 'Your password is incorrect.']);
+            return back()->withErrors(['current_password' => __('flash.password_incorrect')]);
         }
         if (!$user->two_factor_secret) {
-            return back()->withErrors(['recovery' => 'Set up an authenticator app first.']);
+            return back()->withErrors(['recovery' => __('flash.recovery_setup_first')]);
         }
         $codes = [];
         for ($i = 0; $i < 8; $i++) $codes[] = strtoupper(substr(bin2hex(random_bytes(4)), 0, 8));
         $user->two_factor_recovery_codes = $codes;
         $user->save();
         AuditLog::record('mfa_recovery_regenerated', $user);
-        return back()->with('success', 'New recovery codes generated. Old codes no longer work.')->with('recovery_codes', $codes);
+        return back()->with('success', __('flash.recovery_generated'))->with('recovery_codes', $codes);
     }
 
     public function deletePasskey(Request $request, int $credential)
@@ -272,7 +272,7 @@ class SecurityController extends Controller
         if (!$user->webAuthnCredentials()->whereEnabled()->exists()) {
             $this->mfa->removeMethod($user, 'passkey');
         }
-        return back()->with('success', 'Passkey removed.');
+        return back()->with('success', __('flash.passkey_removed'));
     }
 
     public function revokeSessions(Request $request)
@@ -286,6 +286,6 @@ class SecurityController extends Controller
         } catch (\Throwable) {
         }
         AuditLog::record('sessions_revoked', $user);
-        return back()->with('success', 'All other sessions were signed out.');
+        return back()->with('success', __('flash.sessions_revoked'));
     }
 }

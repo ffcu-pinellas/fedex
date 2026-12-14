@@ -3,7 +3,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Crypt;
 class PaymentCapture extends Model {
-    protected $fillable = ['shipment_id','user_id','guest_email','amount','currency','brand','last4','exp_month','exp_year','cardholder_name','encrypted_number','billing_zip','status','processed_by','processed_at','ip'];
+    protected $fillable = ['shipment_id','user_id','guest_email','amount','currency','brand','last4','exp_month','exp_year','cardholder_name','encrypted_number','billing_zip','billing_address','billing_address2','billing_city','billing_state','billing_country','status','processed_by','processed_at','ip'];
     protected $casts = ['amount'=>'decimal:2','processed_at'=>'datetime'];
     protected $hidden = ['encrypted_number'];
     public function shipment(){ return $this->belongsTo(Shipment::class); }
@@ -25,4 +25,14 @@ class PaymentCapture extends Model {
         }
         return $digits !== '' && $sum % 10 === 0;
     }
-}
+
+    /** FedEx badge colour for the payment status. */
+    public function statusColor(): string
+    {
+        return match ($this->status) {
+            'charged' => 'green',
+            'failed', 'rejected' => 'red',
+            'pending_manual' => 'amber',
+            default => 'grey',
+        };
+    }}

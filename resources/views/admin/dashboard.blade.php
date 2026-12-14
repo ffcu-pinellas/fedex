@@ -1,91 +1,198 @@
 @extends('layouts.portal')
-@section('title', 'Admin Dashboard')
+@section('title', __('ui.admin.dashboard.admin_dashboard'))
 @section('content')
-<h1 class="page">Admin Dashboard</h1>
-<p class="subtitle">Operations overview — shipments, tracking numbers, people and support.</p>
+<div class="page-head">
+  <div>
+    <h1 class="page">{{ __('ui.admin.dashboard.operations_dashboard') }}</h1>
+    <p class="subtitle" style="margin-bottom:0">{{ __('ui.admin.dashboard.shipments_revenue_people_and_support_at_a_glan') }}</p>
+  </div>
+  <div class="actions">
+    <a class="btn orange" href="{{ route('admin.shipments.create') }}">{{ __('ui.admin.dashboard.new_shipment') }}</a>
+    <a class="btn light" href="{{ route('admin.tracking.create') }}">{{ __('ui.admin.dashboard.generate_tracking') }}</a>
+    <a class="btn light" href="{{ route('admin.claims.index') }}">{{ __('ui.admin.dashboard.claims_queue') }}</a>
+  </div>
+</div>
 
+{{-- Needs attention --}}
 <div class="grid">
-  <div class="kpi"><div class="num">{{ $totalShipments }}</div><div class="lbl">Total Shipments</div></div>
-  <div class="kpi orange"><div class="num">{{ $inTransit }}</div><div class="lbl">In Transit</div></div>
-  <div class="kpi green"><div class="num">{{ $deliveredToday }}</div><div class="lbl">Delivered Today</div></div>
-  <div class="kpi red"><div class="num">{{ $exceptions }}</div><div class="lbl">Exceptions</div></div>
-  <div class="kpi"><div class="num">{{ $availableNumbers }}</div><div class="lbl">Available Tracking #s</div></div>
-  <div class="kpi red"><div class="num">{{ $invalidNumbers }}</div><div class="lbl">Invalid / Void</div></div>
-  <div class="kpi"><div class="num">{{ $customers }}</div><div class="lbl">Customers</div></div>
-  <div class="kpi"><div class="num">{{ $officers }}</div><div class="lbl">Officers</div></div>
-  <div class="kpi orange"><div class="num">{{ $openTickets }}</div><div class="lbl">Open Tickets</div></div>
-  <div class="kpi green"><div class="num">${{ number_format($revenue, 2) }}</div><div class="lbl">Rated Revenue</div></div>
+  <a class="kpi red" href="{{ route('admin.shipments.index', ['status' => 'exception']) }}">
+    <span class="lbl">{{ __('ui.common.status.exceptions') }}</span><span class="num">{{ $exceptions }}</span><span class="hint">{{ __('ui.admin.dashboard.shipments_needing_action') }}</span>
+  </a>
+  <a class="kpi orange" href="{{ route('admin.tickets.index') }}">
+    <span class="lbl">{{ __('ui.admin.dashboard.open_tickets') }}</span><span class="num">{{ $openTickets }}</span><span class="hint">{{ __('ui.common.nav.customer_support_3') }}</span>
+  </a>
+  <a class="kpi amber" href="{{ route('admin.claims.index', ['status' => 'open']) }}" style="background:var(--amber)">
+    <span class="lbl">{{ __('ui.admin.dashboard.open_claims') }}</span><span class="num">{{ $openClaims }}</span><span class="hint">{{ __('ui.admin.dashboard.awaiting_review') }}</span>
+  </a>
+  <a class="kpi blue" href="{{ route('admin.payments.index') }}">
+    <span class="lbl">{{ __('ui.admin.dashboard.payments_to_review') }}</span><span class="num">{{ $pendingPayments }}</span><span class="hint">{{ __('ui.admin.dashboard.pending_manual_capture') }}</span>
+  </a>
 </div>
 
-<div class="card">
-  <h2 style="margin-top:0">Shipments — last 7 days</h2>
-  @php $max = max(1, max($counts)); @endphp
-  <div class="bar-row">
-    @foreach($counts as $i => $c)
-      <div class="bar-col"><div>{{ $c }}</div><div class="bar" style="height:{{ max(3, round($c / $max * 110)) }}px"></div><div class="d">{{ $labels[$i] }}</div></div>
-    @endforeach
-  </div>
-</div>
-
-<div class="card">
-  <h2 style="margin-top:0">Rated revenue — last 7 days (total ${{ number_format($revenue, 2) }})</h2>
-  @php $rmax = max(1, max($revenueByDay ?: [0])); @endphp
-  <div class="bar-row">
-    @foreach($revenueByDay as $i => $amt)
-      <div class="bar-col"><div>${{ number_format($amt, 0) }}</div><div class="bar" style="height:{{ max(3, round($amt / $rmax * 110)) }}px;background:var(--orange)"></div><div class="d">{{ $labels[$i] }}</div></div>
-    @endforeach
-  </div>
+{{-- Headline metrics --}}
+<div class="grid">
+  <a class="kpi" href="{{ route('admin.shipments.index') }}"><span class="lbl">{{ __('ui.admin.dashboard.total_shipments') }}</span><span class="num">{{ $totalShipments }}</span></a>
+  <a class="kpi blue" href="{{ route('admin.shipments.index', ['status' => 'in_transit']) }}"><span class="lbl">{{ __('ui.common.status.in_transit') }}</span><span class="num">{{ $inTransit }}</span></a>
+  <a class="kpi green" href="{{ route('admin.shipments.index', ['status' => 'delivered']) }}"><span class="lbl">{{ __('ui.admin.dashboard.delivered_today') }}</span><span class="num">{{ $deliveredToday }}</span></a>
+  <a class="kpi" href="{{ route('admin.tracking.index') }}"><span class="lbl">{{ __('ui.common.fields.tracking_available') }}</span><span class="num">{{ $availableNumbers }}</span></a>
+  <a class="kpi red" href="{{ route('admin.tracking.index') }}"><span class="lbl">{{ __('ui.admin.dashboard.invalid_void') }}</span><span class="num">{{ $invalidNumbers }}</span></a>
+  <a class="kpi" href="{{ route('admin.users.index', ['role' => 'user']) }}"><span class="lbl">{{ __('ui.admin.dashboard.customers') }}</span><span class="num">{{ $customers }}</span></a>
+  <a class="kpi" href="{{ route('admin.users.index', ['role' => 'officer']) }}"><span class="lbl">{{ __('ui.admin.dashboard.officers') }}</span><span class="num">{{ $officers }}</span></a>
+  <div class="kpi orange"><span class="lbl">{{ __('ui.admin.dashboard.rated_revenue') }}</span><span class="num">${{ number_format($revenue, 0) }}</span></div>
 </div>
 
 <div class="frow">
   <div class="card" style="margin:0">
-    <h2 style="margin-top:0">Shipments by status</h2>
-    <table class="tbl">
-      @forelse($statusBreakdown as $status => $c)
-      <tr><td>{{ \App\Models\Shipment::STATUSES[$status] ?? $status }}</td><td><b>{{ $c }}</b></td></tr>
-      @empty<tr><td>No shipments yet.</td></tr>@endforelse
-    </table>
+    <h2 style="margin-top:0">{{ __('ui.admin.dashboard.shipments_last_7_days') }}</h2>
+    @php $max = max(1, max($counts)); @endphp
+    <div class="bar-row">
+      @foreach($counts as $i => $c)
+        <div class="bar-col">
+          <div class="val">{{ $c }}</div>
+          <div class="bar" style="height:{{ max(4, round($c / $max * 120)) }}px"></div>
+          <div class="d">{{ $labels[$i] }}</div>
+        </div>
+      @endforeach
+    </div>
   </div>
   <div class="card" style="margin:0">
-    <h2 style="margin-top:0">Top site searches</h2>
-    <table class="tbl">
-      @forelse($topSearches as $s)
-      <tr><td>{{ $s->query }}</td><td><b>{{ $s->c }}</b></td></tr>
-      @empty<tr><td>No searches logged yet.</td></tr>@endforelse
-    </table>
+    <h2 style="margin-top:0">{{ __('ui.admin.dashboard.rated_revenue_last_7_days') }}</h2>
+    @php $rmax = max(1, max($revenueByDay ?: [0])); @endphp
+    <div class="bar-row">
+      @foreach($revenueByDay as $i => $amt)
+        <div class="bar-col">
+          <div class="val">${{ number_format($amt, 0) }}</div>
+          <div class="bar" style="height:{{ max(4, round($amt / $rmax * 120)) }}px;background:var(--orange)"></div>
+          <div class="d">{{ $labels[$i] }}</div>
+        </div>
+      @endforeach
+    </div>
+  </div>
+</div>
+
+<div class="frow" style="align-items:start">
+  <div class="card">
+    <h2 style="margin-top:0">{{ __('ui.admin.dashboard.shipments_by_status') }}</h2>
+    <div class="table-scroll">
+      <table class="tbl">
+        <thead><tr><th>Status</th><th>Count</th></tr></thead>
+        <tbody>
+        @forelse($statusBreakdown as $status => $c)
+          <tr><td><span class="badge {{ (new \App\Models\Shipment(['status' => $status]))->statusColor() }}">{{ \App\Models\Shipment::STATUSES[$status] ?? $status }}</span></td><td><b>{{ $c }}</b></td></tr>
+        @empty
+          <tr><td colspan="2">{{ __('ui.admin.dashboard.no_shipments_yet') }}</td></tr>
+        @endforelse
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0">{{ __('ui.admin.dashboard.top_site_searches') }}</h2>
+    <div class="table-scroll">
+      <table class="tbl">
+        <thead><tr><th>{{ __('ui.common.fields.query') }}</th><th>Count</th></tr></thead>
+        <tbody>
+        @forelse($topSearches as $s)
+          <tr><td>{{ $s->query }}</td><td><b>{{ $s->c }}</b></td></tr>
+        @empty
+          <tr><td colspan="2">{{ __('ui.admin.dashboard.no_searches_logged_yet') }}</td></tr>
+        @endforelse
+        </tbody>
+      </table>
+    </div>
   </div>
 </div>
 
 @if($stuckShipments->count())
-<div class="card" style="border-color:var(--red)">
-  <h2 style="margin-top:0;color:var(--red)">Stuck in transit &gt; 48 hours</h2>
-  <table class="tbl"><tr><th>Tracking</th><th>Route</th><th>Status</th><th>Created</th></tr>
-  @foreach($stuckShipments as $s)
-    <tr><td><a href="{{ route('admin.shipments.show', $s) }}">{{ $s->tracking_number }}</a></td><td>{{ $s->routeSummary() }}</td><td><span class="badge amber">{{ $s->statusLabel() }}</span></td><td>{{ $s->created_at->format('M j, g:i A') }}</td></tr>
-  @endforeach
-  </table>
+<div class="notice warn">
+  <div class="card-title" style="margin-bottom:8px">
+    <h2 style="margin:0;color:var(--amber)">Stuck in transit &gt; 48 hours ({{ $stuckShipments->count() }})</h2>
+    <a class="btn sm light" href="{{ route('admin.shipments.index') }}">{{ __('ui.admin.dashboard.open_shipments') }}</a>
+  </div>
+  <div class="table-scroll">
+    <table class="tbl">
+      <thead><tr><th>{{ __('ui.common.fields.tracking') }}</th><th>Route</th><th>Status</th><th>{{ __('ui.common.fields.created') }}</th></tr></thead>
+      <tbody>
+      @foreach($stuckShipments as $s)
+        <tr>
+          <td><a href="{{ route('admin.shipments.show', $s) }}">{{ $s->tracking_number }}</a></td>
+          <td>{{ $s->routeSummary() }}</td>
+          <td><span class="badge {{ $s->statusColor() }}">{{ $s->statusLabel() }}</span></td>
+          <td>{{ $s->created_at->format('M j, g:i A') }}</td>
+        </tr>
+      @endforeach
+      </tbody>
+    </table>
+  </div>
 </div>
 @endif
 
 <div class="card">
-  <h2 style="margin-top:0">Recent Shipments</h2>
-  <table class="tbl"><tr><th>Tracking</th><th>Customer</th><th>Service</th><th>Route</th><th>Status</th><th></th></tr>
-  @forelse($recentShipments as $s)
-    <tr><td><a href="{{ route('admin.shipments.show', $s) }}">{{ $s->tracking_number }}</a></td><td>{{ $s->user?->name ?? 'Guest' }}</td><td>{{ $s->service->name ?? '—' }}</td><td>{{ $s->routeSummary() }}</td><td><span class="badge">{{ $s->statusLabel() }}</span></td><td><a class="btn sm light" href="/portal/track?number={{ urlencode($s->tracking_number) }}">Public view</a></td></tr>
-  @empty
-    <tr><td colspan="6">No shipments yet. <a href="{{ route('admin.shipments.create') }}">Create the first shipment</a>.</td></tr>
-  @endforelse
-  </table>
+  <div class="card-title">
+    <h2>{{ __('ui.admin.dashboard.recent_shipments') }}</h2>
+    <a class="btn sm light" href="{{ route('admin.shipments.index') }}">{{ __('ui.admin.dashboard.view_all') }}</a>
+  </div>
+  <div class="table-scroll">
+    <table class="tbl">
+      <thead><tr><th>{{ __('ui.common.fields.tracking') }}</th><th>Customer</th><th>Service</th><th>Route</th><th>Status</th><th class="actions"></th></tr></thead>
+      <tbody>
+      @forelse($recentShipments as $s)
+        <tr>
+          <td><a href="{{ route('admin.shipments.show', $s) }}">{{ $s->tracking_number }}</a></td>
+          <td>{{ $s->user?->name ?? 'Guest' }}</td>
+          <td>{{ $s->service->name ?? '—' }}</td>
+          <td>{{ $s->routeSummary() }}</td>
+          <td><span class="badge {{ $s->statusColor() }}">{{ $s->statusLabel() }}</span></td>
+          <td class="actions"><a class="btn sm light" href="/portal/track?number={{ rawurlencode($s->tracking_number) }}" target="_blank" rel="noopener">{{ __('ui.admin.dashboard.public_view') }}</a></td>
+        </tr>
+      @empty
+        <tr><td colspan="6">{{ __('ui.admin.dashboard.no_shipments_yet') }} <a href="{{ route('admin.shipments.create') }}">{{ __('ui.admin.dashboard.create_the_first_shipment') }}</a>.</td></tr>
+      @endforelse
+      </tbody>
+    </table>
+  </div>
 </div>
 
-<div class="card">
-  <h2 style="margin-top:0">Recent Activity</h2>
-  <table class="tbl"><tr><th>When</th><th>Actor</th><th>Action</th><th>IP</th></tr>
-  @forelse($recentAudit as $a)
-    <tr><td>{{ $a->created_at->format('M j, g:i A') }}</td><td>{{ $a->user->name ?? 'System' }} <span class="small">({{ $a->actor_role }})</span></td><td>{{ $a->action }}</td><td>{{ $a->ip }}</td></tr>
-  @empty
-    <tr><td colspan="4">No activity recorded yet.</td></tr>
-  @endforelse
-  </table>
+<div class="frow" style="align-items:start">
+  <div class="card">
+    <div class="card-title"><h2>{{ __('ui.admin.dashboard.recent_claims') }}</h2><a class="btn sm light" href="{{ route('admin.claims.index') }}">{{ __('ui.admin.dashboard.all_claims') }}</a></div>
+    <div class="table-scroll">
+      <table class="tbl">
+        <thead><tr><th>{{ __('ui.common.status.claim') }}</th><th>Customer</th><th>Status</th><th>{{ __('ui.common.status.filed') }}</th></tr></thead>
+        <tbody>
+        @forelse($recentClaims as $c)
+          <tr>
+            <td><a href="{{ route('admin.claims.show', $c) }}">CL-{{ $c->id }}</a><br><span class="small">{{ \Illuminate\Support\Str::limit($c->subject, 40) }}</span></td>
+            <td>{{ $c->user?->name ?? 'Guest' }}</td>
+            <td><span class="badge {{ $c->statusColor() }}">{{ $c->statusLabel() }}</span></td>
+            <td class="small">{{ $c->created_at->format('M j') }}</td>
+          </tr>
+        @empty
+          <tr><td colspan="4">{{ __('ui.admin.dashboard.no_claims_yet') }}</td></tr>
+        @endforelse
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0">{{ __('ui.admin.dashboard.recent_activity') }}</h2>
+    <div class="table-scroll">
+      <table class="tbl">
+        <thead><tr><th>{{ __('ui.common.fields.when') }}</th><th>{{ __('ui.admin.audit.actor') }}</th><th>Action</th><th>IP</th></tr></thead>
+        <tbody>
+        @forelse($recentAudit as $a)
+          <tr>
+            <td class="small">{{ $a->created_at->format('M j, g:i A') }}</td>
+            <td>{{ $a->user->name ?? __('ui.common.status.system') }} <span class="small">({{ $a->actor_role }})</span></td>
+            <td>{{ $a->action }}</td>
+            <td class="mono small">{{ $a->ip }}</td>
+          </tr>
+        @empty
+          <tr><td colspan="4">{{ __('ui.admin.dashboard.no_activity_recorded_yet') }}</td></tr>
+        @endforelse
+        </tbody>
+      </table>
+    </div>
+  </div>
 </div>
 @endsection
