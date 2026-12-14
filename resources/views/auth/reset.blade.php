@@ -1,8 +1,8 @@
 @extends('layouts.auth')
 @section('title', __('ui.common.actions.reset_password'))
 @section('auth-css')
-<link rel="stylesheet" href="/portal-assets/fedex-login/styles.css" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="/portal-assets/fedex-login/styles.css"></noscript>
+<link rel="stylesheet" href="/portal-assets/fedex-login/styles.css?v=20261214" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="/portal-assets/fedex-login/styles.css?v=20261214"></noscript>
 @endsection
 @section('content')
 <div class="wlgn-wrap">

@@ -1,0 +1,592 @@
+﻿/* ==========================================================================
+   FedEx tracking landing hero + shared simplified tracking chrome.
+
+   Loaded on:
+     - /portal/track (mirror landing page, chrome swapped to the FedEx
+       simplified header/footer, hero widget rebuilt in
+       resources/views/public/tracking/landing.blade.php)
+     - /portal/track?number=... (our detailed-tracking results view, same
+       simplified chrome through resources/views/layouts/tracking.blade.php)
+
+   The landing page also loads the mirrored AEM clientlib CSS (exact mirror
+   typography, breadcrumb, H1 and "Take control of your deliveries" section),
+   so the header/footer overrides below neutralise the few AEM `fxg-*` rules
+   that would otherwise clash with the simplified header (fdx-sjson-*).
+   ========================================================================== */
+
+/* ---- shared simplified chrome ------------------------------------------- */
+
+body.trk-shf,
+body.trk-app {
+    margin: 0;
+    padding: 0;
+    background: #fff;
+    color: #333;
+    font-family: FedExSans, "FedEx Sans", Arial, Helvetica, sans-serif;
+}
+
+/* The SHF header is position:fixed (64px tall); keep content clear of it. */
+body.trk-shf .fdx-simplified-header-footer.fdx-simplified-header,
+body.trk-app .fdx-simplified-header-footer.fdx-simplified-header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    width: 100%;
+    z-index: 11000;
+    padding-top: 0;
+}
+
+body.trk-shf,
+body.trk-app {
+    padding-top: 64px;
+}
+
+body.trk-shf #fx-global-header,
+body.trk-app #fx-global-header {
+    background: #4d148c;
+}
+
+/* AEM's `.fxg-nav` (mirror marketing header) sets max-height 75px; the SHF
+   nav inside the fixed header must be free to show its mobile menu. */
+body.trk-shf .fdx-simplified-header-footer .fxg-nav.fdx-sjson-c-nav,
+body.trk-app .fdx-simplified-header-footer .fxg-nav.fdx-sjson-c-nav {
+    max-height: none;
+    transition: none;
+    position: relative;
+    inset: auto;
+    background: #4d148c;
+}
+
+body.trk-shf .fdx-simplified-header-footer .fxg-wrapper,
+body.trk-app .fdx-simplified-header-footer .fxg-wrapper {
+    padding-block: 0;
+    width: auto;
+}
+
+/* AEM's `.fxg-form` centres/limits forms to 475px; the SHF header search and
+   tracking-id forms must keep their own layout. */
+body.trk-shf .fdx-simplified-header-footer .fxg-form,
+body.trk-app .fdx-simplified-header-footer .fxg-form {
+    max-width: none;
+    margin: 0;
+}
+
+body.trk-shf .fdx-simplified-header-footer #fxg-search-header,
+body.trk-app .fdx-simplified-header-footer #fxg-search-header {
+    display: flex !important;
+    flex-direction: row;
+    width: 100%;
+}
+
+body.trk-shf .fdx-simplified-header-footer #HeaderTrackingModule,
+body.trk-app .fdx-simplified-header-footer #HeaderTrackingModule {
+    display: block !important;
+}
+
+/* AEM's `.fxg-footer` adds its own 30px top padding; the SHF footer ships its
+   own spacing (1.5rem) and purple bottom bar. */
+body.trk-shf .fdx-simplified-footer .fdx-sjson-c-footer.fxg-footer,
+body.trk-app .fdx-simplified-footer .fdx-sjson-c-footer.fxg-footer {
+    padding-block-start: 1.5rem;
+    background-color: #fafafa;
+}
+
+/* AEM `.fxg-header__logo` sizing vs SHF logo link. */
+body.trk-shf .fdx-simplified-header-footer .fdx-sjson-c-nav__main__logo.fxg-header__logo,
+body.trk-app .fdx-simplified-header-footer .fdx-sjson-c-nav__main__logo.fxg-header__logo {
+    width: 88px;
+    height: 25px;
+    background-size: 88px 25px;
+    background-repeat: no-repeat;
+    background-position: center;
+    flex: 0 0 auto;
+}
+
+/* Small SHF icon/button rules that live in the full SHF bundle but are not in
+   common-core_SHF.css (the captured header relies on them). */
+body.trk-shf .fdx-simplified-header-footer .fdx-sjson-c-icon,
+body.trk-app .fdx-simplified-header-footer .fdx-sjson-c-icon {
+    width: 24px;
+    height: 24px;
+    fill: currentColor;
+    display: inline-block;
+    vertical-align: middle;
+}
+
+body.trk-shf .fdx-simplified-header-footer .fdx-sjson-c-icon-signin,
+body.trk-app .fdx-simplified-header-footer .fdx-sjson-c-icon-signin {
+    width: 24px;
+    height: 24px;
+    fill: currentColor;
+}
+
+body.trk-shf .fdx-simplified-header-footer .fdx-sjson-menu-login,
+body.trk-app .fdx-simplified-header-footer .fdx-sjson-menu-login {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: transparent;
+    border: 0;
+    color: #fff;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    padding: 6px 0;
+    white-space: nowrap;
+}
+
+body.trk-shf .fdx-simplified-header-footer .js-btn-search,
+body.trk-app .fdx-simplified-header-footer .js-btn-search,
+body.trk-shf .fdx-simplified-header-footer .js-btn-close,
+body.trk-app .fdx-simplified-header-footer .js-btn-close {
+    background: transparent;
+    border: 0;
+    color: #fff;
+    cursor: pointer;
+    padding: 8px;
+    line-height: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+body.trk-shf .fdx-simplified-header-footer .js-searchfield,
+body.trk-app .fdx-simplified-header-footer .js-searchfield {
+    color: #fff;
+    font-size: 16px;
+    min-width: 0;
+    width: 100%;
+}
+
+body.trk-shf .fdx-simplified-header-footer .js-searchfield::placeholder,
+body.trk-app .fdx-simplified-header-footer .js-searchfield::placeholder {
+    color: rgba(255, 255, 255, .85);
+}
+
+body.trk-shf .fdx-simplified-header-footer .fdx-sjson-c-nav__main__menu__item.is-active > .fdx-sjson-c-nav__main__menu__item__sub,
+body.trk-app .fdx-simplified-header-footer .fdx-sjson-c-nav__main__menu__item.is-active > .fdx-sjson-c-nav__main__menu__item__sub {
+    display: flex;
+}
+
+body.trk-shf .fdx-simplified-header-footer .fdx-sjson-c-nav__main__menu__item.is-active > .fdx-sjson-c-nav__main__menu__item__link,
+body.trk-app .fdx-simplified-header-footer .fdx-sjson-c-nav__main__menu__item.is-active > .fdx-sjson-c-nav__main__menu__item__link {
+    color: #4d148c;
+}
+
+@media (min-width: 1200px) {
+    body.trk-shf .fdx-simplified-header-footer .fdx-sjson-c-nav__main__menu__item.is-active,
+    body.trk-app .fdx-simplified-header-footer .fdx-sjson-c-nav__main__menu__item.is-active {
+        background-color: #fff;
+    }
+    body.trk-shf .fdx-simplified-header-footer .fdx-sjson-c-nav__main__menu__item.is-active > .fdx-sjson-c-nav__main__menu__item__link,
+    body.trk-app .fdx-simplified-header-footer .fdx-sjson-c-nav__main__menu__item.is-active > .fdx-sjson-c-nav__main__menu__item__link {
+        color: #4d148c;
+    }
+}
+
+/* The auth button starts visible in the capture; on very small screens show
+   only the user icon, matching the real SHF mobile bar. */
+@media (max-width: 663px) {
+    body.trk-shf .fdx-simplified-header-footer #fdx-sjson-signInText,
+    body.trk-app .fdx-simplified-header-footer #fdx-sjson-signInText {
+        display: none;
+    }
+    body.trk-shf .fdx-simplified-header-footer .fdx-sjson-c-nav__main,
+    body.trk-app .fdx-simplified-header-footer .fdx-sjson-c-nav__main {
+        padding-inline: 8px;
+    }
+}
+
+/* ---- results page shell (replaces the portal `.wrap` / marketing layout) - */
+
+body.trk-app {
+    font-size: 16px;
+    line-height: 1.5;
+}
+
+.trk-main {
+    display: block !important;
+    max-width: none !important;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+}
+
+.trk-main > .wrap {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 32px 22px 48px;
+}
+
+.trk-main .trk-results {
+    margin: 0 auto;
+}
+
+.trk-main .trk-result {
+    max-width: 100%;
+}
+
+@media (max-width: 767px) {
+    .trk-main > .wrap {
+        padding: 20px 14px 36px;
+    }
+}
+
+/* ---- FedEx tracking landing hero ---------------------------------------- */
+
+.trk-landing-container {
+    width: 100%;
+}
+
+.trk-landing {
+    max-width: 970px;
+    margin: 0 auto;
+    padding: 10px 20px 48px;
+    font-family: FedExSans, "FedEx Sans", Arial, Helvetica, sans-serif;
+    color: #333;
+}
+
+.trk-landing__select-label,
+.trk-landing__select-wrap {
+    display: none;
+}
+
+.trk-landing__tabs {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: flex-end;
+    gap: 0;
+    border-bottom: 1px solid #e3e3e3;
+    margin: 0 auto 0;
+}
+
+.trk-landing__tab {
+    appearance: none;
+    -webkit-appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    margin: 0;
+    padding: 12px 26px 11px;
+    border: 0;
+    border-bottom: 4px solid transparent;
+    margin-bottom: -1px;
+    background: transparent;
+    color: #0068a5;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.3;
+    text-decoration: none;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color .15s ease;
+}
+
+.trk-landing__tab:hover {
+    color: #004d7d;
+    text-decoration: underline;
+}
+
+.trk-landing__tab:focus-visible {
+    outline: 3px solid #ff6200;
+    outline-offset: -3px;
+    border-radius: 2px;
+}
+
+.trk-landing__tab.is-active,
+.trk-landing__tab[aria-selected="true"] {
+    color: #4d148c;
+    font-weight: 700;
+    border-bottom-color: #4d148c;
+    text-decoration: none;
+}
+
+.trk-landing__panel {
+    padding: 28px 0 0;
+}
+
+.trk-landing__panel[hidden] {
+    display: none !important;
+}
+
+.trk-landing__form {
+    max-width: 640px;
+    margin: 0 auto;
+}
+
+.trk-landing__copy {
+    margin: 0 auto 26px;
+    max-width: 760px;
+    text-align: center;
+    text-transform: uppercase;
+    color: #333;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .6px;
+    line-height: 1.65;
+}
+
+.trk-landing__subcopy {
+    margin: -14px auto 22px;
+    max-width: 760px;
+    text-align: center;
+    text-transform: uppercase;
+    color: #58595b;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .5px;
+    line-height: 1.6;
+}
+
+.trk-landing__hint {
+    margin: 10px 0 0;
+    color: #58595b;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.trk-landing__field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin: 0 0 16px;
+    min-width: 0;
+}
+
+.trk-landing__label {
+    display: block;
+    color: #333;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.35;
+}
+
+.trk-landing__input {
+    display: block;
+    width: 100%;
+    min-height: 48px;
+    box-sizing: border-box;
+    padding: 10px 12px;
+    border: 1px solid #767676;
+    border-radius: 2px;
+    background: #fff;
+    color: #333;
+    font: inherit;
+    font-size: 16px;
+    line-height: 1.4;
+}
+
+textarea.trk-landing__input {
+    height: 48px;
+    resize: vertical;
+    overflow: auto;
+    white-space: pre-wrap;
+}
+
+.trk-landing__input:focus {
+    outline: 2px solid #4d148c;
+    outline-offset: 1px;
+    border-color: #4d148c;
+}
+
+.trk-landing__input::placeholder {
+    color: #767676;
+    opacity: 1;
+}
+
+.trk-landing__select-input {
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%234d148c' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    padding-right: 36px;
+    cursor: pointer;
+}
+
+.trk-landing__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 18px;
+}
+
+.trk-landing__actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px 24px;
+    margin-top: 4px;
+}
+
+.trk-landing__help {
+    color: #007ab7;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: .4px;
+    text-decoration: none;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.trk-landing__help:hover {
+    color: #005a87;
+    text-decoration: underline;
+}
+
+.trk-landing__help:focus-visible {
+    outline: 3px solid #ff6200;
+    outline-offset: 2px;
+    border-radius: 2px;
+}
+
+.trk-landing__submit {
+    appearance: none;
+    -webkit-appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 148px;
+    height: 48px;
+    padding: 0 32px;
+    border: 0;
+    border-radius: 2px;
+    background-color: #d5dae2;
+    color: #58595b;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: .8px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background-color .15s ease, color .15s ease;
+}
+
+.trk-landing__submit:hover {
+    background-color: #c3cad5;
+}
+
+.trk-landing__submit.is-ready,
+.trk-landing__submit.is-ready:hover {
+    background-color: #4d148c;
+    color: #fff;
+}
+
+.trk-landing__submit:focus-visible {
+    outline: 3px solid #ff6200;
+    outline-offset: 2px;
+}
+
+/* ---- landing responsive ------------------------------------------------- */
+
+@media (max-width: 767px) {
+    .trk-landing {
+        padding: 6px 16px 36px;
+    }
+
+    .trk-landing__tabs {
+        display: none;
+    }
+
+    .trk-landing__select-label {
+        display: block;
+        margin: 0 0 6px;
+        color: #333;
+        font-size: 14px;
+        font-weight: 500;
+        text-align: left;
+    }
+
+    .trk-landing__select-wrap {
+        display: block;
+        margin: 0 0 20px;
+    }
+
+    .trk-landing__select {
+        display: block;
+        width: 100%;
+        min-height: 48px;
+        padding: 10px 40px 10px 12px;
+        border: 1px solid #767676;
+        border-radius: 2px;
+        background-color: #fff;
+        color: #333;
+        font: inherit;
+        font-size: 16px;
+        appearance: none;
+        -webkit-appearance: none;
+        background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%234d148c' d='M1 1l5 5 5-5'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 14px center;
+        cursor: pointer;
+    }
+
+    .trk-landing__select:focus {
+        outline: 2px solid #4d148c;
+        outline-offset: 1px;
+        border-color: #4d148c;
+    }
+
+    .trk-landing__panel {
+        padding-top: 4px;
+    }
+
+    .trk-landing__copy {
+        font-size: 12px;
+        letter-spacing: .4px;
+        margin-bottom: 22px;
+        text-align: left;
+    }
+
+    .trk-landing__subcopy {
+        text-align: left;
+        margin-top: -12px;
+    }
+
+    .trk-landing__grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .trk-landing__actions {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 14px;
+    }
+
+    .trk-landing__help {
+        order: 2;
+        text-align: center;
+    }
+
+    .trk-landing__submit {
+        order: 1;
+        width: 100%;
+    }
+}
+
+@media (max-width: 420px) {
+    .trk-landing {
+        padding-inline: 12px;
+    }
+
+    .trk-landing__copy {
+        font-size: 11px;
+    }
+}
+
+@media print {
+    body.trk-shf,
+    body.trk-app {
+        padding-top: 0;
+    }
+    body.trk-shf .fdx-simplified-header-footer,
+    body.trk-shf .fdx-simplified-footer,
+    body.trk-app .fdx-simplified-header-footer,
+    body.trk-app .fdx-simplified-footer {
+        display: none !important;
+    }
+}

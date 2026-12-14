@@ -46,6 +46,18 @@ class MirrorAssetController extends Controller
 
         $normalized = trim($path, '/');
 
+        // 0. First-party assets (portal-assets/*, sw.js, manifest, robots, favicon,
+        //    images/*). Apache normally streams public/ directly, but on some hosts
+        //    those requests fall through to Laravel; serve them from public/ or the
+        //    bundled copy in resources/site-assets/ instead of returning a mirror stub.
+        $ext = strtolower(pathinfo($normalized, PATHINFO_EXTENSION));
+        if ($normalized !== '' && $ext !== 'php' && $ext !== 'html' && $ext !== 'htm') {
+            foreach ([public_path($normalized), resource_path('site-assets/' . $normalized)] as $candidate) {
+                if (is_file($candidate)) {
+                    return $this->fileResponse($candidate);
+                }
+            }
+        }
         // 1. Intentional redirects for legacy FedEx app URLs whose scraped
         //    shells cannot work locally (external APIs, dead sessions, ...).
         if ($redirect = $this->legacyRedirect($normalized)) {

@@ -185,7 +185,7 @@
   </div>
 </div>
 
-<script src="/portal-assets/webauthn.js"></script>
+<script src="/portal-assets/webauthn.js?v=20261214"></script>
 <script>
 (function () {
     var btn = document.getElementById('passkey-register-btn');

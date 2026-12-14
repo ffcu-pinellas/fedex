@@ -40,7 +40,7 @@ h2#title{font-size:28px;font-weight:300;color:#333;text-align:center;margin:0 0 
 /* Simplified Header (static replica of FedEx SHF) */
 .fedex-shf-header{background:#fff;border-bottom:1px solid #e3e3ea}
 .fedex-shf-header .fxg-wrapper{max-width:1280px;margin:0 auto;padding:14px 22px;display:flex;align-items:center;gap:26px;flex-wrap:wrap}
-.fedex-shf-logo{display:inline-block;width:130px;height:34px;background:url('/portal-assets/fedex-logo.png') left center/contain no-repeat}
+.fedex-shf-logo{display:inline-block;width:130px;height:34px;background:url('/portal-assets/fedex-logo.png?v=20261214') left center/contain no-repeat}
 .fedex-shf-nav{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
 .fedex-shf-nav a{color:#333;text-decoration:none;font-size:15px;font-weight:600;padding:8px 2px}
 .fedex-shf-nav a:hover{color:#4d148c;text-decoration:underline}
@@ -73,7 +73,7 @@ main#main:focus{outline:none}
 <link rel="stylesheet" href="/etc.clientlibs/fedex-core/clientlibs/clientlib-base.min.81173de555f45f9b186c5af14b5e3442.css">
 <link rel="stylesheet" href="/etc.clientlibs/fedex-core/clientlibs/clientlib-base-aem.min.9ced7f1ab0330d5b64423b5131368f70.css">
 <link rel="stylesheet" href="/etc.clientlibs/fedex-core/clientlibs/clientlib-dependencies.min.6ef67b4a2125cd92e76e16eabe89393c.css">
-<link rel="stylesheet" href="/portal-assets/fedex-shf/css/common-core_SHF.css">
+<link rel="stylesheet" href="/portal-assets/fedex-shf/css/common-core_SHF.css?v=20261214">
 @yield('auth-css')
 <meta content="no-cache, no-store, must-revalidate" http-equiv="Cache-Control">
 <meta content="no-cache" http-equiv="Pragma">
@@ -99,7 +99,7 @@ main#main:focus{outline:none}
 @include('layouts.partials.fedex-footer')
 @include('layouts.partials.fedex-footer-bottom')
 @include('layouts.partials.language-switcher')
-<script src="/portal-assets/fedex-bridge.js?v=8" defer></script>
+<script src="/portal-assets/fedex-bridge.js?v=20261214" defer></script>
 @stack('scripts')
 </body>
 </html>

@@ -487,3 +487,6 @@ a.stat:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
   body{background:#fff}
   .card{box-shadow:none;border:1px solid #ccc}
 }
+
+.crumb-brand{display:inline-flex;align-items:center;margin-right:6px}
+.crumb-brand img{height:22px;width:auto;display:block;background:#fff;border-radius:3px;padding:3px 6px}
