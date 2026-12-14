@@ -21,7 +21,7 @@ class ShipmentPhotoService
 {
     public const MAX_FILES = 3;
 
-    public const MAX_KB = 5120;
+    public const MAX_KB = 20480;
 
     public const MIMES = ['image/jpeg', 'image/png', 'image/webp'];
 

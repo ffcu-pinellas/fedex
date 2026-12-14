@@ -1,6 +1,8 @@
 {{-- Injected into the mirrored /portal/track landing just above the footer:
-     tracking-updates ("Notify me") panel + flash messages. The support-help
-     panel is appended by PublicController when the partial exists. --}}
+     flash messages only. The support-help panel is appended by
+     PublicController when the partial exists. (The "Get tracking updates"
+     sign-up section was removed from the tracking page at the owner's
+     request; e-mail subscriptions remain in the customer account.) --}}
 <div class="trk-landing-extras">
     <div class="trk-landing-extras__inner">
         @if(session('success') || (isset($errors) && $errors->any()))
@@ -18,10 +20,6 @@
                     </div>
                 @endif
             </div>
-        @endif
-
-        @if(\App\Models\Setting::getValue('tracking_subscriptions_enabled', '1') === '1')
-            @include('public.tracking.notify-form', ['number' => '', 'uid' => 'landing', 'showNumberField' => true])
         @endif
     </div>
 </div>

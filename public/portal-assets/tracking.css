@@ -1186,3 +1186,17 @@ body.trk-state-results .trk-shell-results { padding-top: 0; }
 @media print {
     .trk-kebab, .trk-detail-localtime .trk-localtime__panel { display: none !important; }
 }
+
+/* Event photos attached to tracking scans (facility/delivery shots). */
+.trk-event-photo-link { display: inline-block; margin-top: 8px; }
+.trk-event-photo {
+    display: block;
+    max-width: 180px;
+    max-height: 140px;
+    width: auto;
+    height: auto;
+    border: 1px solid #d9d9d9;
+    border-radius: 4px;
+}
+.trk-event-photo-link:hover .trk-event-photo,
+.trk-event-photo-link:focus-visible .trk-event-photo { border-color: #4d148c; outline: 2px solid #4d148c; outline-offset: 1px; }

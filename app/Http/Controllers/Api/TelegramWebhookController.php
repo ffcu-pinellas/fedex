@@ -35,6 +35,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -97,6 +98,9 @@ class TelegramWebhookController extends Controller
         '/pool' => 'cmdPool',
         '/shipments' => 'cmdShipments',
         '/shipment' => 'cmdShipment',
+        '/note' => 'cmdShipmentNote',
+        '/photo' => 'cmdShipmentPhoto',
+        '/podphoto' => 'cmdShipmentPodPhoto',
         '/track' => 'cmdTrack',
         '/search' => 'cmdSearch',
         '/delivery' => 'cmdDelivery',
@@ -136,6 +140,9 @@ class TelegramWebhookController extends Controller
         'shipset' => 'cbShipmentSet',       // shipset:<id>        show status buttons
         'shipstat' => 'cbShipmentStatus',   // shipstat:<id>:<status>  apply a status
         'shipref' => 'cbShipmentRefresh',   // shipref:<id>        refresh a shipment card
+        'shipnote' => 'cbShipmentNote',     // shipnote:<id>       prompt: reply with a tracking note
+        'shipphoto' => 'cbShipmentPhoto',   // shipphoto:<id>      prompt: send a tracking photo
+        'shippod' => 'cbShipmentPod',       // shippod:<id>        prompt: send a POD photo (marks delivered)
         'deliv' => 'cbDelivery',            // deliv:approve:<id> / deliv:decline:<id>
         'ops' => 'cbOps',                   // ops:<status|health|stats|backup|setup|delivery|menu>
         'run' => 'cbRun',                   // run:<command>       next-step refresh buttons
@@ -377,6 +384,25 @@ class TelegramWebhookController extends Controller
 
             return 'ignored:unauthorized_chat';
         }
+
+        // Photo messages: captured for an active photo/POD prompt, or when
+        // sent as a reply to a shipment card. Captions may carry the note text.
+        $photo = $message['photo'] ?? null;
+        if (is_array($photo) && $photo !== []) {
+            $actor = $this->actorName($message['from'] ?? []);
+            AuditLog::record('telegram_command', null, [
+                'chat_id' => $chatId,
+                'from' => $actor,
+                'text' => '[photo]',
+            ]);
+            $caption = trim((string) ($message['caption'] ?? ''));
+            if ($this->handleShipmentPhotoMessage($message, $chatId, $actor, $photo, $caption)) {
+                return 'message:shipment_photo';
+            }
+
+            return 'ignored:non_text_message';
+        }
+
         if ($text === '') {
             return 'ignored:non_text_message';
         }
@@ -392,6 +418,12 @@ class TelegramWebhookController extends Controller
         // shipment wizard is collecting free text.
         if ($this->handleReplyToApproval($message, $chatId, $actor, $text)) {
             return 'message:reply_approval';
+        }
+
+        // An active note/photo prompt owns the next message (text note, or a
+        // reminder while a photo is expected). Slash commands still work.
+        if ($this->handleShipmentPromptText($message, $chatId, $actor, $text)) {
+            return 'message:shipment_prompt';
         }
 
         // Plain "approve 12" / "reject 12 reason" in the chat (no slash needed).
@@ -654,6 +686,45 @@ class TelegramWebhookController extends Controller
         $header = '✅ Status updated to ' . $change['to_label'] . ' via Telegram'
             . ($change['from'] === $change['to'] ? ' (no change).' : " from {$change['from_label']} by {$actor}.");
         $this->sendShipmentSummary($shipment->refresh(), $chatId, $header, $messageId);
+    }
+
+    /** shipnote:<id> — prompt for a customer-visible tracking note (reply-based). */
+    private function cbShipmentNote(array $parts, string $chatId, int $messageId, string $callbackId, string $actor): void
+    {
+        $shipment = $this->findShipment((int) ($parts[1] ?? 0));
+        if (!$shipment) {
+            $this->telegram->answerCallback($callbackId, 'That shipment is no longer available.', true);
+
+            return;
+        }
+        $this->telegram->answerCallback($callbackId, 'Reply with the note.');
+        $this->promptShipmentInput($shipment, 'note', $chatId, $actor);
+    }
+
+    /** shipphoto:<id> — prompt for a tracking photo (send the photo next). */
+    private function cbShipmentPhoto(array $parts, string $chatId, int $messageId, string $callbackId, string $actor): void
+    {
+        $shipment = $this->findShipment((int) ($parts[1] ?? 0));
+        if (!$shipment) {
+            $this->telegram->answerCallback($callbackId, 'That shipment is no longer available.', true);
+
+            return;
+        }
+        $this->telegram->answerCallback($callbackId, 'Send the photo now.');
+        $this->promptShipmentInput($shipment, 'photo', $chatId, $actor);
+    }
+
+    /** shippod:<id> — prompt for a proof-of-delivery photo (marks delivered). */
+    private function cbShipmentPod(array $parts, string $chatId, int $messageId, string $callbackId, string $actor): void
+    {
+        $shipment = $this->findShipment((int) ($parts[1] ?? 0));
+        if (!$shipment) {
+            $this->telegram->answerCallback($callbackId, 'That shipment is no longer available.', true);
+
+            return;
+        }
+        $this->telegram->answerCallback($callbackId, 'Send the POD photo now.');
+        $this->promptShipmentInput($shipment, 'podphoto', $chatId, $actor);
     }
 
     /** deliv:approve:<id> / deliv:decline:<id> — guarded delivery-change decisions. */
@@ -1059,10 +1130,17 @@ class TelegramWebhookController extends Controller
     /** @return array<int,array<int,array{text:string,callback_data:string}>> */
     private function shipmentActionButtons(Shipment $shipment): array
     {
-        return [[
-            ['text' => '✏️ Change status', 'callback_data' => 'shipset:' . $shipment->id],
-            ['text' => '🔄 Refresh', 'callback_data' => 'shipref:' . $shipment->id],
-        ]];
+        return [
+            [
+                ['text' => '✏️ Change status', 'callback_data' => 'shipset:' . $shipment->id],
+                ['text' => '🔄 Refresh', 'callback_data' => 'shipref:' . $shipment->id],
+            ],
+            [
+                ['text' => '📝 Add note', 'callback_data' => 'shipnote:' . $shipment->id],
+                ['text' => '📷 Photo', 'callback_data' => 'shipphoto:' . $shipment->id],
+                ['text' => '📦 POD photo', 'callback_data' => 'shippod:' . $shipment->id],
+            ],
+        ];
     }
 
     /** @return array<int,array<int,array{text:string,callback_data:string}>> */
@@ -1119,6 +1197,247 @@ class TelegramWebhookController extends Controller
         }
         $messageId = $this->telegram->sendWithButtons($text, $this->shipmentStatusButtons($shipment), $chatId);
         $this->rememberShipmentMessage($chatId, $messageId, $shipment->id);
+    }
+
+    // ------------------------------------------------------------------
+    // Interactive shipment note / photo / POD prompts (reply-based)
+    //
+    // Tapping 📝 Add note / 📷 Photo / 📦 POD photo on a shipment card (or
+    // /note, /photo, /podphoto, or replying "note"/"photo"/"pod" to a card)
+    // stores a short-lived prompt state keyed by chat+actor. The user's
+    // NEXT message — ideally sent as a reply to the prompt — is captured:
+    // text completes a note, a photo message completes photo/POD. /cancel
+    // (or running any slash command) abandons the prompt.
+    // ------------------------------------------------------------------
+
+    private const PROMPT_TTL_MINUTES = 15;
+
+    private function shipmentPromptKey(string $chatId, string $actor): string
+    {
+        return 'telegram_shipment_prompt:' . $chatId . ':' . md5($actor);
+    }
+
+    private function shipmentPromptState(string $chatId, string $actor): ?array
+    {
+        try {
+            $state = Cache::get($this->shipmentPromptKey($chatId, $actor));
+        } catch (Throwable) {
+            return null;
+        }
+
+        return is_array($state) && isset($state['kind'], $state['shipment_id']) ? $state : null;
+    }
+
+    private function forgetShipmentPrompt(string $chatId, string $actor): void
+    {
+        try {
+            Cache::forget($this->shipmentPromptKey($chatId, $actor));
+        } catch (Throwable) {
+            // cache failures must never break the webhook.
+        }
+    }
+
+    /** Ask for the next message and remember what it should become. */
+    private function promptShipmentInput(Shipment $shipment, string $kind, string $chatId, string $actor): void
+    {
+        $tn = $shipment->tracking_number;
+        $text = match ($kind) {
+            'podphoto' => "📦 <b>Proof of delivery — {$tn}</b>\nSend the POD photo now (as a photo message; add a caption for the delivery note, e.g. \"Left at front door\").\nReplying to this prompt works too. Sending it marks the shipment <b>delivered</b> and publishes the photo on the tracking page.\nSend /cancel to stop.",
+            'photo' => "📷 <b>Tracking photo — {$tn}</b>\nSend the photo now (as a photo message; add a caption for the note shown with it).\nReplying to this prompt works too. The photo appears on the public tracking page.\nSend /cancel to stop.",
+            default => "📝 <b>Add a note — {$tn}</b>\nReply to this message with the note text (or just send it next). It is posted to the public tracking history as an Update.\nSend /cancel to stop.",
+        };
+        $messageId = $this->telegram->send($text, $chatId);
+        try {
+            Cache::put($this->shipmentPromptKey($chatId, $actor), [
+                'kind' => $kind,
+                'shipment_id' => (int) $shipment->id,
+                'prompt_message_id' => $messageId ? (int) $messageId : 0,
+            ], now()->addMinutes(self::PROMPT_TTL_MINUTES));
+        } catch (Throwable $e) {
+            Log::warning('telegram shipment prompt cache write failed', ['error' => $this->telegram->redact($e->getMessage())]);
+        }
+        // Replies to the prompt resolve back to this shipment like card replies.
+        $this->rememberShipmentMessage($chatId, $messageId, (int) $shipment->id);
+    }
+
+    /** True when this message is a reply to the active prompt (or no reply at all). */
+    private function isPromptReply(array $message, array $state): bool
+    {
+        $replyTo = $message['reply_to_message'] ?? null;
+        if (!is_array($replyTo) || $replyTo === []) {
+            return true; // next message in the chat completes the prompt
+        }
+        $replyId = (int) ($replyTo['message_id'] ?? 0);
+        $promptId = (int) ($state['prompt_message_id'] ?? 0);
+
+        return $replyId <= 0 || $promptId <= 0 || $replyId === $promptId;
+    }
+
+    /** Capture a text message for an active note prompt (or remind about photos). */
+    private function handleShipmentPromptText(array $message, string $chatId, string $actor, string $text): bool
+    {
+        $state = $this->shipmentPromptState($chatId, $actor);
+        if ($state === null || str_starts_with(trim($text), '/')) {
+            return false;
+        }
+        if (!$this->isPromptReply($message, $state)) {
+            return false;
+        }
+
+        $shipment = $this->findShipment((int) $state['shipment_id']);
+        if (!$shipment) {
+            $this->forgetShipmentPrompt($chatId, $actor);
+            $this->telegram->send('That shipment is no longer available, so I dropped the prompt.', $chatId);
+
+            return true;
+        }
+
+        if (($state['kind'] ?? 'note') !== 'note') {
+            $this->telegram->send("I'm waiting for a <b>photo</b> for {$shipment->tracking_number} — please send it as a photo message (a caption works too), or /cancel to stop.", $chatId);
+
+            return true;
+        }
+
+        $note = trim($text);
+        if ($note === '') {
+            return false;
+        }
+        $this->forgetShipmentPrompt($chatId, $actor);
+        $this->applyShipmentNote($shipment, $note, $actor, $chatId);
+
+        return true;
+    }
+
+    /** Capture a photo message for an active prompt, or as a reply to a shipment card. */
+    private function handleShipmentPhotoMessage(array $message, string $chatId, string $actor, array $photo, string $caption): bool
+    {
+        $state = $this->shipmentPromptState($chatId, $actor);
+        if ($state !== null && in_array($state['kind'] ?? '', ['photo', 'podphoto'], true) && $this->isPromptReply($message, $state)) {
+            $shipment = $this->findShipment((int) $state['shipment_id']);
+            $this->forgetShipmentPrompt($chatId, $actor);
+            if (!$shipment) {
+                $this->telegram->send('That shipment is no longer available, so the photo was not attached.', $chatId);
+
+                return true;
+            }
+            $this->applyShipmentPhoto($shipment, (string) $state['kind'], $actor, $chatId, $photo, $caption);
+
+            return true;
+        }
+
+        // Replying with a photo to a shipment card attaches a tracking photo.
+        $shipment = $this->shipmentFromReply($message, $chatId);
+        if ($shipment) {
+            $this->applyShipmentPhoto($shipment, 'photo', $actor, $chatId, $photo, $caption);
+
+            return true;
+        }
+
+        return false;
+    }
+
+    /** Post a customer-visible "Update" note (optionally with a photo) to tracking. */
+    private function applyShipmentNote(Shipment $shipment, string $note, string $actor, string $chatId, ?string $photoPath = null): void
+    {
+        $note = Str::limit(trim($note), 1000, '');
+        try {
+            TrackingEvent::create([
+                'shipment_id' => $shipment->id,
+                'tracking_number' => $shipment->tracking_number,
+                'type' => 'note',
+                'city' => $shipment->recipient_city ?? null,
+                'state' => $shipment->recipient_state ?? null,
+                'country' => $shipment->recipient_country ?? null,
+                'remark_visible' => $note,
+                'remark_internal' => "Note via Telegram by {$actor}.",
+                'photo_path' => $photoPath,
+                'event_at' => now(),
+            ]);
+        } catch (Throwable $e) {
+            Log::warning('telegram shipment note failed', [
+                'shipment_id' => $shipment->id,
+                'error' => $this->telegram->redact($e->getMessage()),
+            ]);
+            $this->telegram->send("⚠️ Could not save the note for {$shipment->tracking_number}. Please try again.", $chatId);
+
+            return;
+        }
+
+        AuditLog::record('shipment.telegram_note', $shipment, [
+            'tracking_number' => $shipment->tracking_number,
+            'by' => $actor,
+            'chat_id' => $chatId,
+            'has_photo' => $photoPath ? 'yes' : 'no',
+        ]);
+
+        $this->telegram->send("📝 Note posted to the tracking page for {$shipment->tracking_number}.", $chatId);
+        $this->sendShipmentSummary($shipment->refresh(), $chatId, "📝 Note added — {$shipment->tracking_number}");
+    }
+
+    /** Attach a Telegram photo: a tracking photo, or a POD photo (marks delivered). */
+    private function applyShipmentPhoto(Shipment $shipment, string $kind, string $actor, string $chatId, array $photo, string $caption): void
+    {
+        $download = $this->telegram->downloadPhoto($photo);
+        if ($download === null) {
+            $this->telegram->send("⚠️ I couldn't download that photo (too large or Telegram hiccup) — nothing was attached to {$shipment->tracking_number}. Please send a smaller JPG/PNG.", $chatId);
+
+            return;
+        }
+
+        $contents = $download['contents'];
+        $ext = $download['ext'];
+        $eventPath = "tracking-events/{$shipment->id}/" . Str::random(32) . '.' . $ext;
+        try {
+            Storage::disk('local')->put($eventPath, $contents);
+        } catch (Throwable $e) {
+            Log::warning('telegram shipment photo store failed', [
+                'shipment_id' => $shipment->id,
+                'error' => $this->telegram->redact($e->getMessage()),
+            ]);
+            $this->telegram->send("⚠️ Could not save the photo for {$shipment->tracking_number}. Please try again.", $chatId);
+
+            return;
+        }
+
+        if ($kind === 'podphoto') {
+            // POD implies delivered: run the normal status change, then attach
+            // the photo to the delivered scan and as the shipment POD photo.
+            $this->updateShipmentStatus($shipment, 'delivered', $actor, $chatId);
+            $deliveredEvent = TrackingEvent::where('shipment_id', $shipment->id)
+                ->where('type', 'delivered')
+                ->orderByDesc('event_at')->orderByDesc('id')->first();
+            if ($deliveredEvent) {
+                $deliveredEvent->update(['photo_path' => $eventPath]);
+            }
+
+            $podPath = "pods/{$shipment->id}/" . Str::random(32) . '.' . $ext;
+            $oldPod = $shipment->pod_photo_path ?? null;
+            try {
+                Storage::disk('local')->put($podPath, $contents);
+                if (is_string($oldPod) && str_starts_with($oldPod, 'pods/') && !str_contains($oldPod, '..')) {
+                    Storage::disk('local')->delete($oldPod);
+                }
+            } catch (Throwable) {
+                $podPath = $eventPath;
+            }
+            $shipment->forceFill([
+                'pod_photo_path' => $podPath,
+                'pod_at' => $shipment->pod_at ?? now(),
+            ])->save();
+
+            AuditLog::record('shipment.telegram_pod_photo', $shipment, [
+                'tracking_number' => $shipment->tracking_number,
+                'by' => $actor,
+                'chat_id' => $chatId,
+            ]);
+
+            $this->telegram->send("📦 POD photo posted and {$shipment->tracking_number} marked <b>delivered</b> — the photo is on the tracking page.", $chatId);
+            $this->sendShipmentSummary($shipment->refresh(), $chatId, "📦 POD photo added — {$shipment->tracking_number} is {$shipment->refresh()->statusLabel()}");
+
+            return;
+        }
+
+        $this->applyShipmentNote($shipment, $caption !== '' ? $caption : 'Photo update', $actor, $chatId, $eventPath);
     }
 
     private function rememberShipmentMessage(string $chatId, ?int $messageId, int $shipmentId): void
@@ -1205,6 +1524,29 @@ class TelegramWebhookController extends Controller
         }
         if (in_array($compact, ['refresh', 'details', 'show', 'summary'], true)) {
             $this->sendShipmentSummary($shipment, $chatId, "🔄 Refreshed — {$shipment->tracking_number}");
+
+            return true;
+        }
+
+        // Reply-based note/photo prompts: "note", "photo", "pod", or
+        // "note <text>" posted straight onto the shipment card.
+        if (in_array($compact, ['note', 'add note', 'add a note'], true)) {
+            $this->promptShipmentInput($shipment, 'note', $chatId, $actor);
+
+            return true;
+        }
+        if (in_array($compact, ['photo', 'add photo', 'add a photo', 'picture'], true)) {
+            $this->promptShipmentInput($shipment, 'photo', $chatId, $actor);
+
+            return true;
+        }
+        if (in_array($compact, ['pod', 'pod photo', 'podphoto', 'proof of delivery'], true)) {
+            $this->promptShipmentInput($shipment, 'podphoto', $chatId, $actor);
+
+            return true;
+        }
+        if (preg_match('/^note\s*:\s*(.+)$/is', trim($text), $m) || preg_match('/^note\s+(.+)$/is', trim($text), $m)) {
+            $this->applyShipmentNote($shipment, $m[1], $actor, $chatId);
 
             return true;
         }
@@ -2008,6 +2350,59 @@ class TelegramWebhookController extends Controller
         return null;
     }
 
+    /** /note <tracking> <text…> — post a customer-visible tracking note now; /note <tracking> prompts for the text. */
+    private function cmdShipmentNote(string $args, string $chatId, string $actor, string $text): ?string
+    {
+        if (!preg_match('/^(\S+)(?:\s+(.*))?$/s', trim($args), $m)) {
+            return $this->usage('/note');
+        }
+        $shipment = $this->findShipmentByTracking($m[1]);
+        if (!$shipment) {
+            return "No shipment found for {$m[1]}.";
+        }
+        $note = trim((string) ($m[2] ?? ''));
+        if ($note === '') {
+            $this->promptShipmentInput($shipment, 'note', $chatId, $actor);
+
+            return null;
+        }
+        $this->applyShipmentNote($shipment, $note, $actor, $chatId);
+
+        return null;
+    }
+
+    /** /photo <tracking> — prompt: the next photo becomes a tracking photo. */
+    private function cmdShipmentPhoto(string $args, string $chatId, string $actor, string $text): ?string
+    {
+        [$number] = $this->splitArgs($args);
+        if ($number === '') {
+            return $this->usage('/photo');
+        }
+        $shipment = $this->findShipmentByTracking($number);
+        if (!$shipment) {
+            return "No shipment found for {$number}.";
+        }
+        $this->promptShipmentInput($shipment, 'photo', $chatId, $actor);
+
+        return null;
+    }
+
+    /** /podphoto <tracking> — prompt: the next photo is proof of delivery (marks delivered). */
+    private function cmdShipmentPodPhoto(string $args, string $chatId, string $actor, string $text): ?string
+    {
+        [$number] = $this->splitArgs($args);
+        if ($number === '') {
+            return $this->usage('/podphoto');
+        }
+        $shipment = $this->findShipmentByTracking($number);
+        if (!$shipment) {
+            return "No shipment found for {$number}.";
+        }
+        $this->promptShipmentInput($shipment, 'podphoto', $chatId, $actor);
+
+        return null;
+    }
+
     private function cmdTrack(string $args, string $chatId, string $actor, string $text): string
     {
         [$number] = $this->splitArgs($args);
@@ -2625,8 +3020,12 @@ class TelegramWebhookController extends Controller
 
     private function cmdCancel(string $args, string $chatId, string $actor, string $text): string
     {
+        $cancelledPrompt = $this->shipmentPromptState($chatId, $actor) !== null;
+        if ($cancelledPrompt) {
+            $this->forgetShipmentPrompt($chatId, $actor);
+        }
         if ($this->wizardStateFor($chatId, $actor) === null) {
-            return 'Nothing to cancel.';
+            return $cancelledPrompt ? '❌ Cancelled — nothing was posted.' : 'Nothing to cancel.';
         }
         $this->forgetWizardState($chatId, $actor);
 
@@ -3574,6 +3973,9 @@ class TelegramWebhookController extends Controller
             '/broadcast' => '/broadcast Office closes at 5pm today.',
             '/reply' => '/reply 42 We are checking this now.',
             '/shipment' => '/shipment 281397569145',
+            '/note' => '/note 281397569145 Left at front door',
+            '/photo' => '/photo 281397569145 — then send the photo',
+            '/podphoto' => '/podphoto 281397569145 — then send the POD photo',
             '/track' => '/track 281397569145',
             '/search' => '/search Memphis',
             '/users' => '/users name@example.com',
@@ -3684,7 +4086,7 @@ class TelegramWebhookController extends Controller
     {
         return implode("\n", [
             "🤖 FedEx ops bot — here's everything I can do.",
-            'Tap a button under the chat, or send a command; ids come from alerts or /pending.',
+            'Tap a menu button or send a command; ids come from alerts or /pending.',
             '',
             'Menu',
             '• /menu — show the menu buttons again',
@@ -3698,7 +4100,7 @@ class TelegramWebhookController extends Controller
             'Example: /status',
             '',
             'Approvals',
-            '• /pending — approvals waiting (each gets a card with buttons)',
+            '• /pending — approvals waiting (cards with buttons)',
             '• /approve <id> — approve one, e.g. /approve 12',
             '• /reject <id> [reason] — reject one, e.g. /reject 12 duplicate request',
             'Tap ✅ Approve or ❌ Reject on the card, reply "approve" / "reject", or send "approve 12".',
@@ -3711,20 +4113,22 @@ class TelegramWebhookController extends Controller
             'Example: /claims',
             '',
             'Shipments',
-            '• /newshipment — create a shipment step by step: e-mail → service → sender → recipient → package → value → confirm',
+            '• /newshipment — create step by step: e-mail → service → sender → recipient → package → value → confirm',
             '  Tip: send /cancel at any time to stop; nothing is created.',
             '• /shipments — the 10 newest shipments with open / Change status buttons',
-            '• /shipment <tracking> — full details with status buttons, e.g. /shipment 281397569145',
-            '• /track <tracking> — latest tracking events; a bare tracking number works too',
+            '• /shipment <tracking> — full details + status buttons, e.g. /shipment 281397569145',
+            '• /track <tracking> — latest events; a bare number works too',
             '• /search <text> — find shipments by tracking, sender or recipient name',
-            '• Change status: send "status 281397569145 delivered" or "mark 281397569145 delivered"; Replying to a shipment message also works.',
+            '• Status: "status 281397569145 delivered" / "mark 281397569145 delivered"; Replying to a shipment message works too.',
+            '• /note <tracking> <text> — customer-visible note (no text = prompted; 📝/📷/📦 buttons too)',
+            '• /photo · /podphoto <tracking> — then send the photo (POD = delivered)',
             'Example: /shipment 281397569145',
             '',
             'Support chat',
             '• /chats — recent customer chats with Open buttons',
             '• /chat <id> — read a chat and its messages, e.g. /chat 12',
             '• /replychat <id> <text> — reply, e.g. /replychat 12 We are on it. (/chatreply too)',
-            '• New customer chat messages alert this chat automatically.',
+            '• New customer messages alert this chat.',
             '',
             'Invalidating shipments',
             '• /invalidate <tracking> [reason] — e.g. /invalidate 281397569145 duplicate label',
@@ -3732,14 +4136,14 @@ class TelegramWebhookController extends Controller
             '• /restore <tracking> — restore an invalidated shipment',
             '',
             'Delivery changes',
-            '• /delivery — pending delivery change requests with ✅ Approve / ❌ Decline buttons',
+            '• /delivery — pending requests with ✅ Approve / ❌ Decline buttons',
             '• /delivery <id> — one request in detail, e.g. /delivery 12',
             'Example: /delivery',
             '',
             'People',
             '• /users — newest accounts; /users <email> — account details, e.g. /users name@example.com',
             '• /suspend <email> — block sign-in · /activate <email> — restore sign-in',
-            '• /deleteuser <email> — request permanent deletion (needs approval)',
+            '• /deleteuser <email> — permanent deletion (needs approval)',
             'Example: /users name@example.com',
             '',
             'Payments & staff',
@@ -3749,15 +4153,15 @@ class TelegramWebhookController extends Controller
             '',
             'Locations',
             '• /locations — drop-off locations and their codes',
-            '• /addlocation CODE | Name | Address | City | ST | ZIP — add or update one',
-            '• /modellocation CODE | Name | Address | City | ST | ZIP — edit an existing location',
+            '• /addlocation CODE | Name | Address | City | ST | ZIP — add/update',
+            '• /modellocation CODE | Name | Address | City | ST | ZIP — edit one',
             '• /dellocation CODE — delete a location, e.g. /dellocation MEM',
             'Example: /locations',
             '',
             'Ops',
-            '• /ops — buttons for status, health, stats, backup, setup and delivery',
+            '• /ops — buttons: status, health, stats, backup, setup, delivery',
             '• /backup — encrypted backup only; the password stays on Admin → Backups',
-            '• /broadcast <text> — message every operations chat, e.g. /broadcast Office closes at 5pm today.',
+            '• /broadcast <text> — message every ops chat, e.g. /broadcast Office closes at 5pm today.',
             '• /reply <ticket_id> <text> — answer a support ticket, e.g. /reply 42 We are on it.',
             '• /toggle <feature> [on|off] — turn a feature on/off (needs approval); /toggle alone lists features',
             '• /setup — step-by-step bot setup',
@@ -3766,7 +4170,7 @@ class TelegramWebhookController extends Controller
             '',
             'Tips',
             '• Tap approval-card buttons; reply "approve" or "reject", or send "approve 12".',
-            '• /cancel stops the shipment wizard. /help works anytime; ids/numbers come from alerts.',
+            '• /cancel stops the wizard; /help works anytime.',
             '• Secrets (passwords, PINs, card numbers) are never sent here.',
         ]);
     }

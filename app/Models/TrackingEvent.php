@@ -20,6 +20,7 @@ class TrackingEvent extends Model
         'returned' => 'Returned to Shipper',
         'cancelled' => 'Cancelled',
         'delivery_change' => 'Delivery Change',
+        'note' => 'Update',
     ];
 
     protected $table = 'tracking_events';
@@ -27,7 +28,7 @@ class TrackingEvent extends Model
     protected $fillable = [
         'shipment_id', 'tracking_number', 'type', 'location_id',
         'city', 'state', 'country', 'facility_code',
-        'remark_visible', 'remark_internal', 'event_at', 'scanned_by',
+        'remark_visible', 'remark_internal', 'photo_path', 'event_at', 'scanned_by',
     ];
 
     protected function casts(): array

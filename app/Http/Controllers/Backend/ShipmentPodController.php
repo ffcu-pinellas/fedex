@@ -34,8 +34,8 @@ class ShipmentPodController extends Controller
         abort_unless($user && $user->isStaff(), 403);
 
         $data = $request->validate([
-            'photo' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
-            'signature' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:8192'],
+            'photo' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:20480'],
+            'signature' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:20480'],
             'pod_location' => ['nullable', 'string', 'max:255'],
             'pod_by' => ['nullable', 'string', 'max:255'],
             'delivered_at' => ['nullable', 'date'],

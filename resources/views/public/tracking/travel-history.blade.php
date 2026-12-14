@@ -76,6 +76,11 @@
                                         @if($event->remark_visible)
                                             <span class="travel-history__event-details fdx-u-fontsize--small">{{ $event->remark_visible }}</span>
                                         @endif
+                                        @if(! empty($event->photo_path))
+                                            <a href="{{ route('portal.track.eventPhoto', $event) }}" target="_blank" rel="noopener" class="trk-event-photo-link">
+                                                <img src="{{ route('portal.track.eventPhoto', $event) }}" alt="{{ __('ui.public.tracking.shipment_photo') }}" loading="lazy" class="trk-event-photo">
+                                            </a>
+                                        @endif
                                     </div>
                                     <div class="fdx-o-grid__item fdx-o-grid__item--4 fdx-o-grid__item--12@x-small-only fdx-o-grid__item--12@small-only fdx-u-fontweight--regular">{{ $location }}</div>
                                 </div>

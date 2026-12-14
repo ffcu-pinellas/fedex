@@ -120,13 +120,13 @@ class TrackingPageTest extends TestCase
         $response->assertSee('manifest.webmanifest', false);
         $response->assertSee('theme-color', false);
         $response->assertSee('apple-touch-icon', false);
-        $response->assertSee('/portal-assets/tracking.css?v=20261217', false);
+        $response->assertSee('/portal-assets/tracking.css?v=20261218', false);
         $response->assertSee('/portal-assets/tracking-landing.css?v=20261216', false);
         $response->assertSee('/portal-assets/tracking.js?v=20261217', false);
         $response->assertSee('/portal-assets/tracking-landing.js?v=20261217', false);
         $this->assertGreaterThan(
             strpos($html, '/etc.clientlibs/fedex-core/clientlibs/clientlib-base.min.'),
-            strpos($html, '/portal-assets/tracking.css?v=20261217'),
+            strpos($html, '/portal-assets/tracking.css?v=20261218'),
             'Our tracking CSS must load after the AEM clientlib CSS.'
         );
         $this->assertGreaterThan(
@@ -135,8 +135,10 @@ class TrackingPageTest extends TestCase
             'Our tracking JS must load after the mirror scripts.'
         );
 
-        // Landing extras + shared help panel still render above the footer.
-        $response->assertSee('data-trk-notify-form', false);
+        // Landing extras + shared help panel still render above the footer;
+        // the "Get tracking updates" sign-up section was removed.
+        $response->assertDontSee('data-trk-notify-form', false);
+        $response->assertDontSee('Get tracking updates');
         $response->assertSee('data-support-help', false);
         $response->assertSee('trk-landing-extras', false);
 
@@ -158,7 +160,7 @@ class TrackingPageTest extends TestCase
         $response->assertSee('Take control of your deliveries');
         $response->assertSee('trk-shell trk-state-landing', false);
         $response->assertSee('trk-landing__tabs', false);
-        $response->assertSee('/portal-assets/tracking.css?v=20261217', false);
+        $response->assertSee('/portal-assets/tracking.css?v=20261218', false);
     }
 
     public function test_spanish_landing_keeps_scraped_spanish_shell_and_spanish_hero(): void
@@ -210,7 +212,7 @@ class TrackingPageTest extends TestCase
             $response->assertDontSee('fxg-breadcrumbs', false);
 
             // Still our assets last.
-            $response->assertSee('/portal-assets/tracking.css?v=20261217', false);
+            $response->assertSee('/portal-assets/tracking.css?v=20261218', false);
             $response->assertSee('/portal-assets/tracking.js?v=20261217', false);
         }
     }
@@ -239,20 +241,22 @@ class TrackingPageTest extends TestCase
         $response->assertDontSee('trk-LandingModule-div', false);
         $response->assertDontSee('trackingLandingContainer_v1', false);
 
-        // FedEx simplified detailed-tracking page: title navbar, status
-        // alert, From/To, grouped travel history, visible shipment facts,
-        // notify form. No purple hero, no hidden overview, no help panel.
-        $response->assertDontSee('phase3-view__hero', false);
+        // FedEx simplified detailed-tracking page: purple status hero above
+        // the title navbar (this shipment is on hold, i.e. not delivered),
+        // status alert, From/To, grouped travel history, visible shipment
+        // facts. No hidden overview, no help panel, no updates sign-up.
+        $response->assertSee('phase3-view__hero phase3-view__hero--compact', false);
         $response->assertSee('trk-detail-navbar', false);
         $response->assertSee('Tracking ID:');
         $response->assertSee('detail-view-sections-desktop', false);
         $response->assertSee('detail-view-sections-mobile', false);
         $response->assertSee('On Hold');
-        $response->assertDontSee('deliveryDateText', false);
+        $response->assertSee('deliveryDateText', false);
         $response->assertDontSee('<details class="trk-overview">', false);
         $response->assertSee('Shipment facts');
         $response->assertSee('TRACKING NUMBER');
-        $response->assertSee('trk-notify', false);
+        $response->assertDontSee('trk-notify', false);
+        $response->assertDontSee('Get tracking updates');
         $response->assertDontSee('data-support-help', false);
         $response->assertSee('data-trk-copy="' . self::TRACKING . '"', false);
         $response->assertSee('data-trk-share="' . self::TRACKING . '"', false);
@@ -260,7 +264,7 @@ class TrackingPageTest extends TestCase
         // Component CSS needed by the results fragments loads before ours.
         $response->assertSee('/portal-assets/fedex-login/styles.css?v=20261216', false);
         $response->assertSee('/wtrk/track/styles-U2SS66QN.css', false);
-        $response->assertSee('/portal-assets/tracking.css?v=20261217', false);
+        $response->assertSee('/portal-assets/tracking.css?v=20261218', false);
         $response->assertSee('/portal-assets/tracking-landing.css?v=20261216', false);
         $response->assertSee('/portal-assets/tracking.js?v=20261217', false);
         $response->assertSee('/portal-assets/tracking-landing.js?v=20261217', false);

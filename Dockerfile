@@ -22,6 +22,10 @@ RUN apt-get update && apt-get install -y \
     && docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd zip opcache \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
+# Phone photos (especially PNG) routinely exceed the 2M/8M PHP defaults;
+# allow up to 20 MB uploads (matches the Telegram Bot API download limit).
+RUN printf 'upload_max_filesize = 20M\npost_max_size = 21M\n' > /usr/local/etc/php/conf.d/uploads.ini
+
 RUN a2enmod rewrite
 
 WORKDIR /var/www/html

@@ -82,7 +82,7 @@ class OfficerBoardController extends Controller
         }
         abort_unless($request->user()->isAdmin() || $shipment->officer_id === $request->user()->id || $shipment->officer_id === null, 403);
         $data = $request->validate([
-            'photo' => ['nullable', 'file', 'max:10240', 'mimes:jpg,jpeg,png,webp'],
+            'photo' => ['nullable', 'file', 'max:20480', 'mimes:jpg,jpeg,png,webp'],
             'signature' => ['nullable', 'string'],
             'received_by' => ['nullable', 'string', 'max:120'],
         ]);

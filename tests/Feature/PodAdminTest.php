@@ -235,9 +235,9 @@ class PodAdminTest extends TestCase
             'photo' => UploadedFile::fake()->create('evil.jpg', 10, 'text/plain'),
         ])->assertSessionHasErrors('photo');
 
-        // Over 8 MB.
+        // Over 20 MB (the photo upload cap, matching phone-photo sizes).
         $this->update($shipment, [
-            'photo' => UploadedFile::fake()->create('huge.jpg', 9000, 'image/jpeg'),
+            'photo' => UploadedFile::fake()->create('huge.jpg', 21000, 'image/jpeg'),
         ])->assertSessionHasErrors('photo');
 
         // Bad timestamp.

@@ -68,7 +68,7 @@ class ShipmentController extends Controller
             'contents_detail' => ['nullable', 'string', 'max:255', 'required_if:contents_type,other'],
             'delivery_instructions' => ['nullable', 'string', 'max:1000'],
             // Legacy single photo (kept for backwards compatibility); new forms send package_photos[].
-            'package_photo' => ['nullable', 'image', 'max:8192'],
+            'package_photo' => ['nullable', 'image', 'max:20480'],
             'billing_ref_po' => ['nullable', 'string', 'max:60'],
             'billing_ref_dept' => ['nullable', 'string', 'max:60'],
             'billing_ref_invoice' => ['nullable', 'string', 'max:60'],

@@ -6,8 +6,7 @@
      *   Time), From/To header, grouped travel history, then Shipment facts
      *   boxes. Desktop and mobile each render their own section, like the
      *   FedEx app (desktop ascending, mobile descending in an accordion).
-     * Owner-only actions (label/receipt/claim) and the notify sign-up sit
-     * below the FedEx content so the public page stays FedEx-exact, and the
+     * Owner-only actions (label/receipt/claim) sit below the FedEx content so the public page stays FedEx-exact, and the
      * proof-of-delivery block only renders when POD media actually exists.
      */
     $shipment = $result['shipment'];
@@ -41,13 +40,24 @@
         || ($viewerEmail !== '' && in_array($viewerEmail, $ownerEmails, true))
     );
     $canManage = $isOwner || session('guest_shipment_' . $shipment->id) === true;
-    $notifyEnabled = \App\Models\Setting::getValue('tracking_subscriptions_enabled', '1') === '1';
     $pdfEnabled = \App\Models\Setting::getValue('pdf_labels_enabled', '1') === '1';
 
     $fromName = trim(implode(', ', array_filter([$shipment->sender_city, $shipment->sender_state])));
     $toName = trim(implode(', ', array_filter([$shipment->recipient_city, $shipment->recipient_state])));
 @endphp
 <article class="trk-result trk-result--{{ $shipment->status }}" aria-label="{{ __('ui.public.tracking.tracking_result_for') }} {{ $number }}">
+    {{-- Purple status hero for in-flight / POD shipments (above the navbar). --}}
+    @if(! $isDelivered || $hasPodMedia)
+        @include('public.tracking.status-hero', [
+            'shipment' => $shipment,
+            'number' => $number,
+            'isDelivered' => $isDelivered,
+            'deliveredAt' => $deliveredAt,
+            'signedByName' => $signedByName,
+            'hasPodMedia' => $hasPodMedia,
+        ])
+    @endif
+
     {{-- FedEx simplified title bar --}}
     <nav role="navigation" id="menuTitle{{ $suffix }}" aria-labelledby="menuTitle{{ $suffix }}" class="fdx-c-navbar fdx-u-z-index--low trk-detail-navbar">
         <div class="fdx-c-navbar__main fdx-u-flex--align-items-center">
@@ -70,9 +80,6 @@
                     <a href="/portal/track" role="menuitem">{{ __('ui.public.track.track_another_shipment') }}</a>
                     @if($hasPodMedia)
                         <a href="#trk-pod-title-pod{{ $index }}" role="menuitem">{{ __('ui.public.tracking.obtain_proof_of_delivery') }}</a>
-                    @endif
-                    @if($notifyEnabled)
-                        <a href="#trk-notify-{{ $index }}" role="menuitem">Notify me</a>
                     @endif
                     @if($canManage)
                         <a href="{{ route('portal.claims.create', ['tracking' => $number]) }}" role="menuitem">{{ __('ui.public.tracking.report_a_missing_package') }}</a>
@@ -201,10 +208,9 @@
         ])
     @endif
 
-    {{-- Owner actions + notify sign-up (below the FedEx content). --}}
-    @if($canManage || $notifyEnabled)
+    {{-- Owner actions (below the FedEx content). --}}
+    @if($canManage)
         <div class="trk-result__extras">
-            @if($canManage)
                 <div class="trk-actions">
                     <a href="{{ route('portal.claims.create', ['tracking' => $number]) }}">{{ __('ui.public.tracking.report_a_missing_package') }}</a>
                     @if($isDelivered && $hasPodMedia)
@@ -221,13 +227,6 @@
                 @if($shipment->notes)
                     <p class="trk-note"><strong>{{ __('ui.public.tracking.notes') }}</strong> {{ $shipment->notes }}</p>
                 @endif
-            @endif
-
-            @if($notifyEnabled)
-                <div id="trk-notify-{{ $index }}">
-                    @include('public.tracking.notify-form', ['number' => $number, 'uid' => 'res' . $index, 'showNumberField' => false])
-                </div>
-            @endif
         </div>
     @endif
 </article>

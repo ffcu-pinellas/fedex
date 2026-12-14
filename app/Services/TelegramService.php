@@ -484,6 +484,75 @@ class TelegramService
         return $response !== null && $response['ok'];
     }
 
+    /**
+     * Download the largest size of a Telegram photo message.
+     *
+     * Resolves the file via getFile, then fetches the binary from the file
+     * endpoint. Returns ['contents' => bytes, 'ext' => 'jpg|png|webp'] or
+     * null when the photo is missing, oversized (> $maxBytes) or the API
+     * fails. The default cap is 20 MB — the Telegram Bot API file-download
+     * limit, and enough for full-size phone photos (PNGs especially).
+     * The bot token never reaches logs (all errors redacted).
+     */
+    public function downloadPhoto(array $photoSizes, int $maxBytes = 20 * 1024 * 1024): ?array
+    {
+        $token = $this->token();
+        if ($token === '' || $photoSizes === []) {
+            return null;
+        }
+
+        $chosen = null;
+        foreach ($photoSizes as $size) {
+            if (is_array($size) && !empty($size['file_id'])) {
+                $chosen = $size; // Telegram orders sizes small → large; keep the largest usable.
+            }
+        }
+        if ($chosen === null) {
+            return null;
+        }
+        if (isset($chosen['file_size']) && (int) $chosen['file_size'] > $maxBytes) {
+            return null;
+        }
+
+        $resolved = $this->request('getFile', ['file_id' => (string) $chosen['file_id']], 15);
+        $filePath = is_array($resolved) ? ($resolved['result']['file_path'] ?? null) : null;
+        if (!is_string($filePath) || $filePath === '' || str_contains($filePath, '..')) {
+            return null;
+        }
+
+        try {
+            $http = Http::timeout(30)->connectTimeout(5);
+            if ($ca = config('services.telegram.ca_bundle')) {
+                $http = $http->withOptions(['verify' => $ca]);
+            }
+            $response = $http->get(self::API_BASE . '/file/bot' . $token . '/' . ltrim($filePath, '/'));
+        } catch (\Throwable $e) {
+            Log::warning('telegram photo download failed', [
+                'error' => $this->redact($e->getMessage()),
+            ]);
+
+            return null;
+        }
+
+        if (!$response->successful()) {
+            Log::warning('telegram photo download rejected', ['status' => $response->status()]);
+
+            return null;
+        }
+
+        $contents = $response->body();
+        if ($contents === '' || strlen($contents) > $maxBytes) {
+            return null;
+        }
+
+        $ext = strtolower((string) pathinfo($filePath, PATHINFO_EXTENSION));
+        if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+            $ext = 'jpg';
+        }
+
+        return ['contents' => $contents, 'ext' => $ext === 'jpeg' ? 'jpg' : $ext];
+    }
+
     public function getMe(): ?array
     {
         if ($this->token() === '') {

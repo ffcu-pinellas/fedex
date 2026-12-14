@@ -19,3 +19,6 @@ use Illuminate\Support\Facades\Route;
 Route::get('/portal/track/pod/{tracking}/{kind}', [PublicController::class, 'trackPod'])
     ->where('kind', 'photo|signature')
     ->name('portal.track.pod');
+
+Route::get('/portal/track/event/{event}/photo', [PublicController::class, 'trackEventPhoto'])
+    ->name('portal.track.eventPhoto');

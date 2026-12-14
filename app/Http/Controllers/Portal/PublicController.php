@@ -9,6 +9,7 @@ use App\Models\Setting;
 use App\Models\Shipment;
 use App\Models\SupportTicket;
 use App\Models\TicketMessage;
+use App\Models\TrackingEvent;
 use App\Models\TrackingNumber;
 use App\Models\TrackingSubscription;
 use App\Services\IpLocationService;
@@ -214,6 +215,50 @@ class PublicController extends Controller
     }
 
     /**
+     * Public tracking-event photo endpoint: GET /portal/track/event/{event}/photo
+     *
+     * Serves a photo staff attached to one tracking scan/update (facility
+     * photo, delivery shot, ...) from the private local disk, shown inline
+     * in the public travel history. Only while the shipment itself is still
+     * publicly trackable (invalidated shipments 404, like the POD endpoint);
+     * `?download=1` switches to an attachment response.
+     */
+    public function trackEventPhoto(Request $request, TrackingEvent $event)
+    {
+        $shipment = self::lookup((string) $event->tracking_number);
+        abort_unless($shipment && (int) $shipment->id === (int) $event->shipment_id, 404);
+
+        $path = $event->photo_path ?? null;
+        abort_unless(
+            is_string($path) && $path !== ''
+                && ! str_contains($path, '..') && ! str_starts_with($path, '/')
+                && Storage::disk('local')->exists($path),
+            404
+        );
+
+        $disk = Storage::disk('local');
+        $mime = $disk->mimeType($path) ?: 'image/jpeg';
+        $extension = strtolower((string) pathinfo($path, PATHINFO_EXTENSION));
+        if (! in_array($extension, ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'], true)) {
+            $extension = 'jpg';
+        }
+        $number = preg_replace('/[^A-Za-z0-9_-]/', '', (string) $shipment->tracking_number) ?: 'shipment';
+        $filename = 'fedex-tracking-photo-' . $number . '-event' . $event->id . '.' . $extension;
+        $download = $request->boolean('download');
+
+        $headers = [
+            'Content-Type' => $mime,
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, max-age=0, no-store',
+            'Content-Disposition' => ($download ? 'attachment' : 'inline') . '; filename="' . $filename . '"',
+        ];
+
+        return $download
+            ? $disk->download($path, $filename, $headers)
+            : $disk->response($path, $filename, $headers);
+    }
+
+    /**
      * Serve one of the three public tracking states inside the localized
      * scraped FedEx tracking page (`fedex-mirror/.../tracking.html`):
      *
@@ -229,7 +274,7 @@ class PublicController extends Controller
      *
      * The page is localized through MirrorLocalizer (zero external requests),
      * our fragments are rendered inline by Blade, and our CSS/JS are injected
-     * last (after the mirrored AEM sheets) with ?v=20261216.
+     * last (after the mirrored AEM sheets) with ?v=20261217.
      */
     private function trackingShellResponse(string $state, array $data = []): Response
     {
@@ -313,7 +358,7 @@ class PublicController extends Controller
             . '    <meta name="theme-color" content="#4D148C">' . "\n"
             . '    <link rel="apple-touch-icon" href="/portal-assets/icons/icon-192.png">' . "\n"
             . $componentCss
-            . '    <link rel="stylesheet" href="/portal-assets/tracking.css?v=20261217">' . "\n"
+            . '    <link rel="stylesheet" href="/portal-assets/tracking.css?v=20261218">' . "\n"
             . '    <link rel="stylesheet" href="/portal-assets/tracking-landing.css?v=20261216">' . "\n";
         $html = preg_replace('/<\/head>/i', $headInject . '</head>', $html, 1) ?? $html;
 

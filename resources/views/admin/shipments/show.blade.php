@@ -260,6 +260,31 @@
   </div>
 </div>
 
+<div class="card">
+  <h3 style="margin-top:0;color:var(--purple-dark)">{{ __('ui.admin.shipments.status_note_photo_title') }}</h3>
+  <p class="small" style="margin-top:0">{{ __('ui.admin.shipments.status_note_photo_intro') }}</p>
+  <form method="POST" action="{{ route('admin.events.store', $shipment) }}" enctype="multipart/form-data">
+    @csrf
+    <div class="frow3" style="grid-template-columns:1fr 1fr">
+      <div>
+        <label class="f">{{ __('ui.admin.shipments.new_status') }}</label>
+        <select name="status">
+          <option value="">—</option>
+          @foreach(\App\Models\Shipment::STATUSES as $k => $lbl)<option value="{{ $k }}" {{ $shipment->status === $k ? 'selected' : '' }}>{{ $lbl }}</option>@endforeach
+        </select>
+      </div>
+      <div>
+        <label class="f">{{ __('ui.admin.shipments.scan_photo') }}</label>
+        <input type="file" name="photo" accept="image/jpeg,image/png,image/webp">
+        <div class="small">{{ __('ui.admin.shipments.scan_photo_hint') }}</div>
+      </div>
+    </div>
+    <label class="f">{{ __('ui.common.shared.customer_visible_remark') }}</label>
+    <textarea name="remark_visible" rows="2"></textarea>
+    <button class="btn orange" style="margin-top:14px" type="submit">{{ __('ui.admin.shipments.apply_status_update') }}</button>
+  </form>
+</div>
+
 <div class="frow">
   <div class="card">
     <h3 style="margin-top:0;color:var(--purple-dark)">{{ __('ui.admin.shipments.from_to') }}</h3>
@@ -288,7 +313,7 @@
 
   <div class="card">
     <h3 style="margin-top:0;color:var(--purple-dark)">{{ __('ui.admin.shipments.add_tracking_scan') }}</h3>
-    <form method="POST" action="{{ route('admin.events.store', $shipment) }}">
+    <form method="POST" action="{{ route('admin.events.store', $shipment) }}" enctype="multipart/form-data">
       @csrf
       <label class="f">{{ __('ui.common.fields.event_type') }}</label>
       <select name="type" required>@foreach($eventTypes as $k => $lbl)<option value="{{ $k }}">{{ $lbl }}</option>@endforeach</select>
@@ -305,6 +330,9 @@
       <label class="f">{{ __('ui.common.shared.event_time') }}</label><input type="datetime-local" name="event_at">
       <label class="f">{{ __('ui.common.shared.customer_visible_remark') }}</label><textarea name="remark_visible" rows="2"></textarea>
       <label class="f">{{ __('ui.admin.shipments.internal_note_staff_only') }}</label><textarea name="remark_internal" rows="2"></textarea>
+      <label class="f">{{ __('ui.admin.shipments.scan_photo') }}</label>
+      <input type="file" name="photo" accept="image/jpeg,image/png,image/webp">
+      <div class="small">{{ __('ui.admin.shipments.scan_photo_hint') }}</div>
       <button class="btn orange" style="margin-top:14px" type="submit">{{ __('ui.common.shared.post_scan') }}</button>
     </form>
   </div>
@@ -318,9 +346,10 @@
       <div class="what">{{ $e->typeLabel() }}</div>
       <div class="when">{{ $e->event_at->format('M j, Y g:i A') }} · {{ $e->locationLabel() }} @if($e->scanner)· by {{ $e->scanner->name }}@endif</div>
       @if($e->remark_visible)<div>{{ $e->remark_visible }}</div>@endif
+      @if($e->photo_path)<div style="margin-top:6px"><a href="{{ route('portal.track.eventPhoto', $e) }}" target="_blank" rel="noopener"><img src="{{ route('portal.track.eventPhoto', $e) }}" alt="" style="max-width:180px;max-height:140px;border:1px solid #d9d9d9;border-radius:4px"></a></div>@endif
       @if($e->remark_internal)<div class="small">{{ __('ui.common.shared.internal') }} {{ $e->remark_internal }}</div>@endif
       <details class="editbox"><summary>{{ __('ui.admin.shipments.edit_delete_scan') }}</summary>
-        <form method="POST" action="{{ route('admin.events.update', [$shipment, $e]) }}">
+        <form method="POST" action="{{ route('admin.events.update', [$shipment, $e]) }}" enctype="multipart/form-data">
           @csrf @method('PUT')
           <label class="f">Type</label><select name="type">@foreach($eventTypes as $k => $lbl)<option value="{{ $k }}" {{ $e->type === $k ? 'selected' : '' }}>{{ $lbl }}</option>@endforeach</select>
           <div class="frow3">
@@ -331,6 +360,9 @@
           <label class="f">{{ __('ui.admin.shipments.customer_remark') }}</label><textarea name="remark_visible" rows="2">{{ $e->remark_visible }}</textarea>
           <label class="f">{{ __('ui.common.shared.internal_note') }}</label><textarea name="remark_internal" rows="2">{{ $e->remark_internal }}</textarea>
           <label class="f">{{ __('ui.common.shared.event_time') }}</label><input type="datetime-local" name="event_at" value="{{ $e->event_at->format('Y-m-d\TH:i') }}">
+          <label class="f">{{ __('ui.admin.shipments.scan_photo') }}</label>
+          <input type="file" name="photo" accept="image/jpeg,image/png,image/webp">
+          @if($e->photo_path)<label style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" name="remove_photo" value="1"> {{ __('ui.admin.shipments.remove_photo') }}</label>@endif
           <button class="btn sm" style="margin-top:10px" type="submit">{{ __('ui.common.actions.save_scan') }}</button>
         </form>
         <form method="POST" action="{{ route('admin.events.destroy', [$shipment, $e]) }}" style="margin-top:8px" onsubmit="return confirm('{{ __('ui.admin.shipments.delete_this_scan') }}')">
