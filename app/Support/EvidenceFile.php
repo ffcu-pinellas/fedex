@@ -25,7 +25,9 @@ class EvidenceFile
 
         $type = $mime ?: ($disk->mimeType($path) ?: 'application/octet-stream');
 
-        return response()->file($disk->path($path), [
+        // The local disk is database-backed, so serve the stored bytes
+        // directly instead of a filesystem path.
+        return response($disk->get($path), 200, [
             'Content-Type' => $type,
             'Content-Disposition' => 'inline; filename="' . $name . '"',
             'X-Content-Type-Options' => 'nosniff',
