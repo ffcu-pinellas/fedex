@@ -286,7 +286,7 @@ class MirrorAssetController extends Controller
     private function fileResponse(string $absolutePath): BinaryFileResponse
     {
         return response()->file($absolutePath, [
-            'Content-Type' => $this->localizer->contentTypeFor($absolutePath),
+            'Content-Type' => $this->localizer()->contentTypeFor($absolutePath),
             // Mirror assets are scraped once and immutable from the app's POV.
             'Cache-Control' => 'public, max-age=604800, immutable',
             'Access-Control-Allow-Origin' => '*',
