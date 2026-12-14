@@ -58,6 +58,23 @@
         ])
     @endif
 
+    {{-- Delivered + POD media: phase3 delivered card is the initial view;
+         the full simplified detail below stays hidden until
+         "View more details" (or the proof-of-delivery CTA) expands it. --}}
+    @if($isDelivered && $hasPodMedia)
+        @include('public.tracking.delivered-card', [
+            'shipment' => $shipment,
+            'number' => $number,
+            'index' => $index,
+            'suffix' => $suffix,
+            'hasPodPhoto' => $hasPodPhoto,
+            'hasPodSignature' => $hasPodSignature,
+            'fromName' => $fromName,
+            'toName' => $toName,
+        ])
+        <div id="trk-full-details{{ $suffix }}" class="trk-full-details" data-trk-details-panel="details{{ $suffix }}" hidden>
+    @endif
+
     {{-- FedEx simplified title bar --}}
     <nav role="navigation" id="menuTitle{{ $suffix }}" aria-labelledby="menuTitle{{ $suffix }}" class="fdx-c-navbar fdx-u-z-index--low trk-detail-navbar">
         <div class="fdx-c-navbar__main fdx-u-flex--align-items-center">
@@ -227,6 +244,10 @@
                 @if($shipment->notes)
                     <p class="trk-note"><strong>{{ __('ui.public.tracking.notes') }}</strong> {{ $shipment->notes }}</p>
                 @endif
+        </div>
+    @endif
+
+    @if($isDelivered && $hasPodMedia)
         </div>
     @endif
 </article>

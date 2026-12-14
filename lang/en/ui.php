@@ -931,6 +931,8 @@ return [
             'no_tracking_results_for' => 'No tracking results for',
             'notes' => 'Notes:',
             'obtain_proof_of_delivery' => 'Obtain proof of delivery',
+            'view_more_details' => 'View more details',
+            'view_less_details' => 'View less details',
             'please_check_the_following' => 'Please check the following',
             'please_check_your_tracking_number_and_try_agai' => 'Please check your tracking number and try again.',
             'print_shipping_label_pdf' => 'Print shipping label (PDF)',

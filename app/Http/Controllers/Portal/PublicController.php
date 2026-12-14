@@ -358,13 +358,13 @@ class PublicController extends Controller
             . '    <meta name="theme-color" content="#4D148C">' . "\n"
             . '    <link rel="apple-touch-icon" href="/portal-assets/icons/icon-192.png">' . "\n"
             . $componentCss
-            . '    <link rel="stylesheet" href="/portal-assets/tracking.css?v=20261219">' . "\n"
+            . '    <link rel="stylesheet" href="/portal-assets/tracking.css?v=20261220">' . "\n"
             . '    <link rel="stylesheet" href="/portal-assets/tracking-landing.css?v=20261216">' . "\n";
         $html = preg_replace('/<\/head>/i', $headInject . '</head>', $html, 1) ?? $html;
 
         // Landing interactions (tabs, number normalisation, header forms), the
         // shared tracking helpers (local clock, notify form, copy/share, PWA).
-        $scriptInject = '    <script src="/portal-assets/tracking.js?v=20261217" defer></script>' . "\n"
+        $scriptInject = '    <script src="/portal-assets/tracking.js?v=20261220" defer></script>' . "\n"
             . '    <script src="/portal-assets/tracking-landing.js?v=20261217" defer></script>' . "\n"
             . '    <script src="/portal-assets/pwa.js" defer></script>' . "\n";
         $html = preg_replace('/<\/body>/i', $scriptInject . '</body>', $html, 1) ?? $html;

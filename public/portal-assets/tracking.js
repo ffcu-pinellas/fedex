@@ -231,6 +231,55 @@
     }
 
     /* ------------------------------------------------------------------ *
+     * Delivered-with-POD card: "View more details" expands the full
+     * simplified detail panel below the phase3 card; the card's
+     * "Obtain proof of delivery" link expands it too, then scrolls to
+     * the proof-of-delivery block inside.
+     * ------------------------------------------------------------------ */
+    function syncViewDetailToggles(key, expanded) {
+        each(doc.querySelectorAll('[data-trk-view-details="' + key + '"]'), function (toggle) {
+            if (toggle.tagName !== 'BUTTON') { return; }
+            toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+            var text = expanded
+                ? toggle.getAttribute('data-trk-less-text')
+                : toggle.getAttribute('data-trk-more-text');
+            if (text) { toggle.textContent = ' ' + text + ' '; }
+        });
+    }
+
+    function initViewDetails() {
+        each(doc.querySelectorAll('[data-trk-view-details]'), function (toggle) {
+            var key = toggle.getAttribute('data-trk-view-details');
+            var panel = doc.querySelector('[data-trk-details-panel="' + key + '"]');
+            if (!panel) { return; }
+            toggle.addEventListener('click', function (event) {
+                if (toggle.tagName === 'A') {
+                    if (panel.hidden) {
+                        panel.hidden = false;
+                        syncViewDetailToggles(key, true);
+                        try { sizeProgressBars(); } catch (error) { /* dots alone still read fine */ }
+                    }
+                    var href = toggle.getAttribute('href') || '';
+                    if (href.charAt(0) === '#') {
+                        var target = doc.getElementById(href.slice(1));
+                        if (target) {
+                            event.preventDefault();
+                            target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }
+                    }
+                    return;
+                }
+                var expand = panel.hidden;
+                panel.hidden = !expand;
+                syncViewDetailToggles(key, expand);
+                if (expand) {
+                    try { sizeProgressBars(); } catch (error) { /* dots alone still read fine */ }
+                }
+            });
+        });
+    }
+
+    /* ------------------------------------------------------------------ *
      * Travel-history progress bar: measure first-to-last scan icon and
      * size the bar to span the whole timeline (like the FedEx app). Only
      * the visible (desktop or mobile) tree is measured; hidden trees are
@@ -286,6 +335,7 @@
         try { initCopyButtons(); } catch (error) { /* keep the page usable */ }
         try { initShareButtons(); } catch (error) { /* keep the page usable */ }
         try { initAccordions(); } catch (error) { /* keep the page usable */ }
+        try { initViewDetails(); } catch (error) { /* keep the page usable */ }
         try { initProgressBars(); } catch (error) { /* keep the page usable */ }
     });
 })();

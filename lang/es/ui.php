@@ -931,6 +931,8 @@ return [
             'no_tracking_results_for' => 'No hay resultados de seguimiento para',
             'notes' => 'Notas:',
             'obtain_proof_of_delivery' => 'Obtener prueba de entrega',
+            'view_more_details' => 'Ver más detalles',
+            'view_less_details' => 'Ver menos detalles',
             'please_check_the_following' => 'Compruebe lo siguiente',
             'please_check_your_tracking_number_and_try_agai' => 'Compruebe su número de seguimiento e inténtelo de nuevo.',
             'print_shipping_label_pdf' => 'Imprimir etiqueta de envío (PDF)',
