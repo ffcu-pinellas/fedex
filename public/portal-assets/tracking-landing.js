@@ -66,7 +66,7 @@
 
     function activateTab(name) {
         var root = landingRoot();
-        if (!root || name === 'pod') { return; }
+        if (!root) { return; }
         var found = false;
         each(root.querySelectorAll('[data-trk-panel]'), function (panel) {
             if (panel.getAttribute('data-trk-panel') === name) { found = true; }
@@ -98,8 +98,6 @@
         var tabs = root.querySelectorAll('[data-trk-tab]');
         each(tabs, function (tab) {
             tab.addEventListener('click', function (event) {
-                // "Obtain proof of delivery" is a real link to /portal/support.
-                if (tab.tagName === 'A') { return; }
                 event.preventDefault();
                 activateTab(tab.getAttribute('data-trk-tab'));
             });
@@ -132,10 +130,6 @@
         var select = root.querySelector('[data-trk-tab-select]');
         if (select) {
             select.addEventListener('change', function () {
-                if (select.value === 'pod') {
-                    window.location.href = '/portal/support';
-                    return;
-                }
                 activateTab(select.value);
             });
         }

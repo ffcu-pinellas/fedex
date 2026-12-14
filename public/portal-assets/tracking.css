@@ -1106,3 +1106,83 @@ body.trk-notfound-page .trk-main > .wrap { max-width: none; margin: 0; padding: 
     .trk-subnav, .trk-notfound__body, .trk-notify, .trk-pod__foot, .trk-latest__actions, .trk-flashes { display: none !important; }
     .trk-alert { background: #fff !important; border-color: #999 !important; }
 }
+
+/* ---- simplified detailed tracking page (results) ------------------------
+   FedEx app title navbar, kebab menu, facts tooltips, mobile accordion. */
+body.trk-state-results .trk-shell-results { padding-top: 0; }
+.trk-detail-navbar { border-bottom: 1px solid #d9d9d9; background: #fff; }
+.trk-detail-navbar .fdx-c-navbar__menu { margin-inline-start: auto; }
+.trk-kebab { position: relative; margin-inline-start: auto; }
+.trk-kebab > summary { list-style: none; cursor: pointer; margin-inline-start: 0; }
+.trk-kebab > summary::-webkit-details-marker { display: none; }
+.trk-kebab__menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 4px);
+    z-index: 70;
+    min-width: 240px;
+    display: flex;
+    flex-direction: column;
+    padding: 6px 0;
+    background: #fff;
+    border: 1px solid #d5dae2;
+    border-radius: 4px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, .12);
+}
+.trk-kebab__menu a {
+    padding: 10px 16px;
+    color: #333;
+    font-size: 15px;
+    line-height: 1.4;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.trk-kebab__menu a:hover, .trk-kebab__menu a:focus-visible { background: #f4f4f7; color: #4d148c; text-decoration: underline; }
+.trk-detail-localtime { position: relative; }
+.trk-detail-localtime > summary { list-style: none; cursor: pointer; display: flex; align-items: center; }
+.trk-detail-localtime > summary::-webkit-details-marker { display: none; }
+.trk-detail-localtime .fdx-c-icon { transition: transform .15s ease; }
+.trk-detail-localtime[open] .fdx-c-icon { transform: rotate(180deg); }
+.trk-detail-localtime .trk-localtime__panel { top: calc(100% + 8px); }
+.trk-facts-tooltip { display: inline-flex; vertical-align: middle; margin-left: 4px; }
+.trk-facts-tooltip .fdx-c-tooltip__button {
+    display: inline-flex;
+    align-items: center;
+    padding: 0;
+    margin: 0;
+    background: none;
+    border: 0;
+    cursor: help;
+    color: #58595b;
+}
+.trk-facts-tooltip .fdx-c-tooltip__button svg { width: 16px; height: 16px; }
+.trk-facts-tooltip .fdx-c-tooltip__button:focus-visible { outline: 2px solid #4d148c; outline-offset: 2px; border-radius: 2px; }
+.trk-result .fdx-c-accordion__button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 0;
+    background: none;
+    border: 0;
+    text-align: left;
+    cursor: pointer;
+}
+.trk-result .fdx-c-accordion__button__icon svg { transition: transform .2s ease; }
+.trk-result .fdx-c-accordion__button[aria-expanded="false"] .fdx-c-accordion__button__icon svg { transform: rotate(-90deg); }
+.trk-result [data-trk-accordion-panel][hidden] { display: none; }
+.travel-history__progress-bar[data-trk-progress-bar] { height: 0; }
+.trk-result__extras { padding-bottom: 28px; }
+.trk-result__extras .trk-actions { padding: 0 24px; }
+.trk-result__extras .trk-note { padding: 0 24px; }
+.trk-result__extras .trk-notify { margin: 20px 24px 0; }
+@media (max-width: 767px) {
+    body.trk-state-results .trk-shell-results { padding-top: 0; }
+    .trk-result__extras .trk-actions,
+    .trk-result__extras .trk-note { padding: 0 14px; }
+    .trk-result__extras .trk-notify { margin: 20px 14px 0; }
+    .trk-kebab__menu { min-width: 210px; }
+}
+@media print {
+    .trk-kebab, .trk-detail-localtime .trk-localtime__panel { display: none !important; }
+}

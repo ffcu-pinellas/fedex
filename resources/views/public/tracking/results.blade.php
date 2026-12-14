@@ -1,9 +1,12 @@
-{{-- Tracking results fragment mounted inside the localized scraped FedEx
-     tracking shell (PublicController::trackingShellResponse). Layout-independent:
-     the shell supplies the FedEx header/footer/breadcrumb; this renders the
-     flash messages, one result card per tracking number (or the per-number
-     no-results alert), the "Track another shipment" form and the shared help
-     panel. Also used by the Blade fallback (public/track.blade.php). --}}
+{{--
+    Tracking results fragment mounted inside the localized scraped FedEx
+    tracking shell (PublicController::trackingShellResponse). The shell
+    supplies the FedEx site header/footer; this renders the flash messages
+    and one simplified-detail result per tracking number (or the per-number
+    no-results alert). Also used by the Blade fallback (public/track.blade.php).
+    The FedEx detail page has no "track another" form or help panel: the
+    navbar back button / kebab menu returns to /portal/track.
+--}}
 @php
     $number = $number ?? '';
     $shipment = $shipment ?? null;
@@ -40,12 +43,6 @@
                     @include('public.tracking.no-results', ['number' => $result['number'], 'validation' => $result['validation'], 'uid' => 'nr' . $index, 'index' => $index])
                 @endif
             @endforeach
-
-            <hr class="fdx-c-line fdx-c-line--default fdx-c-line--spaced">
-            <h2 class="fdx-c-heading fdx-c-heading--h4">{{ __('ui.public.track.track_another_shipment') }}</h2>
-            @include('public.tracking.search-form', ['number' => '', 'variant' => 'plain', 'uid' => 'again'])
         </div>
-
-        @includeIf('partials.support-help', ['context' => 'tracking', 'shipment' => $shipment])
     </div>
 </div>

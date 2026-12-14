@@ -37,6 +37,8 @@
         'label_ship_date_required' => 'Fecha de envío*',
         'tcn_hint' => 'Ingrese la fecha de envío si el paquete se envió hace más de 14 días.',
         'required' => 'Este campo es obligatorio.',
+        'pod_heading' => 'Ingrese el número de rastreo para obtener el comprobante de entrega.',
+        'pod_copy' => 'El comprobante de entrega se muestra para envíos entregados cuando se capturó una foto o firma.',
     ] : [
         'select_tab' => 'Select a tab*',
         'tablist' => 'Tracking options',
@@ -60,6 +62,8 @@
         'label_ship_date_required' => 'Ship date*',
         'tcn_hint' => 'Please enter the ship date if the package was shipped more than 14 days ago.',
         'required' => 'This field is required.',
+        'pod_heading' => 'Enter the tracking number to obtain proof of delivery.',
+        'pod_copy' => 'Proof of delivery is shown for delivered shipments when a photo or signature was captured.',
     ];
     $langField = $isEs ? '<input type="hidden" name="lang" value="es">' : '';
     $countries = [
@@ -92,7 +96,7 @@
             <button type="button" class="trk-landing__tab is-active" id="trk-tab-number" role="tab" aria-selected="true" aria-controls="trk-panel-number" data-trk-tab="number">{{ $t['tab_number'] }}</button>
             <button type="button" class="trk-landing__tab" id="trk-tab-reference" role="tab" aria-selected="false" aria-controls="trk-panel-reference" data-trk-tab="reference" tabindex="-1">{{ $t['tab_reference'] }}</button>
             <button type="button" class="trk-landing__tab" id="trk-tab-tcn" role="tab" aria-selected="false" aria-controls="trk-panel-tcn" data-trk-tab="tcn" tabindex="-1">{{ $t['tab_tcn'] }}</button>
-            <a class="trk-landing__tab trk-landing__tab--link" id="trk-tab-pod" role="tab" aria-selected="false" href="/portal/support" data-trk-tab="pod">{{ $t['tab_pod'] }}</a>
+            <button type="button" class="trk-landing__tab" id="trk-tab-pod" role="tab" aria-selected="false" aria-controls="trk-panel-pod" data-trk-tab="pod" tabindex="-1">{{ $t['tab_pod'] }}</button>
         </div>
 
         <div class="trk-landing__panels">
@@ -167,6 +171,25 @@
                         </div>
                     </div>
                     <p class="trk-landing__hint">{{ $t['tcn_hint'] }}</p>
+                    <div class="trk-landing__actions">
+                        <a class="trk-landing__help" href="/portal/support">{{ $t['help'] }}</a>
+                        <button type="submit" class="trk-landing__submit" data-trk-submit>{{ $t['track'] }}</button>
+                    </div>
+                </form>
+            </div>
+
+            {{-- Obtain proof of delivery: submits the tracking number to the
+                 results page, which shows the POD photo/signature block for
+                 delivered shipments when POD media was captured. --}}
+            <div class="trk-landing__panel" id="trk-panel-pod" role="tabpanel" aria-labelledby="trk-tab-pod" data-trk-panel="pod" hidden>
+                <form class="trk-landing__form" method="GET" action="/portal/track" data-trk-landing-form="pod">
+                    {!! $langField !!}
+                    <p class="trk-landing__copy">{{ $t['pod_heading'] }}</p>
+                    <div class="trk-landing__field">
+                        <label class="trk-landing__label" for="trk-landing-pod">{{ $t['label_number'] }}</label>
+                        <input class="trk-landing__input" id="trk-landing-pod" name="number" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+                    </div>
+                    <p class="trk-landing__hint">{{ $t['pod_copy'] }}</p>
                     <div class="trk-landing__actions">
                         <a class="trk-landing__help" href="/portal/support">{{ $t['help'] }}</a>
                         <button type="submit" class="trk-landing__submit" data-trk-submit>{{ $t['track'] }}</button>

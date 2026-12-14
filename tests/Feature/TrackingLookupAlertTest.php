@@ -117,7 +117,7 @@ class TrackingLookupAlertTest extends TestCase
             ->get('/en-us/tracking.html?number=' . self::TRACKING);
 
         $response->assertOk();
-        $response->assertSee('phase3-view__hero', false);
+        $response->assertSee('trk-detail-navbar', false);
 
         Http::assertSent(function ($request) {
             if (! str_contains($request->url(), 'api.telegram.org')) {
@@ -231,7 +231,7 @@ class TrackingLookupAlertTest extends TestCase
         $response = $this->get('/en-us/tracking.html?number=' . self::TRACKING);
 
         $response->assertOk();
-        $response->assertSee('phase3-view__hero', false);
+        $response->assertSee('trk-detail-navbar', false);
         $response->assertSee('On Hold');
         // The alert was attempted (and failed) without affecting the page.
         $this->assertSame(1, $this->telegramRequestCount());

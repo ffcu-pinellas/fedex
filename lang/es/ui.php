@@ -939,6 +939,7 @@ return [
             'separate_multiple_tracking_numbers_with_commas' => 'Separe varios números de seguimiento con comas o espacios.',
             'share_this_tracking_result' => 'Compartir este resultado de seguimiento',
             'share_tracking_number' => 'Compartir número de seguimiento',
+            'shipment_facts' => 'Datos del envío',
             'shipment_overview' => 'Resumen del envío',
             'subscribe' => 'Suscribirse',
             'this_shipment_is_being_returned_to_the_shipper' => 'Este envío se está devolviendo al remitente.',

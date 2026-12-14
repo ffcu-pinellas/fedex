@@ -59,7 +59,7 @@
     }
 
     function initLocalTimePopover() {
-        var details = doc.querySelectorAll('.trk-localtime');
+        var details = doc.querySelectorAll('.trk-localtime, .trk-kebab');
         if (!details.length) { return; }
         doc.addEventListener('click', function (event) {
             each(details, function (item) {
@@ -210,6 +210,67 @@
         });
     }
 
+    /* ------------------------------------------------------------------ *
+     * Mobile "Shipment facts" accordion (detailed tracking page)
+     * ------------------------------------------------------------------ */
+    function initAccordions() {
+        each(doc.querySelectorAll('[data-trk-accordion]'), function (button) {
+            var key = button.getAttribute('data-trk-accordion');
+            var panel = doc.querySelector('[data-trk-accordion-panel="' + key + '"]');
+            if (!panel) { return; }
+            button.addEventListener('click', function () {
+                var expanded = button.getAttribute('aria-expanded') === 'true';
+                button.setAttribute('aria-expanded', expanded ? 'false' : 'true');
+                if (expanded) {
+                    panel.setAttribute('hidden', '');
+                } else {
+                    panel.removeAttribute('hidden');
+                }
+            });
+        });
+    }
+
+    /* ------------------------------------------------------------------ *
+     * Travel-history progress bar: measure first-to-last scan icon and
+     * size the bar to span the whole timeline (like the FedEx app). Only
+     * the visible (desktop or mobile) tree is measured; hidden trees are
+     * skipped and re-measured on resize.
+     * ------------------------------------------------------------------ */
+    function centerY(el) {
+        var rect = el.getBoundingClientRect();
+        return rect.top + rect.height / 2;
+    }
+
+    function sizeProgressBars() {
+        each(doc.querySelectorAll('[data-trk-progress-bar]'), function (bar) {
+            var table = bar.closest ? bar.closest('table') : null;
+            if (!table || !table.offsetParent) { return; }
+            var rows = table.querySelectorAll('.travel-history__scan-event');
+            if (rows.length < 2) { return; }
+            var startIcon = bar.parentNode ? bar.parentNode.querySelector('svg') : null;
+            var lastIcon = rows[rows.length - 1].querySelector('.travel-history__progress-bar-icon svg');
+            if (!startIcon || !lastIcon) { return; }
+            var height = Math.round(centerY(lastIcon) - centerY(startIcon));
+            if (height > 0) {
+                bar.style.height = height + 'px';
+            }
+        });
+    }
+
+    function initProgressBars() {
+        if (!doc.querySelectorAll('[data-trk-progress-bar]').length) { return; }
+        var run = function () {
+            try { sizeProgressBars(); } catch (error) { /* dots alone still read fine */ }
+        };
+        run();
+        window.addEventListener('load', run);
+        var resizeTimer = null;
+        window.addEventListener('resize', function () {
+            window.clearTimeout(resizeTimer);
+            resizeTimer = window.setTimeout(run, 150);
+        });
+    }
+
     function ready(fn) {
         if (doc.readyState === 'loading') {
             doc.addEventListener('DOMContentLoaded', fn);
@@ -224,5 +285,7 @@
         try { initNotifyForms(); } catch (error) { /* keep the page usable */ }
         try { initCopyButtons(); } catch (error) { /* keep the page usable */ }
         try { initShareButtons(); } catch (error) { /* keep the page usable */ }
+        try { initAccordions(); } catch (error) { /* keep the page usable */ }
+        try { initProgressBars(); } catch (error) { /* keep the page usable */ }
     });
 })();

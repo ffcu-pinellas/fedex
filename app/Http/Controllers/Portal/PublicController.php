@@ -220,9 +220,10 @@ class PublicController extends Controller
      *   - landing : scraped header / breadcrumb / H1 / "Take control of your
      *               deliveries" marketing section stay; our rebuilt 4-tab hero
      *               is injected at the FedEx landing-module mount;
-     *   - results : scraped header / footer + breadcrumb stay; our results
-     *               fragment replaces the FedEx marketing content (H1, landing
-     *               mount, "Take control" columns);
+     *   - results : scraped header / footer stay; our results fragment
+     *               (FedEx simplified detailed-tracking page) replaces the
+     *               FedEx marketing content (H1, landing mount, breadcrumb,
+     *               "Take control" columns);
      *   - notfound: scraped header / footer + the FedEx "Tracking not found"
      *               bar/alert; marketing, H1 and breadcrumb are removed.
      *
@@ -294,14 +295,11 @@ class PublicController extends Controller
 
             // Replace the FedEx main content area (hero H1 + "Take control"
             // marketing + dead landing mount) with our fragment; the scraped
-            // header, footer and (for results) breadcrumb stay.
+            // header and footer stay. The FedEx detailed-tracking app page
+            // has no breadcrumb above the detail view, so it goes too (the
+            // results fragment opens with the app's own title navbar).
             $html = $this->replaceDivBlock($html, '<div class="root responsivegrid">', $fragment);
-
-            if ($state === 'notfound') {
-                // The not-found experience is header -> FedEx Tracking bar +
-                // warning card -> footer; no breadcrumb above the bar.
-                $html = $this->replaceDivBlock($html, '<div class="breadcrumbs_v1">', '');
-            }
+            $html = $this->replaceDivBlock($html, '<div class="breadcrumbs_v1">', '');
         }
 
         // PWA hooks. Our component CSS loads last (after the mirrored AEM
@@ -315,14 +313,14 @@ class PublicController extends Controller
             . '    <meta name="theme-color" content="#4D148C">' . "\n"
             . '    <link rel="apple-touch-icon" href="/portal-assets/icons/icon-192.png">' . "\n"
             . $componentCss
-            . '    <link rel="stylesheet" href="/portal-assets/tracking.css?v=20261216">' . "\n"
+            . '    <link rel="stylesheet" href="/portal-assets/tracking.css?v=20261217">' . "\n"
             . '    <link rel="stylesheet" href="/portal-assets/tracking-landing.css?v=20261216">' . "\n";
         $html = preg_replace('/<\/head>/i', $headInject . '</head>', $html, 1) ?? $html;
 
         // Landing interactions (tabs, number normalisation, header forms), the
         // shared tracking helpers (local clock, notify form, copy/share, PWA).
-        $scriptInject = '    <script src="/portal-assets/tracking.js?v=20261216" defer></script>' . "\n"
-            . '    <script src="/portal-assets/tracking-landing.js?v=20261216" defer></script>' . "\n"
+        $scriptInject = '    <script src="/portal-assets/tracking.js?v=20261217" defer></script>' . "\n"
+            . '    <script src="/portal-assets/tracking-landing.js?v=20261217" defer></script>' . "\n"
             . '    <script src="/portal-assets/pwa.js" defer></script>' . "\n";
         $html = preg_replace('/<\/body>/i', $scriptInject . '</body>', $html, 1) ?? $html;
 
@@ -356,7 +354,8 @@ class PublicController extends Controller
     {
         $title = match ($state) {
             'notfound' => 'Tracking | FedEx',
-            'results' => 'Tracking results | FedEx',
+            // The FedEx detailed-tracking app page title.
+            'results' => 'Detailed Tracking',
             default => null,
         };
 

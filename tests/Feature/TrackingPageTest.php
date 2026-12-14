@@ -20,7 +20,8 @@ use Tests\TestCase;
  *
  * Covers: scraped header/footer/marketing markers, landing 4-tab hero, 30-number
  * batch + multi-number results, query-param aliases, not-found exact copy,
- * overview closed, owner/guest gating, public POD + claim CTA, ES landing,
+ * FedEx detailed-tracking result (title navbar, grouped travel history,
+ * visible shipment facts), owner/guest gating, public POD + claim CTA, ES landing,
  * invalidation (tracking number status + shipments.invalidated_at), and the
  * scraped Advanced Shipment Tracking page.
  */
@@ -108,7 +109,9 @@ class TrackingPageTest extends TestCase
         $response->assertSee('data-trk-tab="reference"', false);
         $response->assertSee('data-trk-tab="tcn"', false);
         $response->assertSee('data-trk-tab="pod"', false);
+        $response->assertSee('data-trk-panel="pod"', false);
         $response->assertSee('data-trk-numbers', false);
+        $response->assertSee('action="/portal/track"', false);
         $response->assertSee('name="reference"', false);
         $response->assertSee('name="tcn"', false);
         $response->assertSee('action="/portal/track"', false);
@@ -117,18 +120,18 @@ class TrackingPageTest extends TestCase
         $response->assertSee('manifest.webmanifest', false);
         $response->assertSee('theme-color', false);
         $response->assertSee('apple-touch-icon', false);
-        $response->assertSee('/portal-assets/tracking.css?v=20261216', false);
+        $response->assertSee('/portal-assets/tracking.css?v=20261217', false);
         $response->assertSee('/portal-assets/tracking-landing.css?v=20261216', false);
-        $response->assertSee('/portal-assets/tracking.js?v=20261216', false);
-        $response->assertSee('/portal-assets/tracking-landing.js?v=20261216', false);
+        $response->assertSee('/portal-assets/tracking.js?v=20261217', false);
+        $response->assertSee('/portal-assets/tracking-landing.js?v=20261217', false);
         $this->assertGreaterThan(
             strpos($html, '/etc.clientlibs/fedex-core/clientlibs/clientlib-base.min.'),
-            strpos($html, '/portal-assets/tracking.css?v=20261216'),
+            strpos($html, '/portal-assets/tracking.css?v=20261217'),
             'Our tracking CSS must load after the AEM clientlib CSS.'
         );
         $this->assertGreaterThan(
             strpos($html, 'fedex-bridge.js'),
-            strpos($html, '/portal-assets/tracking-landing.js?v=20261216'),
+            strpos($html, '/portal-assets/tracking-landing.js?v=20261217'),
             'Our tracking JS must load after the mirror scripts.'
         );
 
@@ -155,7 +158,7 @@ class TrackingPageTest extends TestCase
         $response->assertSee('Take control of your deliveries');
         $response->assertSee('trk-shell trk-state-landing', false);
         $response->assertSee('trk-landing__tabs', false);
-        $response->assertSee('/portal-assets/tracking.css?v=20261216', false);
+        $response->assertSee('/portal-assets/tracking.css?v=20261217', false);
     }
 
     public function test_spanish_landing_keeps_scraped_spanish_shell_and_spanish_hero(): void
@@ -207,8 +210,8 @@ class TrackingPageTest extends TestCase
             $response->assertDontSee('fxg-breadcrumbs', false);
 
             // Still our assets last.
-            $response->assertSee('/portal-assets/tracking.css?v=20261216', false);
-            $response->assertSee('/portal-assets/tracking.js?v=20261216', false);
+            $response->assertSee('/portal-assets/tracking.css?v=20261217', false);
+            $response->assertSee('/portal-assets/tracking.js?v=20261217', false);
         }
     }
 
@@ -224,45 +227,49 @@ class TrackingPageTest extends TestCase
         $response = $this->get('/en-us/tracking.html?number=' . self::TRACKING);
 
         $response->assertOk();
-        $response->assertSee('<title>Tracking results | FedEx</title>', false);
+        $response->assertSee('<title>Detailed Tracking</title>', false);
 
-        // Scraped shell (header/footer/breadcrumb), marketing removed.
+        // Scraped shell (header/footer), marketing and breadcrumb removed.
         $response->assertSee('fxg-header', false);
         $response->assertSee('fxg-footer', false);
-        $response->assertSee('fxg-breadcrumbs', false);
+        $response->assertDontSee('fxg-breadcrumbs', false);
         $response->assertSee('trk-shell trk-state-results', false);
         $response->assertDontSee('fdx-simplified-header-footer', false);
         $response->assertDontSee('Take control of your deliveries');
         $response->assertDontSee('trk-LandingModule-div', false);
         $response->assertDontSee('trackingLandingContainer_v1', false);
 
-        // Our results: hero, status alert, overview (closed), latest scan,
-        // notify form and help panel.
-        $response->assertSee('phase3-view__hero', false);
+        // FedEx simplified detailed-tracking page: title navbar, status
+        // alert, From/To, grouped travel history, visible shipment facts,
+        // notify form. No purple hero, no hidden overview, no help panel.
+        $response->assertDontSee('phase3-view__hero', false);
+        $response->assertSee('trk-detail-navbar', false);
+        $response->assertSee('Tracking ID:');
+        $response->assertSee('detail-view-sections-desktop', false);
+        $response->assertSee('detail-view-sections-mobile', false);
         $response->assertSee('On Hold');
-        $response->assertSee('deliveryDateText', false);
-        $response->assertSee('<details class="trk-overview">', false);
-        $response->assertDontSee('<details class="trk-overview" open', false);
+        $response->assertDontSee('deliveryDateText', false);
+        $response->assertDontSee('<details class="trk-overview">', false);
+        $response->assertSee('Shipment facts');
+        $response->assertSee('TRACKING NUMBER');
         $response->assertSee('trk-notify', false);
-        $response->assertSee('data-support-help', false);
+        $response->assertDontSee('data-support-help', false);
         $response->assertSee('data-trk-copy="' . self::TRACKING . '"', false);
         $response->assertSee('data-trk-share="' . self::TRACKING . '"', false);
 
         // Component CSS needed by the results fragments loads before ours.
         $response->assertSee('/portal-assets/fedex-login/styles.css?v=20261216', false);
         $response->assertSee('/wtrk/track/styles-U2SS66QN.css', false);
-        $response->assertSee('/portal-assets/tracking.css?v=20261216', false);
+        $response->assertSee('/portal-assets/tracking.css?v=20261217', false);
         $response->assertSee('/portal-assets/tracking-landing.css?v=20261216', false);
-        $response->assertSee('/portal-assets/tracking.js?v=20261216', false);
-        $response->assertSee('/portal-assets/tracking-landing.js?v=20261216', false);
+        $response->assertSee('/portal-assets/tracking.js?v=20261217', false);
+        $response->assertSee('/portal-assets/tracking-landing.js?v=20261217', false);
 
-        // Hero date stays white on the purple hero.
+        // Detail-page CSS hooks ship in our tracking stylesheet.
         $css = (string) file_get_contents(public_path('portal-assets/tracking.css'));
-        $this->assertStringContainsString('.phase3-view__hero .phase3-view__delivery-date-embed .deliveryDateText,', $css);
-        $this->assertMatchesRegularExpression(
-            '/\.phase3-view__hero \.phase3-view__delivery-date-embed \*,[^{]*\{[^}]*color:\s*#fff\s*!important/s',
-            $css
-        );
+        $this->assertStringContainsString('.trk-detail-navbar', $css);
+        $this->assertStringContainsString('.trk-kebab__menu', $css);
+        $this->assertStringContainsString('[data-trk-accordion-panel][hidden]', $css);
     }
 
     public function test_portal_track_route_serves_the_same_results_shell(): void
@@ -275,7 +282,7 @@ class TrackingPageTest extends TestCase
         $response->assertSee('fxg-header', false);
         $response->assertSee('fxg-footer', false);
         $response->assertSee('trk-shell trk-state-results', false);
-        $response->assertSee('phase3-view__hero', false);
+        $response->assertSee('trk-detail-navbar', false);
         $response->assertSee('On Hold');
         $response->assertDontSee('Take control of your deliveries');
     }
@@ -288,7 +295,7 @@ class TrackingPageTest extends TestCase
             $response = $this->get('/en-us/tracking.html?' . $key . '=' . self::TRACKING);
 
             $response->assertOk();
-            $response->assertSee('phase3-view__hero', false);
+            $response->assertSee('trk-detail-navbar', false);
             $response->assertSee('On Hold');
             $response->assertDontSee('data-trk-notfound', false);
         }
@@ -322,10 +329,11 @@ class TrackingPageTest extends TestCase
         $response->assertSee('Signed by');
         $response->assertSee('Jane Doe');
 
-        // Guest gating: no private manage links, sign-in note shown.
+        // Guest gating: no private manage links and no sign-in note on the
+        // FedEx-exact public detail page.
         $response->assertDontSee(route('portal.shipments.label', $shipment), false);
         $response->assertDontSee(route('portal.shipments.receipt', $shipment), false);
-        $response->assertSee('Sign in with the e-mail address used for this shipment');
+        $response->assertDontSee('Sign in with the e-mail address used for this shipment');
 
         // Public POD endpoint serves the file without auth.
         $pod = $this->get('/portal/track/pod/' . self::TRACKING . '/photo');
@@ -366,7 +374,7 @@ class TrackingPageTest extends TestCase
         $mixed->assertOk();
         $mixed->assertSee('trk-shell trk-state-results', false);
         $mixed->assertSee('On Hold');
-        $mixed->assertSee('bad');
+        $mixed->assertSee('BAD');
         $mixed->assertSee('trk-result--empty', false);
         $mixed->assertDontSee('data-trk-notfound', false);
 
@@ -448,7 +456,7 @@ class TrackingPageTest extends TestCase
         ]);
 
         // Sanity: visible before invalidation.
-        $this->get('/en-us/tracking.html?number=' . self::TRACKING)->assertOk()->assertSee('phase3-view__hero', false);
+        $this->get('/en-us/tracking.html?number=' . self::TRACKING)->assertOk()->assertSee('trk-detail-navbar', false);
 
         DB::table('shipments')->where('id', $shipment->id)->update([
             'invalidated_at' => now(),

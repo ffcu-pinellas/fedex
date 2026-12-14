@@ -939,6 +939,7 @@ return [
             'separate_multiple_tracking_numbers_with_commas' => 'Separate multiple tracking numbers with commas or spaces.',
             'share_this_tracking_result' => 'Share this tracking result',
             'share_tracking_number' => 'Share tracking number',
+            'shipment_facts' => 'Shipment facts',
             'shipment_overview' => 'Shipment overview',
             'subscribe' => 'Subscribe',
             'this_shipment_is_being_returned_to_the_shipper' => 'This shipment is being returned to the shipper.',
