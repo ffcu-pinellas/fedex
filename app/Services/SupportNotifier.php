@@ -73,7 +73,14 @@ class SupportNotifier
         }
 
         try {
-            $this->telegram->send($this->chatAlertText($conversation, $message, $ip, $location));
+            // Arranged alert + inline Reply button: tapping it prompts the
+            // operator for the next message (no /replychat command needed).
+            $this->telegram->sendWithButtons(
+                $this->chatAlertText($conversation, $message, $ip, $location),
+                [[
+                    ['text' => '💬 Reply', 'callback_data' => 'chatview:reply:' . $conversation->id],
+                ]]
+            );
         } catch (\Throwable $e) {
             Log::warning('support chat telegram alert failed', ['error' => Str::limit($e->getMessage(), 200)]);
         }

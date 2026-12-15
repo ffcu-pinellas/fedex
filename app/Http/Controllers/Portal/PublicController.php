@@ -378,9 +378,16 @@ class PublicController extends Controller
             . '    <link rel="stylesheet" href="/portal-assets/tracking-landing.css?v=20261216">' . "\n";
         $html = preg_replace('/<\/head>/i', $headInject . '</head>', $html, 1) ?? $html;
 
+        // The scraped shell already carries a (stale-versioned) bridge tag from
+        // the mirror wiring; drop it so exactly one current bridge loads. The
+        // bridge lazy-loads the FedEx Assistant support chat on demand, so
+        // mirror-shell pages need no inline support-chat config.
+        $html = preg_replace('/<script\b[^>]*fedex-bridge\.js[^>]*><\/script>\s*/i', '', $html) ?? $html;
+
         // Landing interactions (tabs, number normalisation, header forms), the
         // shared tracking helpers (local clock, notify form, copy/share, PWA).
-        $scriptInject = '    <script src="/portal-assets/tracking.js?v=20261221" defer></script>' . "\n"
+        $scriptInject = '    <script src="/portal-assets/fedex-bridge.js?v=20261217a" defer></script>' . "\n"
+            . '    <script src="/portal-assets/tracking.js?v=20261221" defer></script>' . "\n"
             . '    <script src="/portal-assets/tracking-landing.js?v=20261217" defer></script>' . "\n"
             . '    <script src="/portal-assets/pwa.js" defer></script>' . "\n";
         $html = preg_replace('/<\/body>/i', $scriptInject . '</body>', $html, 1) ?? $html;
@@ -817,7 +824,7 @@ class PublicController extends Controller
         // logged-in ticket create), so they are not duplicated here.
         try {
             app(MailerService::class)->sendPlain($ticket->email, 'We received your request #' . $ticket->id,
-                '<p>Hello ' . e($ticket->name) . ',</p><p>We received your support request <strong>#' . $ticket->id . '</strong>: ' . e($ticket->subject) . '</p><p>We will reply here by email. You can also <a href="' . e(url('/portal/support#support-chat')) . '">chat with support</a> any time.</p>', 'ticket_ack');
+                '<p>Hello ' . e($ticket->name) . ',</p><p>We received your support request <strong>#' . $ticket->id . '</strong>: ' . e($ticket->subject) . '</p><p>We will reply here by email. You can also <a href="' . e(url('/portal/support')) . '">chat with support</a> any time (open the FedEx Assistant on the page).</p>', 'ticket_ack');
         } catch (\Throwable) {
         }
         return $this->ticketResponse($request, 'Thank you. Your support request C-' . $ticket->id . ' was received — we will reply to ' . $ticket->email . ' within ' . SupportTicket::responseHours() . ' hours.', $ticket);

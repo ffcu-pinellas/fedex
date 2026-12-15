@@ -458,6 +458,40 @@ class AddressValidationTest extends TestCase
         $this->assertStringContainsString('.addr-check-apply', $portalCss);
     }
 
+    public function test_support_chat_lives_in_assistant_not_page_card(): void
+    {
+        $this->censusVerified();
+
+        // Support page: no in-page chat card anymore; chat opens in the
+        // FedEx Assistant panel via the open-chat buttons.
+        $support = $this->get(route('portal.support.page'))->assertOk()->getContent();
+        $this->assertStringNotContainsString('support-chat-card', $support);
+        $this->assertStringContainsString('data-support-chat-open', $support);
+
+        // Tracking is the scraped mirror shell: it carries only the bridge,
+        // which lazy-loads the assistant chat assets on demand (no inline
+        // support-chat config). Guest shipping is a Blade page and carries
+        // the inline config + chat assets.
+        $track = $this->get(route('portal.track.page'))->assertOk()->getContent();
+        $this->assertStringContainsString('fedex-bridge.js?v=20261217a', $track);
+        $this->assertStringNotContainsString('support-chat-config', $track);
+
+        $guest = $this->get(route('portal.ship.guest.create'))->assertOk()->getContent();
+        $this->assertStringContainsString('support-chat-config', $guest);
+        $this->assertStringContainsString('fedex-bridge.js', $guest);
+        $this->assertStringContainsString('support-chat.js', $guest);
+
+        // Static mirror pages (bridge only) lazy-load the chat assets on demand.
+        $bridge = file_get_contents(public_path('portal-assets/fedex-bridge.js'));
+        $this->assertStringContainsString('/portal/support/chat/config', $bridge);
+        $this->assertStringContainsString('loadSupportChatAssets', $bridge);
+
+        // Picking a suggestion auto-runs that party's address check.
+        $ac = file_get_contents(public_path('portal-assets/address-autocomplete.js'));
+        $this->assertStringContainsString('[data-address-check="', $ac);
+        $this->assertStringContainsString('checkBtn.click()', $ac);
+    }
+
     public function test_guest_and_user_forms_wire_real_check_and_autocomplete(): void
     {
         $this->censusVerified();

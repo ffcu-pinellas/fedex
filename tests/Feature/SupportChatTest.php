@@ -218,27 +218,30 @@ class SupportChatTest extends TestCase
     // 1. Support lookup failure: inline contact form + assets
     // ------------------------------------------------------------------
 
-    public function test_support_page_renders_chat_widget_and_lookup_failure_contact_form_wiring(): void
+    public function test_support_page_opens_assistant_chat_and_keeps_lookup_failure_contact_form_wiring(): void
     {
         $guest = $this->get('/portal/support');
+
+        // Bot-only support: no in-page chat card; the Assistant panel (loaded
+        // via the bridge/config on this layout) hosts the chat instead. The
+        // lookup-failure inline contact form wiring stays on the page.
         $guest->assertOk()
-            ->assertSee('id="support-chat"', false)
-            ->assertSee('data-support-chat', false)
-            ->assertSee('data-chat-messages', false)
-            ->assertSee('data-chat-form', false)
-            ->assertSee('Chat with support')
-            ->assertSee("You're chatting with FedEx support — we usually reply within 24 hours.")
+            ->assertDontSee('id="support-chat"', false)
+            ->assertDontSee('support-chat-card', false)
+            ->assertSee('data-support-chat-open', false)
             ->assertSee('/portal-assets/support-chat.js', false)
             ->assertSee('/portal-assets/support-chat.css', false)
-            ->assertSee('data-support-chat-open', false)
             ->assertSee('support-lookup-result', false)
             ->assertSee('showInlineContact', false)
             ->assertSee('Send us a message')
             ->assertSee('name="website"', false);
 
-        // The JS asset wires lookup failure → contact form and polls every ~4s.
+        // The JS asset wires lookup failure → contact form and polls every ~4s,
+        // and renders the Assistant chat panel copy.
         $js = (string) file_get_contents(public_path('portal-assets/support-chat.js'));
         $this->assertStringContainsString('showContactForm', $js);
+        $this->assertStringContainsString('Chat with support', $js);
+        $this->assertStringContainsString('usually reply within', $js);
         $this->assertStringContainsString('showInlineContact', (string) file_get_contents(resource_path('views/public/support.blade.php')));
         $this->assertStringContainsString('POLL_MS = 4000', $js);
         $this->assertStringContainsString('fedex_support_chat', $js);
@@ -276,8 +279,7 @@ class SupportChatTest extends TestCase
             ->assertSee('Send us a message')
             ->assertSee('name="name" value="Casey Customer"', false)
             ->assertSee('name="email" value="casey.customer@example.test"', false)
-            ->assertSee('Chat with support')
-            ->assertSee('data-support-chat', false)
+            ->assertSee('data-support-chat-open', false)
             ->assertDontSee('name="website"', false);
     }
 
@@ -697,6 +699,86 @@ class SupportChatTest extends TestCase
         foreach (['/chats', '/chat <id>', '/replychat', '/chatreply', '/invalidate', '/void', '/restore', 'Support chat', 'Invalidating shipments'] as $needle) {
             $this->assertStringContainsString($needle, $help, 'help must mention ' . $needle);
         }
+    }
+
+    public function test_telegram_support_alert_reply_button_prompt_flow(): void
+    {
+        $this->configureBot();
+        $conversation = $this->seedConversation([
+            'guest_name' => 'Scott Ronkle',
+            'guest_email' => 'kalyn.mickle@yahoo.com',
+            'subject' => 'Hi',
+        ]);
+        $this->admin();
+
+        // Incoming customer message → arranged Telegram alert with a Reply button.
+        $this->postJson('/portal/support/chat/send', [
+            'message' => 'Hi',
+            'token' => $conversation->token,
+            'name' => 'Scott Ronkle',
+            'email' => 'kalyn.mickle@yahoo.com',
+        ])->assertOk();
+
+        $alert = collect($this->sentTexts())->first(fn ($t) => str_contains($t, '💬 New support message'));
+        $this->assertNotNull($alert);
+        foreach ([
+            '💬 New support message — CHAT-' . $conversation->id,
+            'Customer: Scott Ronkle <kalyn.mickle@yahoo.com>',
+            'Subject: Hi',
+            'Message: Hi',
+            'IP:',
+            'Location:',
+            'Admin: http://localhost/portal/admin/support-chat/' . $conversation->id,
+            'Reply from Telegram: /replychat ' . $conversation->id . ' <message>',
+        ] as $needle) {
+            $this->assertStringContainsString($needle, $alert);
+        }
+
+        $callbacks = [];
+        foreach ($this->inlineKeyboardFromLastSend() ?? [] as $row) {
+            foreach ($row as $button) {
+                $callbacks[] = $button['callback_data'] ?? '';
+                if (($button['callback_data'] ?? '') === 'chatview:reply:' . $conversation->id) {
+                    $this->assertSame('💬 Reply', $button['text'] ?? '');
+                }
+            }
+        }
+        $this->assertContains('chatview:reply:' . $conversation->id, $callbacks, 'alert must carry an inline Reply button');
+
+        // Tapping Reply prompts for the next message — no command to type.
+        $this->postUpdate($this->callbackUpdate(6201, 'chatview:reply:' . $conversation->id))->assertOk();
+        $prompt = collect($this->sentTexts())->first(fn ($t) => str_contains($t, 'Type your reply now'));
+        $this->assertNotNull($prompt, 'Reply button must prompt for the reply text');
+        $this->assertStringContainsString('/replychat ' . $conversation->id, $prompt);
+
+        // The next plain message becomes the staff reply.
+        $this->postUpdate($this->messageUpdate(6202, 'Hello Scott, we are on it.'))->assertOk();
+        $this->assertDatabaseHas('telegram_updates', ['update_id' => 6202, 'handler' => 'message:chat_reply_prompt']);
+        $reply = SupportMessage::where('sender_type', 'admin')->latest('id')->first();
+        $this->assertNotNull($reply);
+        $this->assertSame('Hello Scott, we are on it.', $reply->body);
+        $confirm = collect($this->sentTexts())->first(fn ($t) => str_contains($t, 'Reply sent to Scott Ronkle'));
+        $this->assertNotNull($confirm);
+
+        // /cancel abandons a fresh prompt; the following plain text sends nothing.
+        $this->postUpdate($this->callbackUpdate(6203, 'chatview:reply:' . $conversation->id))->assertOk();
+        $this->postUpdate($this->messageUpdate(6204, '/cancel'))->assertOk();
+        $this->postUpdate($this->messageUpdate(6205, 'This must not be delivered.'))->assertOk();
+        $this->assertDatabaseMissing('support_messages', ['body' => 'This must not be delivered.']);
+    }
+
+    public function test_support_chat_config_endpoint_for_assistant_lazy_load(): void
+    {
+        $this->getJson('/portal/support/chat/config')
+            ->assertOk()
+            ->assertJsonStructure([
+                'endpoints' => ['state', 'send', 'poll', 'ticket'],
+                'csrf',
+                'token',
+                'responseHours',
+                'i18n' => ['chat', 'contact'],
+            ])
+            ->assertJsonPath('endpoints.state', 'http://localhost/portal/support/chat/state');
     }
 
     // ------------------------------------------------------------------

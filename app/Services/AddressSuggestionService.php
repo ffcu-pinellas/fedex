@@ -190,6 +190,9 @@ class AddressSuggestionService
                     }
                     $a = is_array($row['address'] ?? null) ? $row['address'] : [];
                     $street = trim(trim((string) ($a['house_number'] ?? '')) . ' ' . trim((string) ($a['road'] ?? '')));
+                    if ($street === '') {
+                        continue; // a match with no street can never pass address verification
+                    }
                     $city = (string) ($a['city'] ?? $a['town'] ?? $a['village'] ?? $a['hamlet'] ?? $a['county'] ?? '');
                     $stateRaw = (string) ($a['state'] ?? '');
                     $state = self::STATE_BY_NAME[strtolower($stateRaw)] ?? strtoupper($stateRaw);
@@ -201,8 +204,18 @@ class AddressSuggestionService
                         'postal' => (string) ($a['postcode'] ?? ''),
                         'country' => 'US',
                         'source' => 'map',
+                        '_has_number' => trim((string) ($a['house_number'] ?? '')) !== '',
                     ];
                 }
+
+                // Full street addresses (with a house number + ZIP) first: they are
+                // the suggestions that can actually pass Census verification.
+                usort($out, fn (array $x, array $y) => (($y['_has_number'] ?? false) <=> ($x['_has_number'] ?? false))
+                    ?: ((($y['postal'] ?? '') !== '') <=> (($x['postal'] ?? '') !== '')));
+                foreach ($out as &$item) {
+                    unset($item['_has_number']);
+                }
+                unset($item);
 
                 return $out;
             } catch (\Throwable $e) {

@@ -143,6 +143,8 @@
 
 
 <script src="/portal-assets/portal.js?v=20261214b" defer></script>
+<script src="/portal-assets/fedex-bridge.js?v=20261217a" defer></script>
+@include('layouts.partials.support-chat-assets')
 <script src="/portal-assets/pwa.js" defer></script>
 @stack('scripts')
 <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});}</script>

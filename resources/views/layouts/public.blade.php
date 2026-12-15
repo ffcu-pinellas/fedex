@@ -39,7 +39,7 @@
 @include('layouts.partials.fedex-footer')
 @include('layouts.partials.fedex-footer-bottom')
 @include('layouts.partials.language-switcher')
-<script src="/portal-assets/fedex-bridge.js?v=20261216b" defer></script>
+<script src="/portal-assets/fedex-bridge.js?v=20261217a" defer></script>
 <script src="/portal-assets/portal.js?v=20261214b" defer></script>
 @php
   // Two-way support chat bootstrap: identity, endpoints, promise hours and copy

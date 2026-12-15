@@ -436,6 +436,12 @@ class TelegramWebhookController extends Controller
             return 'message:shipment_prompt';
         }
 
+        // An active support-chat reply prompt (from an inline Reply button)
+        // owns the next plain message: it becomes the staff reply.
+        if ($this->handleChatReplyPromptText($message, $chatId, $actor, $text)) {
+            return 'message:chat_reply_prompt';
+        }
+
         // Plain "approve 12" / "reject 12 reason" in the chat (no slash needed).
         if ($this->handlePlainApproval($text, $chatId, $actor)) {
             return 'message:plain_approval';
@@ -2164,13 +2170,8 @@ class TelegramWebhookController extends Controller
 
                 return;
             }
-            $this->telegram->answerCallback($callbackId, 'Send /replychat ' . $conversation->id . ' <your reply>');
-            $this->telegram->send(
-                "✍️ Reply to support chat #{$conversation->id} ({$conversation->customerName()}).\n"
-                . "Send: /replychat {$conversation->id} <your message>\n"
-                . "Example: /replychat {$conversation->id} We are checking this now.",
-                $chatId
-            );
+            $this->telegram->answerCallback($callbackId, 'Type your reply now — no command needed.');
+            $this->promptChatReply($conversation, $chatId, $actor);
 
             return;
         }
@@ -2184,6 +2185,90 @@ class TelegramWebhookController extends Controller
         }
         $this->telegram->answerCallback($callbackId, 'Support chat #' . $conversation->id);
         $this->sendChatThread($conversation, $chatId);
+    }
+
+    // ------------------------------------------------------------------
+    // Support-chat reply prompt (inline Reply button → type the reply)
+    // ------------------------------------------------------------------
+
+    private function chatReplyPromptKey(string $chatId, string $actor): string
+    {
+        return 'telegram_chat_reply_prompt:' . $chatId . ':' . md5($actor);
+    }
+
+    private function chatReplyPromptState(string $chatId, string $actor): ?array
+    {
+        try {
+            $state = Cache::get($this->chatReplyPromptKey($chatId, $actor));
+        } catch (Throwable) {
+            return null;
+        }
+
+        return is_array($state) && isset($state['conversation_id']) ? $state : null;
+    }
+
+    private function forgetChatReplyPrompt(string $chatId, string $actor): void
+    {
+        try {
+            Cache::forget($this->chatReplyPromptKey($chatId, $actor));
+        } catch (Throwable) {
+            // cache failures must never break the webhook.
+        }
+    }
+
+    /** Ask for the next message and remember it should become a staff chat reply. */
+    private function promptChatReply(SupportConversation $conversation, string $chatId, string $actor): void
+    {
+        $messageId = $this->telegram->send(
+            "✍️ <b>Reply to support chat #{$conversation->id} ({$conversation->reference()}) — " . e($conversation->customerName()) . "</b>\n"
+            . "Type your reply now — just send it as your next message, no command needed.\n"
+            . "Or send: /replychat {$conversation->id} <your message>\n"
+            . 'Send /cancel to stop.',
+            $chatId
+        );
+        try {
+            Cache::put($this->chatReplyPromptKey($chatId, $actor), [
+                'conversation_id' => (int) $conversation->id,
+                'prompt_message_id' => $messageId ? (int) $messageId : 0,
+            ], now()->addMinutes(self::PROMPT_TTL_MINUTES));
+        } catch (Throwable $e) {
+            Log::warning('telegram chat reply prompt cache write failed', ['error' => $this->telegram->redact($e->getMessage())]);
+        }
+    }
+
+    /** Capture a plain-text message for an active chat-reply prompt as the staff reply. */
+    private function handleChatReplyPromptText(array $message, string $chatId, string $actor, string $text): bool
+    {
+        $state = $this->chatReplyPromptState($chatId, $actor);
+        if ($state === null || str_starts_with(trim($text), '/')) {
+            return false;
+        }
+        if (!$this->isPromptReply($message, $state)) {
+            return false;
+        }
+        $reply = trim($text);
+        if ($reply === '') {
+            return false;
+        }
+
+        $conversation = SupportConversation::find((int) $state['conversation_id']);
+        $this->forgetChatReplyPrompt($chatId, $actor);
+        if (!$conversation) {
+            $this->telegram->send('That support chat is no longer available, so I dropped the prompt. Send /chats to see recent chats.', $chatId);
+
+            return true;
+        }
+
+        app(SupportChatService::class)->adminReply($conversation, $reply, null, true);
+        $conversation->refresh();
+
+        $this->telegram->send(
+            "✅ Reply sent to " . e($conversation->customerName()) . " on support chat #{$conversation->id} ({$conversation->reference()}).\n"
+            . 'They will see it in the FedEx Assistant chat and by email. Status: ' . $conversation->statusLabel() . '.',
+            $chatId
+        );
+
+        return true;
     }
 
     /** Send one support conversation + inline Reply/Refresh buttons to Telegram. */
@@ -3389,12 +3474,16 @@ class TelegramWebhookController extends Controller
         if ($cancelledPrompt) {
             $this->forgetShipmentPrompt($chatId, $actor);
         }
+        $cancelledChatReply = $this->chatReplyPromptState($chatId, $actor) !== null;
+        if ($cancelledChatReply) {
+            $this->forgetChatReplyPrompt($chatId, $actor);
+        }
         $cancelledPin = $this->mfaPinPromptState($chatId, $actor) !== null;
         if ($cancelledPin) {
             $this->forgetMfaPinPrompt($chatId, $actor);
         }
         if ($this->wizardStateFor($chatId, $actor) === null) {
-            return ($cancelledPrompt || $cancelledPin) ? '❌ Cancelled — nothing was posted.' : 'Nothing to cancel.';
+            return ($cancelledPrompt || $cancelledPin || $cancelledChatReply) ? '❌ Cancelled — nothing was posted.' : 'Nothing to cancel.';
         }
         $this->forgetWizardState($chatId, $actor);
 

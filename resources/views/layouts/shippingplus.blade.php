@@ -171,6 +171,8 @@
 
 <script src="/portal-assets/guest-shipping.js?v=20261215a" defer></script>
 <script src="/portal-assets/address-autocomplete.js?v=20261215b" defer></script>
+<script src="/portal-assets/fedex-bridge.js?v=20261217a" defer></script>
+@include('layouts.partials.support-chat-assets')
 @php
   $pwaI18n = [
     'install' => __('ship.pwa.install'), 'install_title' => __('ship.pwa.install_title'), 'install_copy' => __('ship.pwa.install_copy'),

@@ -205,16 +205,57 @@
   }
 
   // "Talk to support" (and any free-text message that is not track/rates/location)
-  // opens the real persistent support chat: support-chat.js swaps this panel into
-  // the two-way conversation instead of a canned reply. A typed message is carried
-  // over into the chat composer so the visitor can send it to the support team.
+  // opens the real persistent support chat INSIDE this FedEx Assistant panel:
+  // support-chat.js swaps the panel into the two-way conversation instead of a
+  // canned reply. Pages that load only this bridge (static mirror pages) lazy-
+  // load support-chat.js + its config here, so the chat always happens in the
+  // bot — never by sending the visitor off to a separate support page.
+  var supportChatLoading = false;
+  var supportChatPending = '';
+  function loadSupportChatAssets(done) {
+    if (supportChatLoading) { return; }
+    supportChatLoading = true;
+    fetch('/portal/support/chat/config', { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (cfg) {
+        if (!document.getElementById('support-chat-config')) {
+          var s = document.createElement('script');
+          s.type = 'application/json';
+          s.id = 'support-chat-config';
+          s.textContent = JSON.stringify(cfg);
+          document.body.appendChild(s);
+        }
+        if (!document.querySelector('link[href*="support-chat.css"]')) {
+          var l = document.createElement('link');
+          l.rel = 'stylesheet';
+          l.href = '/portal-assets/support-chat.css?v=20261214a';
+          document.head.appendChild(l);
+        }
+        var sc = document.createElement('script');
+        sc.src = '/portal-assets/support-chat.js?v=20261214a';
+        sc.onload = function () { supportChatLoading = false; done(true); };
+        sc.onerror = function () { supportChatLoading = false; done(false); };
+        document.body.appendChild(sc);
+      })
+      .catch(function () { supportChatLoading = false; done(false); });
+  }
   function openSupportChat(prefill) {
     if (window.FedexSupportChat && typeof window.FedexSupportChat.open === 'function') {
       window.FedexSupportChat.open(prefill || '');
       return true;
     }
-    addMsg('Chat with our support team on the <a href="/portal/support#support-chat">Support page</a>.', 'bot');
-    return false;
+    supportChatPending = prefill || '';
+    if (!supportChatLoading) {
+      addMsg('Opening support chat\u2026', 'bot');
+      loadSupportChatAssets(function (ok) {
+        if (ok && window.FedexSupportChat && typeof window.FedexSupportChat.open === 'function') {
+          window.FedexSupportChat.open(supportChatPending || '');
+        } else {
+          addMsg('Chat with our support team on the <a href="/portal/support">Support page</a>.', 'bot');
+        }
+      });
+    }
+    return true;
   }
 
   function quickReplies() {

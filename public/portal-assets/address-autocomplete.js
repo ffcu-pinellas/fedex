@@ -250,6 +250,19 @@
       input.dispatchEvent(new Event('input', { bubbles: true }));
       input.dispatchEvent(new Event('change', { bubbles: true }));
     }
+    // Immediately run that party's real address check (when the form has one)
+    // so the user sees Verified — with a one-click "Use verified address" —
+    // or an honest unverified/unavailable note right away, instead of only
+    // discovering it at submit time. Manual entry is never blocked.
+    var group = input.getAttribute('data-group') || 'sender';
+    if (group === 'sender' || group === 'recipient') {
+      var step = group === 'sender' ? '1' : '2';
+      var form = formOf(input);
+      var checkBtn = form.querySelector('[data-address-check="' + step + '"]');
+      if (checkBtn) {
+        setTimeout(function () { checkBtn.click(); }, 60);
+      }
+    }
   }
 
   function fetchSuggestions(input, state) {

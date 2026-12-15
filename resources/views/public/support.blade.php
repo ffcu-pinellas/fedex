@@ -64,7 +64,9 @@
   <div id="support-lookup-result" style="margin-top:16px"></div>
 </div>
 
-@include('public.partials.support-chat')
+{{-- Support chat lives in the FedEx Assistant panel (floating bot), not as an
+     in-page card. Use the "Chat with support" buttons on this page or the
+     assistant button to open it. --}}
 
 <div class="card support-faq-card" style="max-width:960px;margin:0 auto 20px">
   <div class="support-faq-head">
@@ -197,7 +199,8 @@
     fallback.style.marginTop = '12px';
     var a = document.createElement('a');
     a.className = 'btn';
-    a.href = '/portal/support#support-chat';
+    a.href = '/portal/support';
+    a.setAttribute('data-support-chat-open', '1');
     a.textContent = msgContact;
     fallback.appendChild(a);
     host.appendChild(fallback);

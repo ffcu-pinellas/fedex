@@ -23,6 +23,31 @@ class SupportChatController extends Controller
 {
     public function __construct(private SupportChatService $chat) {}
 
+    /**
+     * Bootstrap config for support-chat.js on pages that do not server-render
+     * the #support-chat-config block (static mirror pages load it lazily via
+     * the FedEx Assistant bridge). Same payload the public layout embeds.
+     */
+    public function config(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        return response()->json([
+            'user' => $user ? ['name' => $user->name, 'email' => $user->email] : null,
+            'responseHours' => SupportTicket::responseHours(),
+            'tracking' => mb_substr((string) ($request->query('tracking') ?: $request->query('number') ?: ''), 0, 40),
+            'endpoints' => [
+                'state' => url('/portal/support/chat/state'),
+                'send' => url('/portal/support/chat/send'),
+                'poll' => url('/portal/support/chat/poll'),
+                'ticket' => url('/portal/support/ticket'),
+            ],
+            'csrf' => csrf_token(),
+            'token' => (string) (session('support_chat_token') ?: ''),
+            'i18n' => ['chat' => trans('support.chat'), 'contact' => trans('support.contact')],
+        ])->header('Cache-Control', 'no-store');
+    }
+
     public function state(Request $request): JsonResponse
     {
         $state = $this->chat->state($request, $this->token($request));
