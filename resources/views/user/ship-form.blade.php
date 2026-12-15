@@ -892,7 +892,7 @@
         if (ok && res.standardized) {
           var apply = document.createElement('button');
           apply.type = 'button';
-          apply.className = 'btn light sm';
+          apply.className = 'btn light sm addr-check-apply';
           apply.setAttribute('data-apply-standardized', '1');
           apply.textContent = 'Use verified address';
           apply.addEventListener('click', function () {
@@ -1055,4 +1055,4 @@
   showStep(current);
 })();
 </script>
-<script src="/portal-assets/address-autocomplete.js?v=20261215a" defer></script>
+<script src="/portal-assets/address-autocomplete.js?v=20261215b" defer></script>

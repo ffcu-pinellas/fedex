@@ -325,6 +325,9 @@ guest-shipping-step[hidden] { display: none; }
 .guest-address-check__result { flex: 1 1 100%; font-size: 0.8125rem; font-weight: 700; color: #00674f; }
 .guest-address-check__result:empty { display: none; }
 .guest-address-check__result.is-error { color: var(--guest-error); }
+.guest-address-check__apply { align-items: center; background: #fff; border: 1.5px solid #4d148c; border-radius: 999px; color: #4d148c; cursor: pointer; display: inline-flex; font-family: inherit; font-size: 0.8125rem; font-weight: 700; gap: 0.375rem; line-height: 1.2; margin-inline-start: 0.5rem; min-height: 2rem; padding: 0.375rem 1rem; transition: background-color .15s ease, color .15s ease; }
+.guest-address-check__apply:hover, .guest-address-check__apply:focus-visible { background: #4d148c; color: #fff; }
+.guest-address-check__apply:active { background: #2b0b59; border-color: #2b0b59; color: #fff; }
 
 /* File upload (package photo) */
 .guest-upload-wrap { margin-block-start: 0.25rem; }

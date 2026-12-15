@@ -405,6 +405,38 @@ class AddressValidationTest extends TestCase
 
     // ------------------------------------------------------------------ wiring regression
 
+    public function test_guest_store_not_rate_limited_after_repeated_submissions(): void
+    {
+        // Regression: the old throttle:6,1 on the guest store returned a raw
+        // "429 Too Many Requests" page while testing the form repeatedly.
+        $this->censusVerified();
+
+        for ($i = 0; $i < 8; $i++) {
+            $this->post(route('portal.ship.guest.store'), $this->guestPayload())
+                ->assertRedirect();
+        }
+        $this->assertSame(8, Shipment::whereNull('user_id')->count());
+    }
+
+    public function test_autocomplete_is_google_style_dropdown_and_apply_button_is_styled(): void
+    {
+        $js = file_get_contents(public_path('portal-assets/address-autocomplete.js'));
+        $this->assertStringContainsString('addr-ac-dropdown', $js);
+        $this->assertStringContainsString('ArrowDown', $js);
+        $this->assertStringContainsString('ArrowUp', $js);
+        $this->assertStringContainsString('AbortController', $js);
+        $this->assertStringContainsString('aria-activedescendant', $js);
+        $this->assertStringNotContainsString('ensureDatalist', $js);
+        $this->assertStringNotContainsString("createElement('datalist')", $js);
+
+        $guestCss = file_get_contents(public_path('portal-assets/guest-shipping.css'));
+        $this->assertStringContainsString('.guest-address-check__apply', $guestCss);
+        $this->assertStringContainsString('.guest-address-check__apply:hover', $guestCss);
+
+        $portalCss = file_get_contents(public_path('portal-assets/portal.css'));
+        $this->assertStringContainsString('.addr-check-apply', $portalCss);
+    }
+
     public function test_guest_and_user_forms_wire_real_check_and_autocomplete(): void
     {
         $this->censusVerified();

@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="FedEx">
 <link rel="stylesheet" href="/shippingplus/styles-GTNUB4Q6.css">
-<link rel="stylesheet" href="/portal-assets/guest-shipping.css?v=20261214c">
+<link rel="stylesheet" href="/portal-assets/guest-shipping.css?v=20261215a">
 @stack('styles')
 </head>
 <body class="guest-chrome">
@@ -170,7 +170,7 @@
 </footer>
 
 <script src="/portal-assets/guest-shipping.js?v=20261215a" defer></script>
-<script src="/portal-assets/address-autocomplete.js?v=20261215a" defer></script>
+<script src="/portal-assets/address-autocomplete.js?v=20261215b" defer></script>
 @php
   $pwaI18n = [
     'install' => __('ship.pwa.install'), 'install_title' => __('ship.pwa.install_title'), 'install_copy' => __('ship.pwa.install_copy'),

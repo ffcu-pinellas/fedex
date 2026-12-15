@@ -157,56 +157,60 @@ class AddressSuggestionService
         return array_slice($out, 0, 10);
     }
 
-    /** OpenStreetMap Nominatim street/city suggestions (US-biased, best-effort). */
+    /** OpenStreetMap Nominatim street/city suggestions (US-biased, best-effort, cached 10 min). */
     private static function nominatim(string $q): array
     {
         if (! AddressValidationService::enabled()) {
             return [];
         }
 
-        try {
-            $response = Http::timeout(3)
-                ->connectTimeout(1)
-                ->withHeaders(['User-Agent' => 'FedExPortal/1.0 (+' . url('/') . ')'])
-                ->acceptJson()
-                ->get('https://nominatim.openstreetmap.org/search', [
-                    'q' => $q,
-                    'format' => 'jsonv2',
-                    'addressdetails' => '1',
-                    'limit' => '5',
-                    'countrycodes' => 'us',
-                ]);
-            if (! $response->successful() || ! is_array($response->json())) {
+        $cacheKey = 'addr-nom-v1-' . sha1(strtolower($q));
+
+        return \Illuminate\Support\Facades\Cache::remember($cacheKey, 600, function () use ($q) {
+            try {
+                $response = Http::timeout(3)
+                    ->connectTimeout(1)
+                    ->withHeaders(['User-Agent' => 'FedExPortal/1.0 (+' . url('/') . ')'])
+                    ->acceptJson()
+                    ->get('https://nominatim.openstreetmap.org/search', [
+                        'q' => $q,
+                        'format' => 'jsonv2',
+                        'addressdetails' => '1',
+                        'limit' => '5',
+                        'countrycodes' => 'us',
+                    ]);
+                if (! $response->successful() || ! is_array($response->json())) {
+                    return [];
+                }
+
+                $out = [];
+                foreach ($response->json() as $row) {
+                    if (! is_array($row)) {
+                        continue;
+                    }
+                    $a = is_array($row['address'] ?? null) ? $row['address'] : [];
+                    $street = trim(trim((string) ($a['house_number'] ?? '')) . ' ' . trim((string) ($a['road'] ?? '')));
+                    $city = (string) ($a['city'] ?? $a['town'] ?? $a['village'] ?? $a['hamlet'] ?? $a['county'] ?? '');
+                    $stateRaw = (string) ($a['state'] ?? '');
+                    $state = self::STATE_BY_NAME[strtolower($stateRaw)] ?? strtoupper($stateRaw);
+                    $out[] = [
+                        'address' => $street,
+                        'address2' => '',
+                        'city' => $city,
+                        'state' => $state,
+                        'postal' => (string) ($a['postcode'] ?? ''),
+                        'country' => 'US',
+                        'source' => 'map',
+                    ];
+                }
+
+                return $out;
+            } catch (\Throwable $e) {
+                Log::warning('address suggestions unavailable', ['error' => 'nominatim ' . $e::class]);
+
                 return [];
             }
-
-            $out = [];
-            foreach ($response->json() as $row) {
-                if (! is_array($row)) {
-                    continue;
-                }
-                $a = is_array($row['address'] ?? null) ? $row['address'] : [];
-                $street = trim(trim((string) ($a['house_number'] ?? '')) . ' ' . trim((string) ($a['road'] ?? '')));
-                $city = (string) ($a['city'] ?? $a['town'] ?? $a['village'] ?? $a['hamlet'] ?? $a['county'] ?? '');
-                $stateRaw = (string) ($a['state'] ?? '');
-                $state = self::STATE_BY_NAME[strtolower($stateRaw)] ?? strtoupper($stateRaw);
-                $out[] = [
-                    'address' => $street,
-                    'address2' => '',
-                    'city' => $city,
-                    'state' => $state,
-                    'postal' => (string) ($a['postcode'] ?? ''),
-                    'country' => 'US',
-                    'source' => 'map',
-                ];
-            }
-
-            return $out;
-        } catch (\Throwable $e) {
-            Log::warning('address suggestions unavailable', ['error' => 'nominatim ' . $e::class]);
-
-            return [];
-        }
+        });
     }
 
     private static function label(array $item): string

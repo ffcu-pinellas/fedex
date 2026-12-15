@@ -58,5 +58,5 @@
 <div class="claim-help-wrap">
   @includeIf('partials.support-help', ['context' => 'address_book'])
 </div>
-<script src="/portal-assets/address-autocomplete.js?v=20261215a" defer></script>
+<script src="/portal-assets/address-autocomplete.js?v=20261215b" defer></script>
 @endsection

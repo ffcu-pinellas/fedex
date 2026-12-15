@@ -172,11 +172,11 @@ Route::prefix('portal')->group(function () {
 
     // Guest Ship Manager flow (account-free shipping; gated by guest_shipping setting).
     Route::get('/ship/guest', [GuestShipmentController::class, 'create'])->name('portal.ship.guest.create');
-    Route::post('/ship/guest', [GuestShipmentController::class, 'store'])->middleware('throttle:6,1')->name('portal.ship.guest.store');
+    Route::post('/ship/guest', [GuestShipmentController::class, 'store'])->middleware('throttle:60,5')->name('portal.ship.guest.store');
     Route::get('/api/quote-public', [GuestShipmentController::class, 'quotePublic'])->middleware('throttle:60,1')->name('portal.ship.quote.public');
     // Real US Census address check + autocomplete for the guest form (advisory only, never blocks manual entry).
-    Route::post('/ship/guest/address-check', [AddressValidationController::class, 'guestCheck'])->middleware('throttle:20,1')->name('portal.ship.guest.address-check');
-    Route::get('/ship/guest/address-suggest', [AddressValidationController::class, 'guestSuggest'])->middleware('throttle:60,1')->name('portal.ship.guest.address-suggest');
+    Route::post('/ship/guest/address-check', [AddressValidationController::class, 'guestCheck'])->middleware('throttle:60,1')->name('portal.ship.guest.address-check');
+    Route::get('/ship/guest/address-suggest', [AddressValidationController::class, 'guestSuggest'])->middleware('throttle:300,1')->name('portal.ship.guest.address-suggest');
     Route::get('/ship/guest/confirmation/{shipment}', [GuestShipmentController::class, 'confirmation'])->name('portal.ship.guest.confirmation');
 
     // "Create a shipment" entry point = FedEx's own scraped shipping-tools options
@@ -228,8 +228,8 @@ Route::prefix('portal')->group(function () {
         Route::get('/documents/{document}/download', [DocumentController::class, 'download'])->name('portal.documents.download');
         Route::get('/api/addresses', [AddressController::class, 'search'])->middleware('throttle:60,1')->name('portal.api.addresses');
         // Real US Census address check + autocomplete (advisory only, never blocks manual entry).
-        Route::post('/addresses/check', [AddressValidationController::class, 'check'])->middleware('throttle:30,1')->name('portal.addresses.check');
-        Route::get('/addresses/suggest', [AddressValidationController::class, 'suggest'])->middleware('throttle:60,1')->name('portal.addresses.suggest');
+        Route::post('/addresses/check', [AddressValidationController::class, 'check'])->middleware('throttle:60,1')->name('portal.addresses.check');
+        Route::get('/addresses/suggest', [AddressValidationController::class, 'suggest'])->middleware('throttle:300,1')->name('portal.addresses.suggest');
 
         // Proof-of-delivery photo/signature, served from private storage with an ownership check.
         // Kept outside the role:user group so admins (and the assigned officer) can view POD from

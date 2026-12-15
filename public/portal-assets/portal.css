@@ -159,6 +159,7 @@ code{font-size:12.5px;overflow-wrap:anywhere}
 .btn.ghost{background:transparent;color:var(--purple);border:1px solid transparent}
 .btn.ghost:hover{background:var(--purple-light)}
 .btn.sm{padding:7px 13px;font-size:12.5px;min-height:34px}
+.addr-check-apply{margin-left:8px}
 .btn.block{width:100%}
 .btn:disabled,.btn[aria-disabled="true"]{opacity:.55;cursor:not-allowed}
 .btn-group{display:flex;gap:8px;flex-wrap:wrap}

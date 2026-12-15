@@ -19,7 +19,7 @@
 <link rel="stylesheet" href="/etc.clientlibs/fedex-core/clientlibs/clientlib-base.min.81173de555f45f9b186c5af14b5e3442.css">
 <link rel="stylesheet" href="/etc.clientlibs/fedex-core/clientlibs/clientlib-base-aem.min.9ced7f1ab0330d5b64423b5131368f70.css">
 <link rel="stylesheet" href="/etc.clientlibs/fedex-core/clientlibs/clientlib-dependencies.min.6ef67b4a2125cd92e76e16eabe89393c.css">
-<link rel="stylesheet" href="/portal-assets/portal.css?v=20261214b">
+<link rel="stylesheet" href="/portal-assets/portal.css?v=20261215b">
 <link rel="stylesheet" href="/portal-assets/dashboard.css?v=20261215">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/portal-assets/fedex-logo.png?v=20261214b" type="image/png">
