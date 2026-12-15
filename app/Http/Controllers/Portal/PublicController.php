@@ -386,7 +386,7 @@ class PublicController extends Controller
 
         // Landing interactions (tabs, number normalisation, header forms), the
         // shared tracking helpers (local clock, notify form, copy/share, PWA).
-        $scriptInject = '    <script src="/portal-assets/fedex-bridge.js?v=20261217a" defer></script>' . "\n"
+        $scriptInject = '    <script src="/portal-assets/fedex-bridge.js?v=20261217b" defer></script>' . "\n"
             . '    <script src="/portal-assets/tracking.js?v=20261221" defer></script>' . "\n"
             . '    <script src="/portal-assets/tracking-landing.js?v=20261217" defer></script>' . "\n"
             . '    <script src="/portal-assets/pwa.js" defer></script>' . "\n";

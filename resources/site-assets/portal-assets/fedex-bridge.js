@@ -65,9 +65,137 @@
     }
   }, true);
 
+  /* FedEx fxg-header chrome (track/home mirror pages + public/auth Blade
+   * pages): AEM's own nav JS never initializes here, so replicate its
+   * behavior — mobile hamburger, header search toggle, nav dropdowns. */
+  function fxgNavEl() { return document.querySelector('.fxg-header .fxg-nav') || document.querySelector('.fxg-nav'); }
+  function fxgResetPosition() {
+    document.documentElement.style.position = '';
+    document.body.style.position = '';
+  }
+  function fxgCloseDropdowns() {
+    document.querySelectorAll('.fxg-dropdown__item--open').forEach(function (el) { el.classList.remove('fxg-dropdown__item--open'); });
+    document.querySelectorAll('.fxg-dropdown-js').forEach(function (el) { el.setAttribute('aria-expanded', 'false'); });
+    document.querySelectorAll('.fxg-overlay').forEach(function (el) { el.remove(); });
+    fxgResetPosition();
+  }
+  function fxgShowOverlay() {
+    if (document.querySelector('.fxg-overlay')) { return; }
+    var nav = fxgNavEl();
+    if (!nav || !nav.parentNode) { return; }
+    var overlay = document.createElement('div');
+    overlay.className = 'fxg-overlay';
+    nav.parentNode.insertBefore(overlay, nav.nextSibling);
+  }
+  function fxgSetMenuBtnText(btn, text) {
+    var first = btn && btn.children[0] && btn.children[0].children[0];
+    if (first) { first.textContent = text; }
+  }
+  function fxgCloseMobileMenu() {
+    var btn = document.getElementById('fxg-mobile-menu-btn');
+    var nav = fxgNavEl();
+    if (btn) {
+      btn.classList.remove('is-active');
+      btn.setAttribute('aria-label', btn.getAttribute('data-label-open') || 'Hamburger Menu');
+      fxgSetMenuBtnText(btn, 'Menu');
+    }
+    if (nav) {
+      nav.classList.remove('fxg-nav--mobile-menu-open');
+      nav.classList.remove('fxg-wiki-nav--mobile-menu-open');
+    }
+    fxgResetPosition();
+  }
+  function fxgCloseSearch() {
+    var nav = fxgNavEl();
+    var header = document.querySelector('.fxg-header');
+    if (nav) { nav.classList.remove('fxg-nav--search-open'); }
+    if (header) {
+      header.classList.remove('fxg-header--search-open');
+      header.classList.add('fxg-header--search-close');
+    }
+  }
+  function fxgOpenSearch() {
+    var nav = fxgNavEl();
+    var header = document.querySelector('.fxg-header');
+    fxgCloseDropdowns();
+    if (nav) { nav.classList.add('fxg-nav--search-open'); }
+    if (header) {
+      header.classList.add('fxg-header--search-open');
+      header.classList.remove('fxg-header--search-close');
+    }
+    var field = document.getElementById('fxg-search-text');
+    if (field) { setTimeout(function () { field.focus(); }, 30); }
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' || e.key === 'Esc') {
+      fxgCloseMobileMenu();
+      fxgCloseSearch();
+      fxgCloseDropdowns();
+    }
+  });
+
   document.addEventListener('click', function (e) {
     var t = e.target;
     function closest(sel) { return t.closest ? t.closest(sel) : null; }
+
+    var menuBtn = closest('#fxg-mobile-menu-btn');
+    if (menuBtn) {
+      e.preventDefault(); e.stopPropagation();
+      var navMenu = fxgNavEl();
+      var openingMenu = !!(navMenu && !navMenu.classList.contains('fxg-nav--mobile-menu-open'));
+      if (openingMenu) {
+        fxgCloseDropdowns();
+        fxgShowOverlay();
+        menuBtn.classList.add('is-active');
+        menuBtn.setAttribute('aria-label', menuBtn.getAttribute('data-label-close') || 'Close Menu');
+        fxgSetMenuBtnText(menuBtn, 'Close');
+        navMenu.classList.add('fxg-nav--mobile-menu-open');
+        navMenu.classList.add('fxg-wiki-nav--mobile-menu-open');
+      } else {
+        fxgCloseMobileMenu();
+        fxgCloseDropdowns();
+      }
+      return;
+    }
+
+    var searchCloseBtn = closest('a.fxg-search-close-btn');
+    if (searchCloseBtn) {
+      e.preventDefault(); e.stopPropagation();
+      fxgCloseSearch();
+      return;
+    }
+
+    var searchBtn = closest('.fxg-user-options__search-btn');
+    if (searchBtn) {
+      e.preventDefault(); e.stopPropagation();
+      var navSearch = fxgNavEl();
+      if (navSearch && navSearch.classList.contains('fxg-nav--search-open')) { fxgCloseSearch(); }
+      else { fxgOpenSearch(); }
+      return;
+    }
+
+    var dropdownToggle = closest('.fxg-header .fxg-dropdown-js');
+    if (dropdownToggle) {
+      var dropItem = dropdownToggle.closest ? dropdownToggle.closest('.fxg-dropdown__item, .fxg-user-options__option') : null;
+      var wasOpen = !!(dropItem && dropItem.classList.contains('fxg-dropdown__item--open'));
+      e.preventDefault(); e.stopPropagation();
+      fxgCloseDropdowns();
+      if (dropItem && !wasOpen) {
+        dropItem.classList.add('fxg-dropdown__item--open');
+        dropdownToggle.setAttribute('aria-expanded', 'true');
+        fxgShowOverlay();
+      }
+      return;
+    }
+
+    var overlayHit = closest('.fxg-overlay');
+    if (overlayHit) {
+      e.preventDefault(); e.stopPropagation();
+      fxgCloseDropdowns();
+      fxgCloseMobileMenu();
+      fxgCloseSearch();
+      return;
+    }
 
     var searchIcon = closest('#fxg-search-icon, .js-fxg-search-btn');
     if (searchIcon) {
@@ -232,7 +360,7 @@
           document.head.appendChild(l);
         }
         var sc = document.createElement('script');
-        sc.src = '/portal-assets/support-chat.js?v=20261214a';
+        sc.src = '/portal-assets/support-chat.js?v=20261214b';
         sc.onload = function () { supportChatLoading = false; done(true); };
         sc.onerror = function () { supportChatLoading = false; done(false); };
         document.body.appendChild(sc);
@@ -430,6 +558,11 @@
     if (!greeted) {
       greeted = true;
       addMsg('Hello! I\'m your FedEx Assistant. How can I help you today?', 'bot');
+      var savedChatToken = '';
+      try { savedChatToken = window.localStorage.getItem('fedex_support_chat') || ''; } catch (e) { savedChatToken = ''; }
+      if (savedChatToken) {
+        addMsg('Welcome back — your support conversation is saved. Tap “Talk to support” below to continue it exactly where you left off.', 'bot');
+      }
       quickReplies();
     }
   }

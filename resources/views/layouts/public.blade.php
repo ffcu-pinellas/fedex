@@ -39,7 +39,7 @@
 @include('layouts.partials.fedex-footer')
 @include('layouts.partials.fedex-footer-bottom')
 @include('layouts.partials.language-switcher')
-<script src="/portal-assets/fedex-bridge.js?v=20261217a" defer></script>
+<script src="/portal-assets/fedex-bridge.js?v=20261217b" defer></script>
 <script src="/portal-assets/portal.js?v=20261214b" defer></script>
 @php
   // Two-way support chat bootstrap: identity, endpoints, promise hours and copy
@@ -61,7 +61,7 @@
   ];
 @endphp
 <script type="application/json" id="support-chat-config">{!! json_encode($supportChatConfig, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}</script>
-<script src="/portal-assets/support-chat.js?v=20261214a" defer></script>
+<script src="/portal-assets/support-chat.js?v=20261214b" defer></script>
 @php
   $pwaI18n = [
     'install' => __('ship.pwa.install'), 'install_title' => __('ship.pwa.install_title'), 'install_copy' => __('ship.pwa.install_copy'),
@@ -72,7 +72,7 @@
   ];
 @endphp
 <script type="application/json" id="pwa-i18n">{!! json_encode($pwaI18n, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}</script>
-<script src="/portal-assets/pwa.js?v=20261214a" defer></script>
+<script src="/portal-assets/pwa.js?v=20261214b" defer></script>
 @stack('scripts')
 </body>
 </html>

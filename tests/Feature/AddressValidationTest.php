@@ -473,7 +473,7 @@ class AddressValidationTest extends TestCase
         // support-chat config). Guest shipping is a Blade page and carries
         // the inline config + chat assets.
         $track = $this->get(route('portal.track.page'))->assertOk()->getContent();
-        $this->assertStringContainsString('fedex-bridge.js?v=20261217a', $track);
+        $this->assertStringContainsString('fedex-bridge.js?v=20261217b', $track);
         $this->assertStringNotContainsString('support-chat-config', $track);
 
         $guest = $this->get(route('portal.ship.guest.create'))->assertOk()->getContent();

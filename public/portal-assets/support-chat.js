@@ -21,6 +21,7 @@
   var POLL_MS = 4000;
   var STORE_TOKEN = 'fedex_support_chat';
   var STORE_IDENTITY = 'fedex_support_identity';
+  var STORE_CACHE = 'fedex_support_chat_cache_v1';
 
   function t(path, fallback, vars) {
     var parts = String(path || '').split('.');
@@ -91,6 +92,44 @@
       safeSet(STORE_IDENTITY, JSON.stringify(store.identity));
     }
   }
+
+  /* Conversation cache: the server thread is authoritative, but caching the
+   * last known thread locally means reopening the chat on any page (or after
+   * a reload) instantly shows the same history while state refreshes. */
+  function persistCache() {
+    safeSet(STORE_CACHE, JSON.stringify({
+      token: store.token || '',
+      conversation: store.conversation || null,
+      messages: (store.messages || []).slice(-200),
+      lastId: store.lastId || 0,
+      savedAt: Date.now()
+    }));
+  }
+
+  function clearCache() { safeRemove(STORE_CACHE); }
+
+  function hydrateCache() {
+    var raw = safeGet(STORE_CACHE);
+    if (!raw) { return; }
+    var cached = null;
+    try { cached = JSON.parse(raw); } catch (e) { cached = null; }
+    if (!cached || typeof cached !== 'object') { return; }
+    if (cached.token && !store.token) { store.token = cached.token; }
+    if (cached.token && store.token && cached.token !== store.token) { return; }
+    if (Array.isArray(cached.messages) && cached.messages.length) {
+      store.messages = cached.messages;
+      var last = cached.messages[cached.messages.length - 1];
+      store.lastId = cached.lastId || (last && last.id) || 0;
+    }
+    if (cached.conversation && typeof cached.conversation === 'object') {
+      store.conversation = cached.conversation;
+      if (!store.tracking && cached.conversation.tracking_number) {
+        store.tracking = String(cached.conversation.tracking_number);
+      }
+    }
+  }
+
+  hydrateCache();
 
   /* ------------------------------------------------------------------ */
   /* Transport                                                           */
@@ -302,6 +341,7 @@
 
   function renderAll() {
     store.views.forEach(function (v) { renderView(v); });
+    persistCache();
   }
 
   /* ------------------------------------------------------------------ */
@@ -323,6 +363,10 @@
         // Stale token (deleted conversation / different account): start fresh on next send.
         store.token = '';
         safeRemove(STORE_TOKEN);
+        store.conversation = null;
+        store.messages = [];
+        store.lastId = 0;
+        clearCache();
       }
       if (j.messages && j.messages.length) {
         store.messages = j.messages;

@@ -171,7 +171,7 @@
 
 <script src="/portal-assets/guest-shipping.js?v=20261215a" defer></script>
 <script src="/portal-assets/address-autocomplete.js?v=20261215b" defer></script>
-<script src="/portal-assets/fedex-bridge.js?v=20261217a" defer></script>
+<script src="/portal-assets/fedex-bridge.js?v=20261217b" defer></script>
 @include('layouts.partials.support-chat-assets')
 @php
   $pwaI18n = [
@@ -183,7 +183,7 @@
   ];
 @endphp
 <script type="application/json" id="pwa-i18n">{!! json_encode($pwaI18n, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}</script>
-<script src="/portal-assets/pwa.js?v=20261214a" defer></script>
+<script src="/portal-assets/pwa.js?v=20261214b" defer></script>
 @stack('scripts')
 </body>
 </html>

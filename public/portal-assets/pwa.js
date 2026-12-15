@@ -1,7 +1,8 @@
 /* FedEx installable mobile website (C8) — vanilla ES5, no dependencies.
  *
  *  - registers /sw.js (offline shell + last-known tracking status)
- *  - beforeinstallprompt → dismissible "Install app" banner / guest-header button
+ *  - beforeinstallprompt → captured; triggered by the guest-header button
+ *    and by the scraped FedEx smart banner's VIEW button (UI unchanged)
  *  - online/offline banner
  *  - remembers the last tracking number/status from /portal/track in
  *    localStorage so /offline can say "Last known status: …" when offline
@@ -23,7 +24,6 @@
   var DISMISS_KEY = 'fedex:pwa-install-dismissed';
   var DISMISS_DAYS = 14;
   var deferredPrompt = null;
-  var installBanner = null;
   var connBanner = null;
   var onlineToastTimer = null;
 
@@ -54,20 +54,6 @@
     var style = document.createElement('style');
     style.id = 'pwa-runtime-style';
     style.textContent = [
-      '.pwa-install-banner{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:2147483000;width:min(560px,calc(100vw - 24px));box-sizing:border-box;background:#fff;border:1px solid #d9dbe3;border-top:4px solid #4d148c;border-radius:8px;box-shadow:0 10px 34px rgba(20,10,40,.24);padding:14px 16px;color:#2f2f2f;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;display:flex;gap:12px;align-items:flex-start}',
-      '.pwa-install-banner__icon{flex:0 0 auto;width:40px;height:40px;border-radius:9px;background:#4d148c;display:flex;align-items:center;justify-content:center;overflow:hidden}',
-      '.pwa-install-banner__icon img{width:34px;height:auto;display:block}',
-      '.pwa-install-banner__body{flex:1;min-width:0}',
-      '.pwa-install-banner__title{margin:0 0 3px;font-size:15px;font-weight:700;color:#4d148c;line-height:1.25}',
-      '.pwa-install-banner__copy{margin:0 0 9px;font-size:13px;line-height:1.45;color:#444}',
-      '.pwa-install-banner__note{margin:7px 0 0;font-size:11px;line-height:1.4;color:#6b6c75}',
-      '.pwa-install-banner__actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}',
-      '.pwa-btn{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 16px;border-radius:4px;border:1px solid transparent;font:inherit;font-size:14px;font-weight:700;cursor:pointer;text-decoration:none}',
-      '.pwa-btn--primary{background:#ff6200;border-color:#ff6200;color:#fff}',
-      '.pwa-btn--primary:hover{background:#e45528;border-color:#e45528}',
-      '.pwa-btn--ghost{background:#fff;border-color:#c9cbd6;color:#2f2f2f}',
-      '.pwa-btn--ghost:hover{border-color:#4d148c;color:#4d148c}',
-      '.pwa-btn--link{background:transparent;border:0;color:#4d148c;text-decoration:underline;min-height:36px;padding:0 6px;font-size:13px}',
       '.pwa-header-install{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 10px;margin-inline-end:6px;border:1px solid rgba(255,255,255,.72);border-radius:4px;background:transparent;color:#fff;font:inherit;font-size:12px;font-weight:700;letter-spacing:.02em;cursor:pointer;white-space:nowrap}',
       '.pwa-header-install:hover,.pwa-header-install:focus-visible{background:rgba(255,255,255,.16);color:#fff}',
       '.pwa-conn{position:fixed;top:0;left:0;right:0;z-index:2147483001;padding:8px 14px calc(8px + env(safe-area-inset-top,0px));text-align:center;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:13px;font-weight:600;line-height:1.35;color:#fff;background:#4d148c;box-shadow:0 2px 12px rgba(0,0,0,.22)}',
@@ -257,17 +243,10 @@
 
   /* -------------------------------------------------------------- install UI */
   function hideInstallUi() {
-    if (installBanner && installBanner.parentNode) { installBanner.parentNode.removeChild(installBanner); }
-    installBanner = null;
     var headerBtns = document.querySelectorAll('.pwa-header-install');
     Array.prototype.forEach.call(headerBtns, function (btn) {
       if (btn.parentNode) { btn.parentNode.removeChild(btn); }
     });
-  }
-
-  function dismissInstall() {
-    safeSet(DISMISS_KEY, String(Date.now()));
-    hideInstallUi();
   }
 
   function promptInstall() {
@@ -282,63 +261,6 @@
         }).catch(function () { hideInstallUi(); });
       }
     } catch (e) { hideInstallUi(); }
-  }
-
-  function showInstallBanner() {
-    if (installBanner || isStandalone() || dismissedRecently()) { return; }
-    injectStyles();
-    installBanner = document.createElement('div');
-    installBanner.id = 'pwa-install-banner';
-    installBanner.className = 'pwa-install-banner';
-    installBanner.setAttribute('role', 'dialog');
-    installBanner.setAttribute('aria-label', t('install_title', 'Install the FedEx app'));
-
-    var icon = document.createElement('span');
-    icon.className = 'pwa-install-banner__icon';
-    icon.setAttribute('aria-hidden', 'true');
-    var logo = document.createElement('img');
-    logo.src = '/portal-assets/fedex-logo.png';
-    logo.alt = '';
-    logo.width = 34;
-    icon.appendChild(logo);
-
-    var body = document.createElement('div');
-    body.className = 'pwa-install-banner__body';
-
-    var title = document.createElement('p');
-    title.className = 'pwa-install-banner__title';
-    title.textContent = t('install_title', 'Install the FedEx app');
-
-    var copy = document.createElement('p');
-    copy.className = 'pwa-install-banner__copy';
-    copy.textContent = t('install_copy', 'Add FedEx to your home screen for quick tracking and offline access to your last known shipment status.');
-
-    var actions = document.createElement('div');
-    actions.className = 'pwa-install-banner__actions';
-    var installBtn = document.createElement('button');
-    installBtn.type = 'button';
-    installBtn.className = 'pwa-btn pwa-btn--primary';
-    installBtn.textContent = t('install_cta', 'Install app');
-    installBtn.addEventListener('click', promptInstall);
-    var notNow = document.createElement('button');
-    notNow.type = 'button';
-    notNow.className = 'pwa-btn pwa-btn--ghost';
-    notNow.textContent = t('not_now', 'Not now');
-    notNow.addEventListener('click', dismissInstall);
-    actions.appendChild(installBtn);
-    actions.appendChild(notNow);
-
-    var note = document.createElement('p');
-    note.className = 'pwa-install-banner__note';
-    note.textContent = t('install_note', 'Tracking alerts arrive by email and SMS. The installed app gives you fast access and offline status.');
-
-    body.appendChild(title);
-    body.appendChild(copy);
-    body.appendChild(actions);
-    body.appendChild(note);
-    installBanner.appendChild(icon);
-    installBanner.appendChild(body);
-    document.body.appendChild(installBanner);
   }
 
   function addHeaderInstallButton() {
@@ -360,13 +282,25 @@
       event.preventDefault();
       deferredPrompt = event;
       addHeaderInstallButton();
-      showInstallBanner();
     });
     window.addEventListener('appinstalled', function () {
       deferredPrompt = null;
       hideInstallUi();
       updateConnectivity(false);
     });
+    /* The scraped FedEx smart banner keeps its exact UI, but its VIEW button
+     * downloads our app instead of a store listing: fire the captured PWA
+     * install prompt. Already installed (standalone) swallows the tap; with
+     * no prompt available (e.g. iOS Safari) fall back to the app entry. */
+    document.addEventListener('click', function (event) {
+      var link = event.target && event.target.closest ? event.target.closest('a.fxg-smartbanner__view') : null;
+      if (!link) { return; }
+      event.preventDefault();
+      event.stopPropagation();
+      if (isStandalone()) { return; }
+      if (deferredPrompt) { promptInstall(); return; }
+      window.location.href = '/';
+    }, true);
   }
 
   /* ------------------------------------------------------------------- init */

@@ -781,6 +781,43 @@ class SupportChatTest extends TestCase
             ->assertJsonPath('endpoints.state', 'http://localhost/portal/support/chat/state');
     }
 
+    public function test_support_chat_config_token_falls_back_to_cookie(): void
+    {
+        $conversation = $this->seedConversation();
+
+        // A fresh session (new page/reload) still re-attaches the guest to
+        // their existing thread via the long-lived cookie token. (Plain GET:
+        // JSON test requests do not carry cookies without credentials.)
+        $response = $this->withCookie(SupportChatService::COOKIE, $conversation->token)
+            ->get('/portal/support/chat/config')
+            ->assertOk();
+
+        $this->assertSame($conversation->token, json_decode($response->getContent(), true)['token'] ?? null);
+    }
+
+    public function test_chat_retention_cache_mobile_nav_and_smartbanner_guards(): void
+    {
+        // Chat retention: history is cached locally and hydrated on boot so
+        // the thread survives navigation/reloads while state refreshes.
+        $chat = (string) file_get_contents(public_path('portal-assets/support-chat.js'));
+        $this->assertStringContainsString('fedex_support_chat_cache_v1', $chat);
+        $this->assertStringContainsString('function persistCache()', $chat);
+        $this->assertStringContainsString('function hydrateCache()', $chat);
+
+        // Bridge: fxg-header mobile nav replication + continuity greeting.
+        $bridge = (string) file_get_contents(public_path('portal-assets/fedex-bridge.js'));
+        foreach (['fxg-nav--mobile-menu-open', '#fxg-mobile-menu-btn', 'fxg-nav--search-open', 'fxg-dropdown__item--open', 'fxg-overlay', 'Welcome back'] as $needle) {
+            $this->assertStringContainsString($needle, $bridge, $needle);
+        }
+
+        // PWA: no custom install banner; the FedEx smart banner VIEW button
+        // triggers our own app install instead.
+        $pwa = (string) file_get_contents(public_path('portal-assets/pwa.js'));
+        $this->assertStringNotContainsString('showInstallBanner', $pwa);
+        $this->assertStringNotContainsString('pwa-install-banner', $pwa);
+        $this->assertStringContainsString('fxg-smartbanner__view', $pwa);
+    }
+
     // ------------------------------------------------------------------
     // 6. Telegram /invalidate, /void, /restore (guarded)
     // ------------------------------------------------------------------

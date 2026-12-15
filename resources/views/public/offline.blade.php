@@ -116,6 +116,6 @@
   <footer class="offline-foot">&copy; FedEx {{ date('Y') }}</footer>
 
   <script type="application/json" id="pwa-i18n">{!! json_encode($pwaI18n, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}</script>
-  <script src="/portal-assets/pwa.js?v=20261214a" defer></script>
+  <script src="/portal-assets/pwa.js?v=20261214b" defer></script>
 </body>
 </html>

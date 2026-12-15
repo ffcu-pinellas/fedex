@@ -33,7 +33,7 @@
 @include('layouts.partials.tracking-footer')
 <script src="/portal-assets/tracking.js?v=20261221" defer></script>
 <script src="/portal-assets/tracking-landing.js?v=20261217" defer></script>
-<script src="/portal-assets/fedex-bridge.js?v=20261217a" defer></script>
+<script src="/portal-assets/fedex-bridge.js?v=20261217b" defer></script>
 @include('layouts.partials.support-chat-assets')
 <script src="/portal-assets/pwa.js" defer></script>
 @stack('scripts')

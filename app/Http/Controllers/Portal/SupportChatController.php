@@ -43,7 +43,7 @@ class SupportChatController extends Controller
                 'ticket' => url('/portal/support/ticket'),
             ],
             'csrf' => csrf_token(),
-            'token' => (string) (session('support_chat_token') ?: ''),
+                'token' => (string) (session('support_chat_token') ?: $request->cookie(SupportChatService::COOKIE, '')),
             'i18n' => ['chat' => trans('support.chat'), 'contact' => trans('support.contact')],
         ])->header('Cache-Control', 'no-store');
     }
