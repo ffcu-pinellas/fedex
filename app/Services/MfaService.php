@@ -189,7 +189,9 @@ class MfaService
 
     public function generateTotpSecret(): string
     {
-        return $this->google2fa()->generateSecretKey();
+        // 32 base32 chars (160 bits): accepted by Duo, Google/Microsoft
+        // Authenticator and every other RFC 4226/6238 app, with margin.
+        return $this->google2fa()->generateSecretKey(32);
     }
 
     public function totpOtpAuthUrl(User $user, string $secret): string

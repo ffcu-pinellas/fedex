@@ -15,8 +15,10 @@ return [
 
     'relying_party' => [
         'name' => env('WEBAUTHN_NAME', config('app.name')),
-        // Fall back to the host in APP_URL so passkeys work without extra env.
-        'id' => env('WEBAUTHN_ID') ?: parse_url((string) config('app.url'), PHP_URL_HOST),
+        // Explicit WEBAUTHN_ID wins. When empty, the SetWebAuthnRpId
+        // middleware fills this from the current request host, so the RP ID always matches the
+        // origin the browser is actually on (never a stale APP_URL value).
+        'id' => env('WEBAUTHN_ID') ?: null,
     ],
 
     /*

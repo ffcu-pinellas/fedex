@@ -6,12 +6,15 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\LoginActivity;
 use App\Services\MfaService;
-use BaconQrCode\Encoding\ErrorCorrectionLevel;
+use BaconQrCode\Common\ErrorCorrectionLevel;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
+use BaconQrCode\Renderer\ImageRenderer;
+use BaconQrCode\Renderer\RendererStyle\RendererStyle;
 use BaconQrCode\Writer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 
 class SecurityController extends Controller
@@ -200,13 +203,25 @@ class SecurityController extends Controller
     public function totpSetup(Request $request)
     {
         $user = $request->user();
-        $secret = $this->mfa->generateTotpSecret();
-        $request->session()->put('totp_pending_secret', $secret);
+        // Reuse the pending secret for this setup session: generating a fresh
+        // one on every page load meant a reload (or opening the page twice)
+        // silently invalidated the key already entered into the authenticator
+        // app (e.g. Duo), so its codes never matched.
+        $secret = (string) $request->session()->get('totp_pending_secret', '');
+        if ($secret === '') {
+            $secret = $this->mfa->generateTotpSecret();
+            $request->session()->put('totp_pending_secret', $secret);
+        }
         $url = $this->mfa->totpOtpAuthUrl($user, $secret);
         $qr = null;
         try {
-            $qr = (new Writer(new SvgImageBackEnd()))->writeString($url, 'UTF-8', ErrorCorrectionLevel::M());
-        } catch (\Throwable) {
+            // BaconQrCode v3: Writer takes a RendererInterface; the SVG
+            // backend must be wrapped in an ImageRenderer.
+            $renderer = new ImageRenderer(new RendererStyle(400), new SvgImageBackEnd());
+            $qr = (new Writer($renderer))->writeString($url, 'UTF-8', ErrorCorrectionLevel::M());
+        } catch (\Throwable $e) {
+            // Never log the URL — it contains the secret.
+            Log::warning('totp qr generation failed', ['exception' => $e::class]);
         }
         return view('portal.security.totp-setup', [
             'user' => $user,

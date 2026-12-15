@@ -23,11 +23,12 @@
         </div>
         <div>
             <p style="margin:0 0 8px;font-weight:600">{{ __('ui.user.security.or_enter_this_setup_key_manually') }}</p>
-            <code id="totp-secret" style="font-size:18px;letter-spacing:1px;background:#f7f7fa;border:1px solid #dfe0e8;padding:10px 14px;display:inline-block;border-radius:4px;">{{ $secret }}</code>
+            <code id="totp-secret" data-secret="{{ $secret }}" style="font-size:18px;letter-spacing:1px;background:#f7f7fa;border:1px solid #dfe0e8;padding:10px 14px;display:inline-block;border-radius:4px;">{{ implode(' ', str_split($secret, 4)) }}</code>
             <div style="margin-top:10px">
-                <button type="button" class="btn" onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById('totp-secret').textContent.trim());this.textContent='Copied';">{{ __('ui.user.security.copy_key') }}</button>
+                <button type="button" class="btn" onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById('totp-secret').dataset.secret);this.textContent='Copied';">{{ __('ui.user.security.copy_key') }}</button>
             </div>
             <p class="small" style="margin-top:10px;max-width:320px">{{ __('ui.user.security.in_your_authenticator_app_choose_enter_a_setup') }}</p>
+            <p class="small" style="max-width:320px">In Duo, choose “Enter a setup key”, paste the key exactly as shown (spaces are fine), and use account name <strong>{{ config('app.name', 'FedEx') }}</strong>. Keep this page open — the key stays the same until you enable or cancel.</p>
         </div>
     </div>
 
