@@ -222,7 +222,7 @@
     </div>
 </div>
 
-<script src="/portal-assets/webauthn.js?v=20261214b"></script>
+<script src="/portal-assets/webauthn.js?v=20261215a"></script>
 <script>
 (function () {
     var gate = document.querySelector('[data-gate="mfa-gate"]');

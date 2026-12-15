@@ -266,8 +266,9 @@ class WebAuthn {
             authenticatorAttachment: credentials.authenticatorAttachment,
             clientExtensionResults: credentials.getClientExtensionResults(),
             response: {},
-        }
+        };
 
+        const responseData = credentials.response || {};
         [
             "clientDataJSON",
             "attestationObject",
@@ -275,8 +276,8 @@ class WebAuthn {
             "signature",
             "userHandle"
         ]
-            .filter(key => key in credentials.response)
-            .forEach(key => parseCredentials.response[key] = WebAuthn.#arrayToBase64String(credentials.response[key]));
+            .filter(key => key in responseData)
+            .forEach(key => parseCredentials.response[key] = WebAuthn.#arrayToBase64String(responseData[key]));
 
         return parseCredentials;
     }
