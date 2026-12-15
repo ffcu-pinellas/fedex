@@ -17,6 +17,7 @@ return [
         'save_shipment_cta' => 'Guardar este envío y crear una cuenta',
         'save_heading' => 'Guardar envío',
         'save_copy' => 'Crea una cuenta FedEx gratis en un solo paso para conservar este envío en tu historial, rastrearlo fácilmente y volver a enviar en segundos.',
+        'save_account_cta' => 'Crear cuenta gratis',
         'already_have_account' => '¿Ya tienes una cuenta?',
         'sign_in' => 'Iniciar sesión',
         'sign_in_note' => 'Al iniciar sesión vinculamos este envío a tu cuenta existente — también puedes usar el botón Guardar envío de arriba.',

@@ -17,6 +17,7 @@ return [
         'save_shipment_cta' => 'Save this shipment and create an account',
         'save_heading' => 'Save shipment',
         'save_copy' => 'Create a free FedEx account in one step to keep this shipment in your history, track it easily and ship again in seconds.',
+        'save_account_cta' => 'Create free account',
         'already_have_account' => 'Already have an account?',
         'sign_in' => 'Sign in',
         'sign_in_note' => 'Signing in links this shipment to your existing account — you can also use the Save shipment button above.',

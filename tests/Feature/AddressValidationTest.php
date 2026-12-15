@@ -405,6 +405,27 @@ class AddressValidationTest extends TestCase
 
     // ------------------------------------------------------------------ wiring regression
 
+    public function test_confirmation_translation_keys_all_resolve(): void
+    {
+        // Regression: ship.confirmation.save_account_cta was missing from both
+        // lang files, so the confirmation CTA rendered the raw key
+        // "SHIP.CONFIRMATION.SAVE_ACCOUNT_CTA" to the user.
+        $keys = [
+            'receipt_sent', 'receipt_failed', 'track_cta', 'save_shipment_cta',
+            'save_heading', 'save_copy', 'save_account_cta',
+            'already_have_account', 'sign_in', 'sign_in_note',
+        ];
+        foreach (['en', 'es'] as $locale) {
+            foreach ($keys as $key) {
+                $full = 'ship.confirmation.' . $key;
+                $value = __('ship.confirmation.' . $key, [], $locale);
+                // receipt_sent carries :email but must still resolve (not echo the key).
+                $this->assertNotSame($full, $value, "{$locale} is missing {$full}");
+                $this->assertNotSame('', trim((string) $value));
+            }
+        }
+    }
+
     public function test_guest_store_not_rate_limited_after_repeated_submissions(): void
     {
         // Regression: the old throttle:6,1 on the guest store returned a raw
