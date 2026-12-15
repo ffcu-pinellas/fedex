@@ -736,18 +736,86 @@
       if (target <= current || validatePanel(current)) { showStep(target, true); }
     });
   });
+  // Address check: real US Census validation via the server (advisory only —
+  // manual entry always continues; the result never blocks the next step).
   $$('[data-address-check]', form).forEach(function (button) {
     button.addEventListener('click', function () {
       var step = parseInt(button.getAttribute('data-address-check'), 10);
+      var prefix = step === 1 ? 'sender' : 'recipient';
       var result = form.querySelector('[data-check-result="' + step + '"]');
       var wrap = button.closest('[data-address-check-wrap]');
-      var valid = validatePanel(step);
-      if (result) {
-        result.textContent = valid
-          ? (wrap && wrap.getAttribute('data-msg-verified') ? wrap.getAttribute('data-msg-verified') : 'Address check complete \u2014 address verified.')
-          : (wrap && wrap.getAttribute('data-msg-incomplete') ? wrap.getAttribute('data-msg-incomplete') : 'Address incomplete \u2014 please complete the required fields above.');
-        result.classList.toggle('is-error', !valid);
+      function gset(name, value) {
+        if (!value) { return; }
+        fields(name).forEach(function (el) {
+          if (el.tagName === 'SELECT') {
+            for (var i = 0; i < el.options.length; i++) {
+              if (el.options[i].value === value) { el.value = value; break; }
+            }
+          } else {
+            el.value = value;
+          }
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+        });
       }
+      function show(text, ok, unavailable) {
+        if (!result) { return; }
+        result.textContent = text;
+        result.classList.toggle('is-error', !ok && !unavailable);
+        result.style.color = ok ? '#00674f' : (unavailable ? '#666666' : '#b9002b');
+        result.style.fontWeight = '600';
+      }
+      var payload = {
+        address: val(prefix + '_address'),
+        address2: [val(prefix + '_address2'), val(prefix + '_address3')].filter(Boolean).join(' '),
+        city: val(prefix + '_city'),
+        state: val(prefix + '_state'),
+        postal: val(prefix + '_postal'),
+        country: val(prefix + '_country') || 'US'
+      };
+      if (wrap) {
+        var oldApply = wrap.querySelector('[data-apply-standardized]');
+        if (oldApply) { oldApply.remove(); }
+      }
+      if (!payload.address || !payload.city || !payload.state || !payload.postal) {
+        show(wrap && wrap.getAttribute('data-msg-incomplete') ? wrap.getAttribute('data-msg-incomplete') : 'Address incomplete \u2014 please complete the required fields above.', false, false);
+        return;
+      }
+      show('Checking address\u2026', true, false);
+      if (result) { result.style.color = '#4d148c'; }
+      var tokenEl = form.querySelector('input[name="_token"]');
+      fetch(button.getAttribute('data-check-url') || '/portal/ship/guest/address-check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': tokenEl ? tokenEl.value : '' },
+        body: JSON.stringify(payload)
+      }).then(function (r) { return r.json(); }).then(function (res) {
+        var ok = res.status === 'verified';
+        if (ok) {
+          show((wrap && wrap.getAttribute('data-msg-verified') ? wrap.getAttribute('data-msg-verified') : 'Address check complete \u2014 address verified.') + (res.matched_address ? ' USPS-standardized: ' + res.matched_address : ''), true, false);
+          if (res.standardized && wrap) {
+            var apply = document.createElement('button');
+            apply.type = 'button';
+            apply.className = 'guest-address-check__apply';
+            apply.setAttribute('data-apply-standardized', '1');
+            apply.textContent = 'Use verified address';
+            apply.addEventListener('click', function () {
+              var s = res.standardized;
+              gset(prefix + '_country', s.country);
+              gset(prefix + '_address', s.address);
+              gset(prefix + '_city', s.city);
+              gset(prefix + '_state', s.state);
+              gset(prefix + '_postal', s.postal);
+              apply.remove();
+              show('Verified address applied.', true, false);
+            });
+            wrap.appendChild(apply);
+          }
+        } else {
+          show(res.message || 'Address could not be verified \u2014 you can still continue with manual entry.', false, res.status === 'unavailable');
+        }
+      }).catch(function () {
+        show('Address verification is unavailable right now \u2014 you can still continue with the address as entered.', false, true);
+      });
     });
   });
 

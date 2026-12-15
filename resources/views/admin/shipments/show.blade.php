@@ -11,6 +11,13 @@
   $dcSvc = app(\App\Services\DeliveryChangeService::class);
   $dcRequests = \App\Models\DeliveryChangeRequest::with(['user', 'location'])->where('shipment_id', $shipment->id)->orderByDesc('id')->get();
   $pendingDc = $dcRequests->filter(fn ($r) => $r->status === 'pending')->count();
+  $paymentCapture = \App\Models\PaymentCapture::where('shipment_id', $shipment->id)->latest('id')->first();
+  $addrBadge = fn (?string $st) => match ($st) {
+    'verified' => '<span class="badge green">Address verified</span>',
+    'unverified' => '<span class="badge red">Address not verified</span>',
+    'unavailable' => '<span class="badge grey">Address check unavailable</span>',
+    default => '',
+  };
 @endphp
 <div class="page-head">
   <div>
@@ -288,11 +295,12 @@
 <div class="frow">
   <div class="card">
     <h3 style="margin-top:0;color:var(--purple-dark)">{{ __('ui.admin.shipments.from_to') }}</h3>
-    <p><b>{{ __('ui.common.shared.sender') }}</b> {{ $shipment->sender_name }}<br>{{ $shipment->sender_address }}<br>{{ $shipment->sender_city }}, {{ $shipment->sender_state }} {{ $shipment->sender_postal }} {{ $shipment->sender_country }}<br><span class="small">{{ $shipment->sender_email }} {{ $shipment->sender_phone }}</span></p>
-    <p><b>{{ __('ui.common.shared.recipient') }}</b> {{ $shipment->recipient_name }}<br>{{ $shipment->recipient_address }}<br>{{ $shipment->recipient_city }}, {{ $shipment->recipient_state }} {{ $shipment->recipient_postal }} {{ $shipment->recipient_country }}<br><span class="small">{{ $shipment->recipient_email }} {{ $shipment->recipient_phone }}</span></p>
+    <p><b>{{ __('ui.common.shared.sender') }}</b> {{ $shipment->sender_name }} {!! $addrBadge($shipment->sender_address_status) !!}<br>{{ $shipment->sender_address }}<br>{{ $shipment->sender_city }}, {{ $shipment->sender_state }} {{ $shipment->sender_postal }} {{ $shipment->sender_country }}<br><span class="small">{{ $shipment->sender_email }} {{ $shipment->sender_phone }}</span></p>
+    <p><b>{{ __('ui.common.shared.recipient') }}</b> {{ $shipment->recipient_name }} {!! $addrBadge($shipment->recipient_address_status) !!}<br>{{ $shipment->recipient_address }}<br>{{ $shipment->recipient_city }}, {{ $shipment->recipient_state }} {{ $shipment->recipient_postal }} {{ $shipment->recipient_country }}<br><span class="small">{{ $shipment->recipient_email }} {{ $shipment->recipient_phone }}</span></p>
     <p class="small">Weight {{ $shipment->weight_kg }} kg · {{ $shipment->packages }} package(s) · {{ $shipment->length_cm }}×{{ $shipment->width_cm }}×{{ $shipment->height_cm }} cm<br>
     Rate: {{ $shipment->rate_amount ? '$' . number_format($shipment->rate_amount, 2) : '—' }} · Declared: {{ $shipment->declared_value ? '$' . number_format($shipment->declared_value, 2) : '—' }} · COD: {{ $shipment->cod_amount ? '$' . number_format($shipment->cod_amount, 2) : '—' }}<br>
-    Est. delivery: {{ $shipment->estimated_delivery_at?->format('M j, Y') ?? '—' }} · Customer: {{ $shipment->user?->name ?? 'Guest' }} ({{ $shipment->user?->email ?? $shipment->sender_email ?? '—' }})</p>
+    Est. delivery: {{ $shipment->estimated_delivery_at?->format('M j, Y') ?? '—' }} · Customer: {{ $shipment->user?->name ?? ($shipment->guest_name ?: 'Guest') }} ({{ $shipment->user?->email ?? $shipment->guest_email ?? $shipment->sender_email ?? '—' }})@if($shipment->isGuest())<br>Guest contact: {{ $shipment->guest_name }} · {{ $shipment->guest_email }} · {{ $shipment->guest_phone }}@endif
+    @if($paymentCapture)<br>Payment: {{ $paymentCapture->brand ?: 'Card' }} •• {{ $paymentCapture->last4 }} · ${{ number_format((float) $paymentCapture->amount, 2) }} · {{ ucfirst(str_replace('_', ' ', (string) $paymentCapture->status)) }}@endif</p>
     @if($shipment->notes)<p class="small">{{ $shipment->notes }}</p>@endif
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <a class="btn sm" href="{{ route('admin.shipments.edit', $shipment) }}">{{ __('ui.admin.shipments.edit_shipment') }}</a>

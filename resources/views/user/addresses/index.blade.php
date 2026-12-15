@@ -18,12 +18,12 @@
             <div><label class="f">Email</label><input type="email" name="email"></div>
             <div><label class="f">{{ __('ui.common.fields.phone') }}</label><input type="text" name="phone"></div>
         </div>
-        <label class="f">{{ __('ui.common.fields.address_line_1') }}</label><input type="text" name="address_line1">
+        <label class="f">{{ __('ui.common.fields.address_line_1') }}</label><input type="text" name="address_line1" data-address-suggest="{{ route('portal.addresses.suggest') }}" data-group="book" data-field-key="address">
         <label class="f">{{ __('ui.common.fields.address_line_2') }}</label><input type="text" name="address_line2">
         <div class="frow3">
-            <div><label class="f">{{ __('ui.common.fields.city_2') }}</label><input type="text" name="city"></div>
+            <div><label class="f">{{ __('ui.common.fields.city_2') }}</label><input type="text" name="city" data-address-suggest="{{ route('portal.addresses.suggest') }}" data-group="book" data-field-key="city"></div>
             <div><label class="f">{{ __('ui.common.fields.state') }}</label><input type="text" name="state"></div>
-            <div><label class="f">{{ __('ui.common.fields.postal') }}</label><input type="text" name="postal"></div>
+            <div><label class="f">{{ __('ui.common.fields.postal') }}</label><input type="text" name="postal" data-address-suggest="{{ route('portal.addresses.suggest') }}" data-group="book" data-field-key="postal"></div>
         </div>
         <div class="frow">
             <div><label class="f">{{ __('ui.common.shared.country_2_letter') }}</label><input type="text" name="country" value="US" maxlength="2"></div>
@@ -46,7 +46,8 @@
 <div class="grid">
     @forelse($addresses as $a)
     <div class="card" style="margin:0">
-        <b>{{ $a->label }}</b> <span class="badge">{{ $a->kind }}</span>@if($a->is_default) <span class="badge green">{{ __('ui.common.fields.default') }}</span>@endif
+        <b>{{ $a->label }}</b> <span class="badge">{{ $a->kind }}</span>@if($a->is_default) <span class="badge green">{{ __('ui.common.fields.default') }}</span> @endif
+        @if($a->validation_status === 'verified') <span class="badge green">Address verified</span> @elseif($a->validation_status === 'unverified') <span class="badge red">Not verified</span> @elseif($a->validation_status === 'unavailable') <span class="badge grey">Check unavailable</span> @endif
         <p style="margin:8px 0">{{ $a->summary() }}<br><span class="small">{{ $a->email }} {{ $a->phone }}</span></p>
         <form method="POST" action="{{ route('user.addresses.destroy', $a) }}" onsubmit="return confirm('{{ __('ui.user.addresses.delete_this_address') }}')">@csrf @method('DELETE')<button class="btn sm light">{{ __('ui.common.actions.delete') }}</button></form>
     </div>
@@ -57,4 +58,5 @@
 <div class="claim-help-wrap">
   @includeIf('partials.support-help', ['context' => 'address_book'])
 </div>
+<script src="/portal-assets/address-autocomplete.js?v=20261215a" defer></script>
 @endsection

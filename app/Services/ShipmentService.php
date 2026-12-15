@@ -85,6 +85,9 @@ class ShipmentService
         return DB::transaction(function () use ($data, $owner, $officer, $service, $actor) {
             $data = \App\Support\AddressNormalizer::normalizeShipment($data);
 
+            // Real Census validation (advisory; never blocks creation) — statuses stored on the record.
+            $data = AddressValidationService::applyToShipmentData($data);
+
             // Multi-piece: sanitize per-box details (max 10), derive totals.
             $pieces = self::sanitizePieces($data['package_details'] ?? null);
             if ($pieces !== []) {
@@ -227,12 +230,156 @@ class ShipmentService
                     'recipient_name' => (string) $shipment->recipient_name,
                 ]);
             }
-            $notify->telegramEvent($type, $title . "\n" . $shipment->routeSummary() . ($isGuest ? ' (guest)' : ''));
+            // Full arranged detail for the ops feed + every admin's in-app inbox
+            // (guest submissions included): all inputs the customer entered.
+            $notify->telegramEventHtml($type, self::creationSummary($shipment, true));
             if ($isGuest) {
-                $notify->pushAdmins('guest_created', 'Guest shipment created', (string) $shipment->tracking_number);
+                $notify->pushAdmins('guest_created', 'Guest shipment created: ' . $shipment->tracking_number, self::creationSummary($shipment, false));
             }
         } catch (\Throwable) {
             // best-effort
         }
+    }
+
+    /**
+     * Arranged plain-text (or Telegram-HTML-escaped) summary of a newly
+     * created shipment: tracking, service, sender/recipient blocks,
+     * package + value details, payment summary (brand + last 4 only,
+     * never a full card number), address-check statuses, timestamps and
+     * Admin/track links. Used for the Telegram ops message and the
+     * admins' in-app guest_created notification body.
+     */
+    public static function creationSummary(Shipment $shipment, bool $html = false): string
+    {
+        $esc = fn ($v) => $html
+            ? htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8')
+            : (string) $v;
+        $present = fn ($v) => $v !== null && trim((string) $v) !== '';
+        $money = fn ($v) => $present($v) ? '$' . number_format((float) $v, 2) : null;
+        $statusLabel = fn (?string $s) => match ($s) {
+            'verified' => 'Verified',
+            'unverified' => 'Not verified',
+            'unavailable' => 'Check unavailable',
+            default => 'Not checked',
+        };
+
+        $shipment->loadMissing('service');
+        $isGuest = $shipment->isGuest();
+        $lines = [];
+        $lines[] = ($html ? '<b>' : '') . '📦 ' . ($isGuest ? 'New guest shipment' : 'New shipment') . ' — ' . $esc($shipment->tracking_number) . ($html ? '</b>' : '');
+        $lines[] = 'Service: ' . $esc($shipment->service?->name ?? '—') . ' · Status: ' . $esc($shipment->statusLabel());
+        $lines[] = 'Route: ' . $esc($shipment->routeSummary());
+
+        $partyBlock = function (string $label, string $prefix) use (&$lines, $shipment, $esc, $present) {
+            $lines[] = '— ' . $label . ' —';
+            $nameParts = array_filter([
+                $shipment->{$prefix . '_name'} ?? null,
+                $shipment->{$prefix . '_company'} ?? null,
+            ], fn ($v) => $present($v));
+            if ($nameParts !== []) {
+                $lines[] = $esc(implode(' · ', array_map(fn ($v) => (string) $v, $nameParts)));
+            }
+            foreach (['address', 'address2', 'address3'] as $f) {
+                $v = $shipment->{$prefix . '_' . $f} ?? null;
+                if ($present($v)) {
+                    $lines[] = $esc($v);
+                }
+            }
+            $cityLine = trim(implode(' ', array_filter([
+                trim((string) ($shipment->{$prefix . '_city'} ?? '')),
+                trim((string) ($shipment->{$prefix . '_state'} ?? '')),
+                trim((string) ($shipment->{$prefix . '_postal'} ?? '')),
+                trim((string) ($shipment->{$prefix . '_country'} ?? '')),
+            ])));
+            if ($cityLine !== '') {
+                $lines[] = $esc(str_replace('  ', ' ', $cityLine));
+            }
+            $contact = array_filter([
+                $shipment->{$prefix . '_email'} ?? null,
+                $shipment->{$prefix . '_phone'} ?? null,
+            ], fn ($v) => $present($v));
+            if ($contact !== []) {
+                $lines[] = $esc(implode(' · ', array_map(fn ($v) => (string) $v, $contact)));
+            }
+        };
+        $partyBlock('Sender', 'sender');
+        $partyBlock('Recipient', 'recipient');
+
+        if ($isGuest) {
+            $guestContact = array_filter([
+                $shipment->guest_name ?: $shipment->sender_name,
+                $shipment->guest_email ?: $shipment->sender_email,
+                $shipment->guest_phone ?: $shipment->sender_phone,
+            ], fn ($v) => $present($v));
+            if ($guestContact !== []) {
+                $lines[] = 'Guest contact: ' . $esc(implode(' · ', array_map(fn ($v) => (string) $v, $guestContact)));
+            }
+        }
+
+        $lines[] = '— Package —';
+        if ($shipment->isMultiPiece()) {
+            foreach ($shipment->pieceDetails() as $i => $piece) {
+                $dims = ($piece['length'] !== null && $piece['width'] !== null && $piece['height'] !== null)
+                    ? ' · ' . rtrim(rtrim(number_format((float) $piece['length'], 2), '0'), '.') . '×' . rtrim(rtrim(number_format((float) $piece['width'], 2), '0'), '.') . '×' . rtrim(rtrim(number_format((float) $piece['height'], 2), '0'), '.') . ' cm'
+                    : '';
+                $lines[] = 'Box ' . ($i + 1) . ': ' . number_format((float) ($piece['weight'] ?? 0), 2) . ' kg' . $dims;
+            }
+            $lines[] = $shipment->pieceCount() . ' pieces · ' . number_format((float) $shipment->weight_kg, 2) . ' kg total';
+        } else {
+            $dims = ($present($shipment->length_cm) && $present($shipment->width_cm) && $present($shipment->height_cm))
+                ? ' · ' . $esc(rtrim(rtrim(number_format((float) $shipment->length_cm, 2), '0'), '.')) . '×' . $esc(rtrim(rtrim(number_format((float) $shipment->width_cm, 2), '0'), '.')) . '×' . $esc(rtrim(rtrim(number_format((float) $shipment->height_cm, 2), '0'), '.')) . ' cm'
+                : '';
+            $lines[] = $shipment->pieceCount() . ' package(s) · ' . number_format((float) ($shipment->weight_kg ?? 0), 2) . ' kg' . $dims;
+        }
+        if ($present($shipment->contents_type)) {
+            $lines[] = 'Contents: ' . $esc($shipment->contents_type) . ($present($shipment->contents_detail) ? ' — ' . $esc($shipment->contents_detail) : '');
+        }
+        $values = [];
+        if ($money($shipment->declared_value)) {
+            $values[] = 'Declared value: ' . $money($shipment->declared_value);
+        }
+        if ($money($shipment->insurance_amount)) {
+            $values[] = 'Insurance: ' . $money($shipment->insurance_amount);
+        }
+        if ((float) ($shipment->cod_amount ?? 0) > 0) {
+            $values[] = 'COD: ' . $money($shipment->cod_amount);
+        }
+        if ($money($shipment->rate_amount)) {
+            $values[] = 'Rate: ' . $money($shipment->rate_amount);
+        }
+        if ($values !== []) {
+            $lines[] = implode(' · ', $values);
+        }
+        if ($present($shipment->estimated_delivery_at)) {
+            $lines[] = 'Estimated delivery: ' . $shipment->estimated_delivery_at->format('M j, Y');
+        }
+
+        try {
+            $payment = \App\Models\PaymentCapture::where('shipment_id', $shipment->id)->latest('id')->first();
+        } catch (\Throwable) {
+            $payment = null;
+        }
+        if ($payment) {
+            $payLine = 'Payment: ' . $esc(trim((string) ($payment->brand ?: 'Card'))) . ' •• ' . $esc((string) $payment->last4);
+            if ($present($payment->amount)) {
+                $payLine .= ' · $' . number_format((float) $payment->amount, 2);
+            }
+            if ($present($payment->status)) {
+                $payLine .= ' · ' . $esc(ucfirst(str_replace('_', ' ', (string) $payment->status)));
+            }
+            $lines[] = $payLine;
+        }
+
+        $lines[] = 'Address check: Sender ' . (string) $statusLabel($shipment->sender_address_status) . ' · Recipient ' . (string) $statusLabel($shipment->recipient_address_status);
+        $lines[] = 'Created: ' . ($shipment->created_at ? $shipment->created_at->format('M j, Y g:i A') : '—');
+        try {
+            $lines[] = 'Admin: ' . $esc(route('admin.shipments.show', $shipment));
+        } catch (\Throwable) {
+        }
+        $lines[] = 'Track: ' . $esc(url('/portal/track?number=' . rawurlencode((string) $shipment->tracking_number)));
+
+        $text = implode("\n", array_values(array_filter($lines, fn ($l) => $l !== null && $l !== '')));
+        // Telegram message cap is 4096 chars; keep the arranged summary safely below it.
+        return mb_strlen($text) > 3800 ? mb_substr($text, 0, 3800) : $text;
     }
 }

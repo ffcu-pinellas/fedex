@@ -169,7 +169,8 @@
   </div>
 </footer>
 
-<script src="/portal-assets/guest-shipping.js?v=20261214c" defer></script>
+<script src="/portal-assets/guest-shipping.js?v=20261215a" defer></script>
+<script src="/portal-assets/address-autocomplete.js?v=20261215a" defer></script>
 @php
   $pwaI18n = [
     'install' => __('ship.pwa.install'), 'install_title' => __('ship.pwa.install_title'), 'install_copy' => __('ship.pwa.install_copy'),

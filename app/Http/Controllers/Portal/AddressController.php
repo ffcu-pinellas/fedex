@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Portal;
 use App\Http\Controllers\Controller;
 use App\Models\Address;
 use App\Models\AuditLog;
+use App\Services\AddressValidationService;
 use Illuminate\Http\Request;
 
 class AddressController extends Controller
@@ -58,9 +59,34 @@ class AddressController extends Controller
         ]);
     }
 
+    /** Run the real Census check over an address-book entry (advisory storage only). */
+    private function applyValidation(array $data): array
+    {
+        if (! AddressValidationService::enabled()) {
+            return $data;
+        }
+        try {
+            $result = AddressValidationService::validateParty([
+                'address' => $data['address_line1'] ?? '',
+                'address2' => $data['address_line2'] ?? '',
+                'city' => $data['city'] ?? '',
+                'state' => $data['state'] ?? '',
+                'postal' => $data['postal'] ?? '',
+                'country' => $data['country'] ?? 'US',
+            ]);
+            $data['validation_status'] = $result['status'];
+            $data['validation_details'] = $result;
+            $data['validated_at'] = now();
+        } catch (\Throwable) {
+            // validation is best-effort; saving the address must never fail because of it
+        }
+
+        return $data;
+    }
+
     public function store(Request $request)
     {
-        $data = $this->normalize($request->validate($this->rules()));
+        $data = $this->applyValidation($this->normalize($request->validate($this->rules())));
         $data['is_default'] = $request->boolean('is_default');
         $data['user_id'] = $request->user()->id;
         if ($data['is_default']) {
@@ -74,7 +100,7 @@ class AddressController extends Controller
     public function update(Request $request, Address $address)
     {
         abort_unless($address->user_id === $request->user()->id, 403);
-        $data = $this->normalize($request->validate($this->rules()));
+        $data = $this->applyValidation($this->normalize($request->validate($this->rules())));
         $data['is_default'] = $request->boolean('is_default');
         if ($data['is_default']) {
             Address::where('user_id', $request->user()->id)->where('id', '!=', $address->id)->update(['is_default' => false]);

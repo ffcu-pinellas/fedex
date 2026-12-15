@@ -135,6 +135,20 @@ class NotifyService
         }
     }
 
+    /** Send to the configured ops Telegram chat(s) when the event is enabled (HTML parse mode). */
+    public function telegramEventHtml(string $event, string $html): bool
+    {
+        if (!$this->telegram->enabled()) return false;
+        $events = array_filter(array_map('trim', explode(',', (string) Setting::getValue('telegram_events', ''))));
+        if ($events && !in_array($event, $events, true) && !in_array('*', $events, true)) return false;
+        try {
+            return $this->telegram->sendHtml($html) !== null;
+        } catch (\Throwable $e) {
+            Log::warning('telegram notify failed', ['error' => $e->getMessage()]);
+            return false;
+        }
+    }
+
     /** Lifecycle helper used by shipment controllers/services. */
     public function shipmentEvent(object $shipment, string $type, string $title, ?string $body = null, array $extraVars = []): void
     {

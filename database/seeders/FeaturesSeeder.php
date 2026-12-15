@@ -21,6 +21,7 @@ class FeaturesSeeder extends Seeder
         'mail_queue_enabled' => ['0', 'bool', 'features'],
         'maintenance_mode' => ['0', 'bool', 'features'],
         'tracking_subscriptions_enabled' => ['1', 'bool', 'features'],
+        'address_validation_enabled' => ['1', 'bool', 'features'],
         // security
         'mfa_mode' => ['required_all', 'string', 'security'],
         'mfa_lock_minutes' => ['15', 'number', 'security'],

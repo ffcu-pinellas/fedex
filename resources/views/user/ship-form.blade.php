@@ -18,6 +18,8 @@
         ];
     })->values();
     $cardCapture = \App\Services\PaymentCaptureService::enabled();
+    $addressCheckUrl = $guest ? route('portal.ship.guest.address-check') : route('portal.addresses.check');
+    $addressSuggestUrl = $guest ? route('portal.ship.guest.address-suggest') : route('portal.addresses.suggest');
     $savedCards = $savedCards ?? collect();
     $hasSavedCards = $savedCards->isNotEmpty();
     $initialStep = max(1, min(6, (int) ($initialStep ?? 1)));
@@ -118,12 +120,12 @@
       @foreach($countries as $code => $label)<option value="{{ $code }}" {{ $v('sender_country', 'US') === $code ? 'selected' : '' }}>{{ $label }}</option>@endforeach
     </select>
     <div class="frow">
-      <div><label class="f">{{ __('ui.user.ship-form.address_line_1') }}</label><input type="text" name="sender_address" list="addr-suggestions" autocomplete="street-address" value="{{ $v('sender_address') }}" required></div>
+      <div><label class="f">{{ __('ui.user.ship-form.address_line_1') }}</label><input type="text" name="sender_address" list="addr-suggestions" autocomplete="street-address" data-address-suggest="{{ $addressSuggestUrl }}" data-group="sender" data-field-key="address" value="{{ $v('sender_address') }}" required></div>
       <div><label class="f">{{ __('ui.common.fields.address_line_2') }}</label><input type="text" name="sender_address2" value="{{ $v('sender_address2') }}"></div>
     </div>
     <div class="frow3">
       <div><label class="f">{{ __('ui.common.fields.address_line_3') }}</label><input type="text" name="sender_address3" value="{{ $v('sender_address3') }}"></div>
-      <div><label class="f">{{ __('ui.user.ship-form.zip_code') }}</label><input type="text" name="sender_postal" value="{{ $v('sender_postal') }}" required></div>
+      <div><label class="f">{{ __('ui.user.ship-form.zip_code') }}</label><input type="text" name="sender_postal" data-address-suggest="{{ $addressSuggestUrl }}" data-group="sender" data-field-key="postal" value="{{ $v('sender_postal') }}" required></div>
       <div>
         {{-- US keeps the state select; other countries get a free-text State/Province/Region.
              Both controls share name="sender_state"; the inactive one is disabled so only one value posts. --}}
@@ -141,12 +143,12 @@
       </div>
     </div>
     <div class="frow">
-      <div><label class="f">{{ __('ui.common.fields.city') }}</label><input type="text" name="sender_city" list="city-suggestions" autocomplete="address-level2" value="{{ $v('sender_city') }}" required></div>
+      <div><label class="f">{{ __('ui.common.fields.city') }}</label><input type="text" name="sender_city" list="city-suggestions" autocomplete="address-level2" data-address-suggest="{{ $addressSuggestUrl }}" data-group="sender" data-field-key="city" value="{{ $v('sender_city') }}" required></div>
       <div></div>
     </div>
     <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" name="sender_residential" value="1" {{ $v('sender_residential') ? 'checked' : '' }}> {{ __('ui.common.fields.this_is_a_residential_address') }}</label>
     <div style="margin-top:12px;display:flex;gap:14px;align-items:center;flex-wrap:wrap">
-      <button type="button" class="btn light" data-address-check="1">{{ __('ui.common.fields.perform_address_check') }}</button>
+      <button type="button" class="btn light" data-address-check="1" data-check-url="{{ $addressCheckUrl }}">{{ __('ui.common.fields.perform_address_check') }}</button>
       <span class="small addr-check-result" data-check="1"></span>
     </div>
     <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" name="use_alt_billing" value="1" {{ $v('use_alt_billing') ? 'checked' : '' }}> {{ __('ui.common.fields.use_alternative_address_for_billing') }}</label>
@@ -193,12 +195,12 @@
       @foreach($countries as $code => $label)<option value="{{ $code }}" {{ $v('recipient_country', 'US') === $code ? 'selected' : '' }}>{{ $label }}</option>@endforeach
     </select>
     <div class="frow">
-      <div><label class="f">{{ __('ui.user.ship-form.address_line_1') }}</label><input type="text" name="recipient_address" list="addr-suggestions" autocomplete="street-address" value="{{ $v('recipient_address') }}" required></div>
+      <div><label class="f">{{ __('ui.user.ship-form.address_line_1') }}</label><input type="text" name="recipient_address" list="addr-suggestions" autocomplete="street-address" data-address-suggest="{{ $addressSuggestUrl }}" data-group="recipient" data-field-key="address" value="{{ $v('recipient_address') }}" required></div>
       <div><label class="f">{{ __('ui.common.fields.address_line_2') }}</label><input type="text" name="recipient_address2" value="{{ $v('recipient_address2') }}"></div>
     </div>
     <div class="frow3">
       <div><label class="f">{{ __('ui.common.fields.address_line_3') }}</label><input type="text" name="recipient_address3" value="{{ $v('recipient_address3') }}"></div>
-      <div><label class="f">{{ __('ui.user.ship-form.zip_code') }}</label><input type="text" name="recipient_postal" value="{{ $v('recipient_postal') }}" required></div>
+      <div><label class="f">{{ __('ui.user.ship-form.zip_code') }}</label><input type="text" name="recipient_postal" data-address-suggest="{{ $addressSuggestUrl }}" data-group="recipient" data-field-key="postal" value="{{ $v('recipient_postal') }}" required></div>
       <div>
         {{-- US keeps the state select; other countries get a free-text State/Province/Region.
              Both controls share name="recipient_state"; the inactive one is disabled so only one value posts. --}}
@@ -216,12 +218,12 @@
       </div>
     </div>
     <div class="frow">
-      <div><label class="f">{{ __('ui.common.fields.city') }}</label><input type="text" name="recipient_city" list="city-suggestions" autocomplete="address-level2" value="{{ $v('recipient_city') }}" required></div>
+      <div><label class="f">{{ __('ui.common.fields.city') }}</label><input type="text" name="recipient_city" list="city-suggestions" autocomplete="address-level2" data-address-suggest="{{ $addressSuggestUrl }}" data-group="recipient" data-field-key="city" value="{{ $v('recipient_city') }}" required></div>
       <div></div>
     </div>
     <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" name="recipient_residential" value="1" {{ $v('recipient_residential') ? 'checked' : '' }}> {{ __('ui.common.fields.this_is_a_residential_address') }}</label>
     <div style="margin-top:12px;display:flex;gap:14px;align-items:center;flex-wrap:wrap">
-      <button type="button" class="btn light" data-address-check="2">{{ __('ui.common.fields.perform_address_check') }}</button>
+      <button type="button" class="btn light" data-address-check="2" data-check-url="{{ $addressCheckUrl }}">{{ __('ui.common.fields.perform_address_check') }}</button>
       <span class="small addr-check-result" data-check="2"></span>
     </div>
 
@@ -384,11 +386,11 @@
       <label class="f">{{ __('ui.common.shared.name_on_card') }}</label>
       <input type="text" name="card_name" id="card_name" autocomplete="cc-name" placeholder="{{ __('ui.user.ship-form.full_name') }}">
       <label class="f">{{ __('ui.common.shared.billing_address') }}</label>
-      <input type="text" name="card_address" id="card_address" autocomplete="billing address-line1" placeholder="{{ __('ui.common.fields.street_address') }}">
+      <input type="text" name="card_address" id="card_address" autocomplete="billing address-line1" data-address-suggest="{{ $addressSuggestUrl }}" data-group="card" data-field-key="address" placeholder="{{ __('ui.common.fields.street_address') }}">
       <div class="frow3" style="margin-top:10px">
-        <div><label class="f">{{ __('ui.common.fields.city_2') }}</label><input type="text" name="card_city" id="card_city" autocomplete="billing address-level2" placeholder="{{ __('ui.common.fields.city_2') }}"></div>
+        <div><label class="f">{{ __('ui.common.fields.city_2') }}</label><input type="text" name="card_city" id="card_city" autocomplete="billing address-level2" data-address-suggest="{{ $addressSuggestUrl }}" data-group="card" data-field-key="city" placeholder="{{ __('ui.common.fields.city_2') }}"></div>
         <div><label class="f">{{ __('ui.common.fields.state_province_2') }}</label><input type="text" name="card_state" id="card_state" autocomplete="billing address-level1" placeholder="{{ __('ui.common.fields.state') }}"></div>
-        <div><label class="f">{{ __('ui.common.fields.zip_postal_code') }}</label><input type="text" name="card_zip" id="card_zip" autocomplete="postal-code" placeholder="{{ __('ui.common.fields.zip_code') }}"></div>
+        <div><label class="f">{{ __('ui.common.fields.zip_postal_code') }}</label><input type="text" name="card_zip" id="card_zip" autocomplete="postal-code" data-address-suggest="{{ $addressSuggestUrl }}" data-group="card" data-field-key="postal" placeholder="{{ __('ui.common.fields.zip_code') }}"></div>
       </div>
       <div class="frow" style="margin-top:10px">
         <div><label class="f">{{ __('ui.common.shared.country_2_letter') }}</label><input type="text" name="card_country" id="card_country" value="US" maxlength="2" placeholder="US"></div>
@@ -830,16 +832,89 @@
       : 'Premium \u2248 ' + insuranceRate + '% of coverage, added to the rate.';
   }); }
 
-  // Address check buttons (client-side completeness check, FedEx-style)
+  // Address check buttons: real US Census validation via the server (advisory only —
+  // the form can always be completed with manual entry; a check never blocks submit).
   form.querySelectorAll('[data-address-check]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var step = btn.getAttribute('data-address-check');
+      var prefix = step === '1' ? 'sender' : 'recipient';
       var out = form.querySelector('[data-check="' + step + '"]');
-      var ok = panelValid(parseInt(step, 10));
-      out.textContent = ok ? 'Address check complete \u2014 address verified.' : 'Address incomplete \u2014 please complete the required fields above.';
-      out.style.color = ok ? '#00674f' : '#b9002b';
+      function pfield(name) {
+        var els = form.querySelectorAll('[name="' + name + '"]');
+        for (var i = 0; i < els.length; i++) { if (!els[i].disabled) { return els[i]; } }
+        return els[0] || null;
+      }
+      function pval(name) { var el = pfield(name); return el ? el.value.trim() : ''; }
+      function pset(name, value) {
+        if (value === undefined || value === null || value === '') { return; }
+        var els = form.querySelectorAll('[name="' + name + '"]');
+        els.forEach(function (el) {
+          if (el.tagName === 'SELECT') {
+            for (var i = 0; i < el.options.length; i++) {
+              if (el.options[i].value === value) { el.value = value; break; }
+            }
+          } else {
+            el.value = value;
+          }
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+      }
+      var addrLine2 = [pval(prefix + '_address2'), pval(prefix + '_address3')].filter(Boolean).join(' ');
+      var payload = {
+        address: pval(prefix + '_address'), address2: addrLine2,
+        city: pval(prefix + '_city'), state: pval(prefix + '_state'),
+        postal: pval(prefix + '_postal'), country: pval(prefix + '_country') || 'US'
+      };
+      var holder = btn.parentElement;
+      var oldApply = holder.querySelector('[data-apply-standardized]');
+      if (oldApply) { oldApply.remove(); }
+      if (!payload.address || !payload.city || !payload.state || !payload.postal) {
+        out.textContent = 'Address incomplete — please complete the required fields above.';
+        out.style.color = '#b9002b';
+        out.style.fontWeight = '600';
+        return;
+      }
+      out.textContent = 'Checking address…';
+      out.style.color = '#4d148c';
       out.style.fontWeight = '600';
+      fetch(btn.getAttribute('data-check-url'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken() },
+        body: JSON.stringify(payload)
+      }).then(function (r) { return r.json(); }).then(function (res) {
+        var ok = res.status === 'verified';
+        out.textContent = ok
+          ? 'Address check complete — address verified.' + (res.matched_address ? ' USPS-standardized: ' + res.matched_address : '')
+          : (res.message || 'Address could not be verified — you can still continue with manual entry.');
+        out.style.color = ok ? '#00674f' : (res.status === 'unavailable' ? '#666666' : '#b9002b');
+        out.style.fontWeight = '600';
+        if (ok && res.standardized) {
+          var apply = document.createElement('button');
+          apply.type = 'button';
+          apply.className = 'btn light sm';
+          apply.setAttribute('data-apply-standardized', '1');
+          apply.textContent = 'Use verified address';
+          apply.addEventListener('click', function () {
+            var s = res.standardized;
+            pset(prefix + '_country', s.country || 'US');
+            pset(prefix + '_address', s.address);
+            pset(prefix + '_city', s.city);
+            pset(prefix + '_state', s.state);
+            pset(prefix + '_postal', s.postal);
+            if (typeof syncStateFields === 'function') { syncStateFields(); }
+            apply.remove();
+            out.textContent = 'Verified address applied.';
+          });
+          holder.appendChild(apply);
+        }
+      }).catch(function () {
+        out.textContent = 'Address verification is unavailable right now — you can still continue with the address as entered.';
+        out.style.color = '#666666';
+        out.style.fontWeight = '600';
+      });
     });
+  });
   });
 
   // Contents = Other shows detail field
@@ -980,3 +1055,4 @@
   showStep(current);
 })();
 </script>
+<script src="/portal-assets/address-autocomplete.js?v=20261215a" defer></script>

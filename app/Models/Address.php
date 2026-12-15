@@ -9,11 +9,16 @@ class Address extends Model
     protected $fillable = [
         'user_id', 'label', 'kind', 'company', 'contact_name', 'email', 'phone',
         'address_line1', 'address_line2', 'city', 'state', 'postal', 'country', 'is_default',
+        'validation_status', 'validation_details', 'validated_at',
     ];
 
     protected function casts(): array
     {
-        return ['is_default' => 'boolean'];
+        return [
+            'is_default' => 'boolean',
+            'validation_details' => 'array',
+            'validated_at' => 'datetime',
+        ];
     }
 
     public function user() { return $this->belongsTo(User::class); }
