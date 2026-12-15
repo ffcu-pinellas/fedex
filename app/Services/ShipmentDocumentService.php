@@ -39,7 +39,7 @@ class ShipmentDocumentService
 
         return [
             'label' => [
-                'data' => $this->pdf->labelPdf($shipment),
+                'data' => $shipment->isMultiPiece() ? $this->pdf->labelPdfMulti($shipment) : $this->pdf->labelPdf($shipment),
                 'name' => 'FedEx-Label-' . $tracking . '.pdf',
                 'caption' => 'FedEx shipping label',
                 'label' => 'Shipping label',

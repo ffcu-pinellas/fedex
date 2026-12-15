@@ -105,6 +105,7 @@ class ShipmentPodController extends Controller
         }
         if ($request->hasFile('photo')) {
             $path = $request->file('photo')->store("pods/{$shipment->id}", 'local');
+            app(\App\Services\ImageThumbnailService::class)->makeForPath($path);
             if ($shipment->pod_photo_path && $shipment->pod_photo_path !== $path) {
                 $this->deletePodFile($disk, $shipment->pod_photo_path);
             }
@@ -120,6 +121,7 @@ class ShipmentPodController extends Controller
         }
         if ($request->hasFile('signature')) {
             $path = $request->file('signature')->store("pods/{$shipment->id}", 'local');
+            app(\App\Services\ImageThumbnailService::class)->makeForPath($path);
             if ($shipment->pod_signature_path && $shipment->pod_signature_path !== $path) {
                 $this->deletePodFile($disk, $shipment->pod_signature_path);
             }
@@ -188,6 +190,7 @@ class ShipmentPodController extends Controller
         if ($path !== '' && str_starts_with($path, 'pods/')) {
             try {
                 $disk->delete($path);
+                $disk->delete(\App\Services\ImageThumbnailService::thumbPathFor($path));
             } catch (\Throwable) {
                 // best-effort cleanup
             }

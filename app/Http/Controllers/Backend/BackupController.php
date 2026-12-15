@@ -48,7 +48,10 @@ class BackupController extends Controller
         if ($request->boolean('send_telegram')) {
             try {
                 // Encrypted archive only — never the passphrase, never plaintext SQL.
-                $sent = (bool) $this->telegram->sendDocument($r['path'], "Encrypted backup {$r['name']} — open with the passphrase shown on Admin → Backups.");
+                $contents = isset($r['disk_path']) ? $this->backups->readContents($r['name']) : null;
+                $sent = $contents !== null && $contents !== ''
+                    ? (bool) $this->telegram->sendDocumentContents($contents, $r['name'], "Encrypted backup {$r['name']} — open with the passphrase shown on Admin → Backups.")
+                    : (bool) $this->telegram->sendDocument($r['path'], "Encrypted backup {$r['name']} — open with the passphrase shown on Admin → Backups.");
             } catch (\Throwable $e) {
                 report($e);
             }
@@ -89,7 +92,12 @@ class BackupController extends Controller
         if (! $path) {
             abort(404);
         }
-        AuditLog::record('backup.downloaded', null, ['file' => basename($path), 'encrypted' => str_ends_with($path, BackupService::ARCHIVE_EXT)]);
+        $safe = basename($name);
+        AuditLog::record('backup.downloaded', null, ['file' => $safe, 'encrypted' => str_ends_with($safe, BackupService::ARCHIVE_EXT)]);
+
+        if (str_starts_with($path, 'backups/')) {
+            return \Illuminate\Support\Facades\Storage::disk('local')->download($path, $safe);
+        }
 
         return response()->download($path);
     }

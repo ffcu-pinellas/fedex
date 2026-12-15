@@ -193,14 +193,23 @@ class PublicController extends Controller
         );
 
         $disk = Storage::disk('local');
-        $mime = $disk->mimeType($path) ?: ($kind === 'photo' ? 'image/jpeg' : 'image/png');
-        $extension = strtolower((string) pathinfo($path, PATHINFO_EXTENSION));
+        // ?thumb=1 serves the ~800px WebP thumbnail when one exists (inline
+        // views only; downloads always get the original full-size proof).
+        $download = $request->boolean('download');
+        $servePath = $path;
+        if ($request->boolean('thumb') && ! $download) {
+            $thumbPath = \App\Services\ImageThumbnailService::thumbPathFor($path);
+            if ($disk->exists($thumbPath)) {
+                $servePath = $thumbPath;
+            }
+        }
+        $mime = $disk->mimeType($servePath) ?: ($kind === 'photo' ? 'image/jpeg' : 'image/png');
+        $extension = strtolower((string) pathinfo($servePath, PATHINFO_EXTENSION));
         if (! in_array($extension, ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'svg'], true)) {
             $extension = $kind === 'photo' ? 'jpg' : 'png';
         }
         $number = preg_replace('/[^A-Za-z0-9_-]/', '', (string) $shipment->tracking_number) ?: 'shipment';
         $filename = 'fedex-proof-of-delivery-' . $number . '-' . $kind . '.' . $extension;
-        $download = $request->boolean('download');
 
         $headers = [
             'Content-Type' => $mime,
@@ -210,8 +219,8 @@ class PublicController extends Controller
         ];
 
         return $download
-            ? $disk->download($path, $filename, $headers)
-            : $disk->response($path, $filename, $headers);
+            ? $disk->download($servePath, $filename, $headers)
+            : $disk->response($servePath, $filename, $headers);
     }
 
     /**
@@ -237,14 +246,21 @@ class PublicController extends Controller
         );
 
         $disk = Storage::disk('local');
-        $mime = $disk->mimeType($path) ?: 'image/jpeg';
-        $extension = strtolower((string) pathinfo($path, PATHINFO_EXTENSION));
+        $download = $request->boolean('download');
+        $servePath = $path;
+        if ($request->boolean('thumb') && ! $download) {
+            $thumbPath = \App\Services\ImageThumbnailService::thumbPathFor($path);
+            if ($disk->exists($thumbPath)) {
+                $servePath = $thumbPath;
+            }
+        }
+        $mime = $disk->mimeType($servePath) ?: 'image/jpeg';
+        $extension = strtolower((string) pathinfo($servePath, PATHINFO_EXTENSION));
         if (! in_array($extension, ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'], true)) {
             $extension = 'jpg';
         }
         $number = preg_replace('/[^A-Za-z0-9_-]/', '', (string) $shipment->tracking_number) ?: 'shipment';
         $filename = 'fedex-tracking-photo-' . $number . '-event' . $event->id . '.' . $extension;
-        $download = $request->boolean('download');
 
         $headers = [
             'Content-Type' => $mime,
@@ -254,8 +270,8 @@ class PublicController extends Controller
         ];
 
         return $download
-            ? $disk->download($path, $filename, $headers)
-            : $disk->response($path, $filename, $headers);
+            ? $disk->download($servePath, $filename, $headers)
+            : $disk->response($servePath, $filename, $headers);
     }
 
     /**

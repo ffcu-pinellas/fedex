@@ -19,9 +19,9 @@
                 <div class="phase3-view__delivered-info phase3-view__card-section">
                     <div class="phase3-view__delivered-info-image-column">
                         @if($hasPodPhoto)
-                            <img class="phase3-view__delivered-info-image" src="{{ $podBaseUrl }}photo" alt="" aria-hidden="true" loading="lazy" decoding="async">
+                            <img class="phase3-view__delivered-info-image" src="{{ $podBaseUrl }}photo?thumb=1" alt="" aria-hidden="true" loading="lazy" decoding="async">
                         @elseif($hasPodSignature)
-                            <img class="phase3-view__delivered-info-image phase3-view__delivered-info-image--signature" src="{{ $podBaseUrl }}signature" alt="" aria-hidden="true" loading="lazy" decoding="async">
+                            <img class="phase3-view__delivered-info-image phase3-view__delivered-info-image--signature" src="{{ $podBaseUrl }}signature?thumb=1" alt="" aria-hidden="true" loading="lazy" decoding="async">
                         @endif
                         <div class="phase3-view__delivered-details-link">
                             <button type="button" class="text-link text-link--dark text-link--large trk-view-details-link" data-trk-view-details="{{ $detailsKey }}" data-trk-more-text="{{ __('ui.public.tracking.view_more_details') }}" data-trk-less-text="{{ __('ui.public.tracking.view_less_details') }}" aria-expanded="false" aria-controls="trk-full-details{{ $suffix }}"> {{ __('ui.public.tracking.view_more_details') }} </button>

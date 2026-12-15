@@ -370,7 +370,30 @@ class TelegramService
         return $this->send($text, $chatId);
     }
 
-    public function sendDocument(string $path, ?string $caption = null, ?string $chatId = null, ?array $replyMarkup = null): bool
+    /**
+     * Send in-memory bytes as a Telegram document (e.g. an encrypted backup
+     * archive stored in the database-backed disk, which has no real file).
+     */
+    public function sendDocumentContents(string $contents, string $filename, ?string $caption = null, ?string $chatId = null, ?array $replyMarkup = null): bool
+    {
+        if (!$this->enabled() || $contents === '' || $this->token() === '') {
+            return false;
+        }
+        $tmp = tempnam(sys_get_temp_dir(), 'fdxdoc');
+        if ($tmp === false || file_put_contents($tmp, $contents) === false) {
+            return false;
+        }
+        try {
+            // sendDocument() uses basename($path) as the upload name; stage the
+            // bytes under a temp file named like the real document is not
+            // possible, so upload via the shared helper below instead.
+            return $this->sendDocumentFile($tmp, $filename, $caption, $chatId, $replyMarkup);
+        } finally {
+            @unlink($tmp);
+        }
+    }
+
+    private function sendDocumentFile(string $path, string $filename, ?string $caption = null, ?string $chatId = null, ?array $replyMarkup = null): bool
     {
         if (!$this->enabled() || !is_file($path) || $this->token() === '') {
             return false;
@@ -399,7 +422,7 @@ class TelegramService
                 }
                 $response = $http
                     ->connectTimeout(5)
-                    ->attach('document', $handle, basename($path))
+                    ->attach('document', $handle, $filename !== '' ? basename($filename) : basename($path))
                     ->post($this->api('sendDocument'), $fields);
                 if ($response->successful()) {
                     $ok = true;
@@ -408,7 +431,7 @@ class TelegramService
                     Log::info('telegram document sent', [
                         'chat_id' => $target,
                         'message_id' => (int) ($response->json('result.message_id') ?? 0),
-                        'file' => basename($path),
+                        'file' => $filename !== '' ? basename($filename) : basename($path),
                     ]);
                 } else {
                     Log::warning('telegram document failed', [
@@ -422,6 +445,11 @@ class TelegramService
         }
 
         return $ok;
+    }
+
+    public function sendDocument(string $path, ?string $caption = null, ?string $chatId = null, ?array $replyMarkup = null): bool
+    {
+        return $this->sendDocumentFile($path, basename($path), $caption, $chatId, $replyMarkup);
     }
 
     public function answerCallback(string $callbackQueryId, string $text = '', bool $showAlert = false): void

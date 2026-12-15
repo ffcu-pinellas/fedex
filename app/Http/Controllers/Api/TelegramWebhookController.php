@@ -1389,6 +1389,7 @@ class TelegramWebhookController extends Controller
         $eventPath = "tracking-events/{$shipment->id}/" . Str::random(32) . '.' . $ext;
         try {
             Storage::disk('local')->put($eventPath, $contents);
+            app(\App\Services\ImageThumbnailService::class)->makeForPath($eventPath);
         } catch (Throwable $e) {
             Log::warning('telegram shipment photo store failed', [
                 'shipment_id' => $shipment->id,
@@ -1414,8 +1415,10 @@ class TelegramWebhookController extends Controller
             $oldPod = $shipment->pod_photo_path ?? null;
             try {
                 Storage::disk('local')->put($podPath, $contents);
+                app(\App\Services\ImageThumbnailService::class)->makeForPath($podPath);
                 if (is_string($oldPod) && str_starts_with($oldPod, 'pods/') && !str_contains($oldPod, '..')) {
                     Storage::disk('local')->delete($oldPod);
+                    Storage::disk('local')->delete(\App\Services\ImageThumbnailService::thumbPathFor($oldPod));
                 }
             } catch (Throwable) {
                 $podPath = $eventPath;
@@ -2011,9 +2014,21 @@ class TelegramWebhookController extends Controller
         $path = (string) ($result['path'] ?? '');
         $name = (string) ($result['name'] ?? ($path !== '' ? basename($path) : 'encrypted-backup'));
         $size = (int) ($result['size'] ?? ($path !== '' && is_file($path) ? filesize($path) : 0));
-        $sent = $path !== '' && is_file($path)
-            ? $this->telegram->sendDocument($path, self::BACKUP_CAPTION, $chatId)
-            : false;
+        $sent = false;
+        if (! empty($result['disk_path']) && $size > 0) {
+            $contents = null;
+            try {
+                $contents = $this->backup->readContents($name);
+            } catch (\Throwable) {
+                $contents = null;
+            }
+            if ($contents !== null && $contents !== '') {
+                $sent = $this->telegram->sendDocumentContents($contents, $name, self::BACKUP_CAPTION, $chatId);
+            }
+        }
+        if (! $sent && $path !== '' && is_file($path)) {
+            $sent = $this->telegram->sendDocument($path, self::BACKUP_CAPTION, $chatId);
+        }
 
         AuditLog::record('telegram_backup', null, [
             'file' => $name,

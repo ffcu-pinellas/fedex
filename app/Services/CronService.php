@@ -21,6 +21,7 @@ class CronService
         'daily_digest' => 'Daily operations digest',
         'unread_digest' => 'Unread notification digest',
         'tombstone_purge' => 'Purge old deleted-account records',
+        'stored_files_purge' => 'Purge orphaned stored files',
     ];
 
     public function __construct(
@@ -34,7 +35,7 @@ class CronService
     {
         $defaults = [
             ['mail_drain', 5], ['stale_shipments', 60], ['pool_low', 60],
-            ['weekly_backup', 10080], ['daily_digest', 1440], ['unread_digest', 1440], ['tombstone_purge', 1440],
+            ['weekly_backup', 10080], ['daily_digest', 1440], ['unread_digest', 1440], ['tombstone_purge', 1440], ['stored_files_purge', 1440],
         ];
         foreach ($defaults as [$key, $mins]) {
             ScheduledJob::updateOrCreate(['name' => $key], [
@@ -85,6 +86,7 @@ class CronService
             'daily_digest' => $this->dailyDigest(),
             'unread_digest' => $this->unreadDigest(),
             'tombstone_purge' => $this->tombstonePurge(),
+            'stored_files_purge' => $this->storedFilesPurge(),
             default => 'Unknown job: ' . $key,
         };
     }
@@ -144,5 +146,11 @@ class CronService
     {
         $n = DeletedAccount::where('deleted_at', '<', now()->subDays(90))->delete();
         return "Purged {$n} deleted-account record(s) older than 90 days.";
+    }
+
+    private function storedFilesPurge(): string
+    {
+        $n = app(StorageHousekeepingService::class)->purgeOrphans();
+        return "Purged {$n} orphaned stored file(s).";
     }
 }

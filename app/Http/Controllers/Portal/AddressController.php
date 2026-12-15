@@ -28,6 +28,29 @@ class AddressController extends Controller
         ];
     }
 
+    private function normalize(array $data): array
+    {
+        $n = \App\Support\AddressNormalizer::class;
+        $country = $n::normalizeCountry((string) ($data['country'] ?? 'US'));
+        $data['country'] = $country;
+        foreach (['label', 'company', 'contact_name', 'address_line1', 'address_line2', 'city'] as $f) {
+            if (isset($data[$f]) && is_string($data[$f])) {
+                $data[$f] = $n::clean($data[$f]);
+            }
+        }
+        if (array_key_exists('state', $data)) {
+            $data['state'] = $n::normalizeState($data['state'] !== null ? (string) $data['state'] : null, $country);
+        }
+        if (array_key_exists('postal', $data)) {
+            $data['postal'] = $n::normalizePostal($data['postal'] !== null ? (string) $data['postal'] : null, $country);
+        }
+        if (! empty($data['email'])) {
+            $data['email'] = strtolower($n::clean((string) $data['email']));
+        }
+
+        return $data;
+    }
+
     public function index(Request $request)
     {
         return view('user.addresses.index', [
@@ -37,7 +60,7 @@ class AddressController extends Controller
 
     public function store(Request $request)
     {
-        $data = $request->validate($this->rules());
+        $data = $this->normalize($request->validate($this->rules()));
         $data['is_default'] = $request->boolean('is_default');
         $data['user_id'] = $request->user()->id;
         if ($data['is_default']) {
@@ -51,7 +74,7 @@ class AddressController extends Controller
     public function update(Request $request, Address $address)
     {
         abort_unless($address->user_id === $request->user()->id, 403);
-        $data = $request->validate($this->rules());
+        $data = $this->normalize($request->validate($this->rules()));
         $data['is_default'] = $request->boolean('is_default');
         if ($data['is_default']) {
             Address::where('user_id', $request->user()->id)->where('id', '!=', $address->id)->update(['is_default' => false]);

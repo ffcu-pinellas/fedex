@@ -42,15 +42,78 @@ class ShipmentService
         return $tn;
     }
 
+    /**
+     * Sanitize per-piece details from any caller shape:
+     * list of {weight,length,width,height} (also accepts weight_kg/length_cm/...).
+     * Returns [] when fewer than 2 usable pieces were supplied (single-package flow).
+     *
+     * @return array<int,array{weight:float,length:?float,width:?float,height:?float}>
+     */
+    public static function sanitizePieces($input): array
+    {
+        if (! is_array($input)) {
+            return [];
+        }
+        $out = [];
+        foreach ($input as $p) {
+            if (! is_array($p)) {
+                continue;
+            }
+            $weight = $p['weight'] ?? $p['weight_kg'] ?? null;
+            if ($weight === null || $weight === '' || ! is_numeric($weight) || (float) $weight <= 0) {
+                continue;
+            }
+            $num = function ($v) {
+                return ($v === null || $v === '' || ! is_numeric($v)) ? null : (float) $v;
+            };
+            $out[] = [
+                'weight' => round((float) $weight, 2),
+                'length' => $num($p['length'] ?? $p['length_cm'] ?? null),
+                'width' => $num($p['width'] ?? $p['width_cm'] ?? null),
+                'height' => $num($p['height'] ?? $p['height_cm'] ?? null),
+            ];
+            if (count($out) >= 10) {
+                break;
+            }
+        }
+
+        return count($out) >= 2 ? $out : [];
+    }
+
     public static function createShipment(array $data, ?User $owner, ?User $officer, ?Service $service, ?User $actor): Shipment
     {
         return DB::transaction(function () use ($data, $owner, $officer, $service, $actor) {
+            $data = \App\Support\AddressNormalizer::normalizeShipment($data);
+
+            // Multi-piece: sanitize per-box details (max 10), derive totals.
+            $pieces = self::sanitizePieces($data['package_details'] ?? null);
+            if ($pieces !== []) {
+                $data['package_details'] = $pieces;
+                $data['packages'] = count($pieces);
+                $data['weight_kg'] = round(array_sum(array_column($pieces, 'weight')), 2);
+                $data['length_cm'] = $pieces[0]['length'];
+                $data['width_cm'] = $pieces[0]['width'];
+                $data['height_cm'] = $pieces[0]['height'];
+            } else {
+                unset($data['package_details']);
+                if (isset($data['packages'])) {
+                    $data['packages'] = max(1, min(100, (int) $data['packages']));
+                }
+            }
+
             $format = $service?->tracking_format ?: '12';
             $tn = self::claimTrackingNumber($format, $service?->code, $actor);
             $rate = null;
             if ($service) {
-                $packages = max(1, (int) ($data['packages'] ?? 1));
-                $rate = self::estimateRate($service, (float) ($data['weight_kg'] ?? 0), $data['length_cm'] ?? null, $data['width_cm'] ?? null, $data['height_cm'] ?? null) * $packages;
+                if ($pieces !== []) {
+                    $rate = 0.0;
+                    foreach ($pieces as $piece) {
+                        $rate += self::estimateRate($service, (float) $piece['weight'], $piece['length'], $piece['width'], $piece['height']);
+                    }
+                } else {
+                    $packages = max(1, (int) ($data['packages'] ?? 1));
+                    $rate = self::estimateRate($service, (float) ($data['weight_kg'] ?? 0), $data['length_cm'] ?? null, $data['width_cm'] ?? null, $data['height_cm'] ?? null) * $packages;
+                }
                 $coverage = (float) ($data['insurance_amount'] ?? 0);
                 if ($coverage > 0) {
                     $rate += self::insurancePremium($coverage);

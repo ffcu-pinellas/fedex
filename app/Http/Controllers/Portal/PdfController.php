@@ -25,10 +25,21 @@ class PdfController extends Controller
     {
         abort_unless(\App\Models\Setting::getValue('pdf_labels_enabled', '1') === '1', 404);
         $this->authorizeShipment($request, $shipment);
-        $pdf = app(PdfLabelService::class)->labelPdf($shipment);
+        $svc = app(PdfLabelService::class);
+        $suffix = '';
+        if ($request->query('pieces') === 'all' && $shipment->isMultiPiece()) {
+            $pdf = $svc->labelPdfMulti($shipment);
+            $suffix = '-all' . $shipment->pieceCount() . 'pieces';
+        } elseif ($request->filled('piece') && $shipment->isMultiPiece()) {
+            $n = max(1, min($shipment->pieceCount(), (int) $request->query('piece')));
+            $pdf = $svc->labelPdf($shipment, $n, $shipment->pieceCount(), $shipment->piece($n));
+            $suffix = '-piece' . $n . 'of' . $shipment->pieceCount();
+        } else {
+            $pdf = $svc->labelPdf($shipment);
+        }
         return response($pdf, 200, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'attachment; filename="FedEx-Label-' . $shipment->tracking_number . '.pdf"',
+            'Content-Disposition' => 'attachment; filename="FedEx-Label-' . $shipment->tracking_number . $suffix . '.pdf"',
         ]);
     }
 

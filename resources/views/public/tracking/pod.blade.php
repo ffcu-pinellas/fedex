@@ -41,7 +41,7 @@
             @if($hasPodPhoto)
                 <figure class="trk-pod__figure">
                     <div class="trk-pod__frame">
-                        <img class="trk-pod__img" src="{{ $photoUrl }}" alt="Delivery photo for shipment {{ $number }}" loading="lazy" decoding="async">
+                        <img class="trk-pod__img" src="{{ $photoUrl }}?thumb=1" alt="Delivery photo for shipment {{ $number }}" loading="lazy" decoding="async">
                     </div>
                     <figcaption class="trk-pod__caption">
                         <span class="trk-pod__caption-label">Delivery photo</span>
@@ -51,7 +51,7 @@
             @if($hasPodSignature)
                 <figure class="trk-pod__figure trk-pod__figure--signature">
                     <div class="trk-pod__frame">
-                        <img class="trk-pod__img trk-pod__img--signature" src="{{ $signatureUrl }}" alt="Signature for shipment {{ $number }}" loading="lazy" decoding="async">
+                        <img class="trk-pod__img trk-pod__img--signature" src="{{ $signatureUrl }}?thumb=1" alt="Signature for shipment {{ $number }}" loading="lazy" decoding="async">
                     </div>
                     <figcaption class="trk-pod__caption">
                         <span class="trk-pod__caption-label">Signature</span>

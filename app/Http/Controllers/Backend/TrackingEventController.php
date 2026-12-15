@@ -40,13 +40,17 @@ class TrackingEventController extends Controller
             return null;
         }
 
-        return $request->file('photo')->store("tracking-events/{$shipment->id}", 'local');
+        $path = $request->file('photo')->store("tracking-events/{$shipment->id}", 'local');
+        app(\App\Services\ImageThumbnailService::class)->makeForPath($path);
+
+        return $path;
     }
 
     private function deletePhotoFile(?string $path): void
     {
         if (is_string($path) && $path !== '' && str_starts_with($path, 'tracking-events/') && ! str_contains($path, '..')) {
             Storage::disk('local')->delete($path);
+            Storage::disk('local')->delete(\App\Services\ImageThumbnailService::thumbPathFor($path));
         }
     }
 

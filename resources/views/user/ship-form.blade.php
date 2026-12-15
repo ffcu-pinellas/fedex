@@ -107,12 +107,18 @@
       <div></div>
     </div>
     @endif
+    <datalist id="addr-suggestions">
+      @foreach($addresses->pluck('address_line1')->filter()->unique() as $line)<option value="{{ $line }}">@endforeach
+    </datalist>
+    <datalist id="city-suggestions">
+      @foreach($addresses->pluck('city')->filter()->unique() as $city)<option value="{{ $city }}">@endforeach
+    </datalist>
     <label class="f">{{ __('ui.user.ship-form.country_territory') }}</label>
     <select name="sender_country" required>
       @foreach($countries as $code => $label)<option value="{{ $code }}" {{ $v('sender_country', 'US') === $code ? 'selected' : '' }}>{{ $label }}</option>@endforeach
     </select>
     <div class="frow">
-      <div><label class="f">{{ __('ui.user.ship-form.address_line_1') }}</label><input type="text" name="sender_address" value="{{ $v('sender_address') }}" required></div>
+      <div><label class="f">{{ __('ui.user.ship-form.address_line_1') }}</label><input type="text" name="sender_address" list="addr-suggestions" autocomplete="street-address" value="{{ $v('sender_address') }}" required></div>
       <div><label class="f">{{ __('ui.common.fields.address_line_2') }}</label><input type="text" name="sender_address2" value="{{ $v('sender_address2') }}"></div>
     </div>
     <div class="frow3">
@@ -135,7 +141,7 @@
       </div>
     </div>
     <div class="frow">
-      <div><label class="f">{{ __('ui.common.fields.city') }}</label><input type="text" name="sender_city" value="{{ $v('sender_city') }}" required></div>
+      <div><label class="f">{{ __('ui.common.fields.city') }}</label><input type="text" name="sender_city" list="city-suggestions" autocomplete="address-level2" value="{{ $v('sender_city') }}" required></div>
       <div></div>
     </div>
     <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" name="sender_residential" value="1" {{ $v('sender_residential') ? 'checked' : '' }}> {{ __('ui.common.fields.this_is_a_residential_address') }}</label>
@@ -187,7 +193,7 @@
       @foreach($countries as $code => $label)<option value="{{ $code }}" {{ $v('recipient_country', 'US') === $code ? 'selected' : '' }}>{{ $label }}</option>@endforeach
     </select>
     <div class="frow">
-      <div><label class="f">{{ __('ui.user.ship-form.address_line_1') }}</label><input type="text" name="recipient_address" value="{{ $v('recipient_address') }}" required></div>
+      <div><label class="f">{{ __('ui.user.ship-form.address_line_1') }}</label><input type="text" name="recipient_address" list="addr-suggestions" autocomplete="street-address" value="{{ $v('recipient_address') }}" required></div>
       <div><label class="f">{{ __('ui.common.fields.address_line_2') }}</label><input type="text" name="recipient_address2" value="{{ $v('recipient_address2') }}"></div>
     </div>
     <div class="frow3">
@@ -210,7 +216,7 @@
       </div>
     </div>
     <div class="frow">
-      <div><label class="f">{{ __('ui.common.fields.city') }}</label><input type="text" name="recipient_city" value="{{ $v('recipient_city') }}" required></div>
+      <div><label class="f">{{ __('ui.common.fields.city') }}</label><input type="text" name="recipient_city" list="city-suggestions" autocomplete="address-level2" value="{{ $v('recipient_city') }}" required></div>
       <div></div>
     </div>
     <label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" name="recipient_residential" value="1" {{ $v('recipient_residential') ? 'checked' : '' }}> {{ __('ui.common.fields.this_is_a_residential_address') }}</label>
@@ -237,6 +243,11 @@
       <div><label class="f">{{ __('ui.common.shared.length_cm') }}</label><input type="number" step="0.01" name="length_cm" value="{{ $v('length_cm') }}"></div>
       <div><label class="f">{{ __('ui.common.shared.width_cm') }}</label><input type="number" step="0.01" name="width_cm" value="{{ $v('width_cm') }}"></div>
       <div><label class="f">{{ __('ui.common.shared.height_cm') }}</label><input type="number" step="0.01" name="height_cm" value="{{ $v('height_cm') }}"></div>
+    </div>
+    <div id="package-details-wrap" style="display:none;margin-top:12px">
+      <p class="small" style="margin:0 0 8px"><strong>Box-by-box details</strong> — enter each box separately (up to 10). Totals and per-box labels are calculated from these rows; the fields above describe box 1.</p>
+      <div id="package-details-rows"></div>
+      <p class="small" id="package-details-total" style="margin:6px 0 0"></p>
     </div>
     <div class="frow">
       <div>
@@ -733,6 +744,39 @@
     if (el) { el.addEventListener('input', function () { clearTimeout(quoteTimer); quoteTimer = setTimeout(fetchQuote, 450); }); }
     if (el) { el.addEventListener('change', fetchQuote); }
   });
+
+  // Multi-piece: row per box when packages > 1 (max 10 detailed boxes).
+  function syncPackageRows() {
+    var wrap = document.getElementById('package-details-wrap');
+    var rows = document.getElementById('package-details-rows');
+    var total = document.getElementById('package-details-total');
+    var pkgEl = document.getElementById('packages');
+    if (!wrap || !rows || !pkgEl) return;
+    var n = parseInt(pkgEl.value || '1', 10);
+    if (!(n > 1)) { wrap.style.display = 'none'; rows.innerHTML = ''; if (total) total.textContent = ''; return; }
+    wrap.style.display = 'block';
+    n = Math.min(n, 10);
+    var html = '';
+    for (var i = 0; i < n; i++) {
+      html += '<div style="display:grid;grid-template-columns:80px repeat(4,1fr);gap:8px;align-items:end;margin-bottom:6px">'
+        + '<span class="small"><strong>Box ' + (i + 1) + '</strong></span>'
+        + '<label class="f">Weight (kg)<input type="number" step="0.01" min="0.01" name="package_details[' + i + '][weight]" required></label>'
+        + '<label class="f">Length (cm)<input type="number" step="0.01" min="0" name="package_details[' + i + '][length]"></label>'
+        + '<label class="f">Width (cm)<input type="number" step="0.01" min="0" name="package_details[' + i + '][width]"></label>'
+        + '<label class="f">Height (cm)<input type="number" step="0.01" min="0" name="package_details[' + i + '][height]"></label>'
+        + '</div>';
+    }
+    rows.innerHTML = html;
+    rows.querySelectorAll('input').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        var sum = 0;
+        rows.querySelectorAll('[name$="[weight]"]').forEach(function (w) { var v = parseFloat(w.value); if (!isNaN(v)) sum += v; });
+        if (total) total.textContent = sum > 0 ? ('Total weight from boxes: ' + sum.toFixed(2) + ' kg') : '';
+      });
+    });
+  }
+  var pkgInput = document.getElementById('packages');
+  if (pkgInput) { pkgInput.addEventListener('input', syncPackageRows); pkgInput.addEventListener('change', syncPackageRows); syncPackageRows(); }
 
   // Service cards sync
   function syncServiceCards() {

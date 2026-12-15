@@ -52,6 +52,7 @@ class ShipmentPhotoService
                 if (! is_string($path) || $path === '') {
                     continue;
                 }
+                app(ImageThumbnailService::class)->makeForPath($path);
 
                 $saved[] = ShipmentPhoto::create([
                     'shipment_id' => $shipment->getKey(),

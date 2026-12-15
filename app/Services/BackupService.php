@@ -10,6 +10,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Backup confidence (G8).
@@ -43,6 +44,33 @@ class BackupService
         return $dir;
     }
 
+    /** Disk-relative path on the database-backed `local` disk (survives redeploys). */
+    public function diskPathFor(string $name): string
+    {
+        return 'backups/' . basename($name);
+    }
+
+    public function disk(): \Illuminate\Contracts\Filesystem\Filesystem
+    {
+        return Storage::disk('local');
+    }
+
+    /** Read a backup's bytes from the DB disk, falling back to the legacy filesystem copy. */
+    public function readContents(string $name): ?string
+    {
+        $diskPath = $this->diskPathFor($name);
+        try {
+            if ($this->disk()->exists($diskPath)) {
+                return (string) $this->disk()->get($diskPath);
+            }
+        } catch (\Throwable) {
+            // fall through to legacy file
+        }
+        $path = $this->directory() . DIRECTORY_SEPARATOR . basename($name);
+
+        return is_file($path) ? (string) file_get_contents($path) : null;
+    }
+
     // ------------------------------------------------------------------
     // Archive creation
     // ------------------------------------------------------------------
@@ -58,7 +86,7 @@ class BackupService
         $stamp = now()->format('Ymd-His');
         $name = 'fedex-backup-' . $stamp . self::ARCHIVE_EXT;
         $n = 1;
-        while (is_file($dir . DIRECTORY_SEPARATOR . $name)) {
+        while (is_file($dir . DIRECTORY_SEPARATOR . $name) || $this->disk()->exists($this->diskPathFor($name))) {
             $n++;
             $name = 'fedex-backup-' . $stamp . '-' . $n . self::ARCHIVE_EXT;
         }
@@ -89,18 +117,22 @@ class BackupService
         @unlink($zipPath);
 
         $blob = $this->encryptBlob($zipBytes, $this->passphrase());
-        if (file_put_contents($path, $blob) === false) {
-            throw new \RuntimeException('Could not write backup archive.');
-        }
+        $diskPath = $this->diskPathFor($name);
+        $this->disk()->put($diskPath, $blob);
+        // Best-effort legacy filesystem copy (keeps `path` a real file for
+        // existing callers/tests); the DB disk copy above is authoritative
+        // and is the one that survives redeploys.
+        @file_put_contents($path, $blob);
         @chmod($path, 0600);
 
-        $run = $this->recordRun($name, (int) (filesize($path) ?: 0), true, $counts, count($tables), $source);
+        $run = $this->recordRun($name, strlen($blob), true, $counts, count($tables), $source);
         $this->prune((int) (Setting::getValue('backup_keep', '4') ?: 4));
 
         return [
             'path' => $path,
+            'disk_path' => $diskPath,
             'name' => $name,
-            'size' => (int) (filesize($path) ?: 0),
+            'size' => strlen($blob),
             'encrypted' => true,
             'tables' => count($tables),
             'customers' => (int) $counts['customers'],
@@ -122,12 +154,14 @@ class BackupService
         $path = $dir . DIRECTORY_SEPARATOR . $name;
 
         [$sql, $tables, $counts] = $this->buildDump();
-        File::put($path, gzencode($sql, 9));
+        $gz = gzencode($sql, 9);
+        $this->disk()->put($this->diskPathFor($name), $gz);
+        File::put($path, $gz);
 
-        $this->recordRun($name, (int) (filesize($path) ?: 0), false, $counts, count($tables), 'legacy');
+        $this->recordRun($name, strlen($gz), false, $counts, count($tables), 'legacy');
         $this->prune((int) (Setting::getValue('backup_keep', '4') ?: 4));
 
-        return ['path' => $path, 'name' => $name, 'size' => (int) (filesize($path) ?: 0), 'tables' => count($tables)];
+        return ['path' => $path, 'disk_path' => $this->diskPathFor($name), 'name' => $name, 'size' => strlen($gz), 'tables' => count($tables)];
     }
 
     /**
@@ -161,11 +195,19 @@ class BackupService
                     continue;
                 }
                 $colList = '`' . implode('`,`', $cols) . '`';
-                $rows = DB::table($table)->orderBy($cols[0])->cursor();
+                $query = DB::table($table)->orderBy($cols[0]);
+                // Never dump prior backup archives: they live in stored_files
+                // under backups/ and would make every backup contain all
+                // previous ones (exponential growth). A restore brings back
+                // business files from stored_files, not the backups themselves.
+                if ($table === 'stored_files' && in_array('path', $cols, true)) {
+                    $query->where('path', 'not like', 'backups/%');
+                }
+                $rows = $query->cursor();
                 foreach ($rows as $row) {
                     $vals = [];
                     foreach ($cols as $c) {
-                        $vals[] = $this->sqlValue($row->{$c} ?? null, $driver);
+                        $vals[] = $this->sqlValue($row->{$c} ?? null, $driver, $table, $c);
                     }
                     $sql .= 'INSERT INTO `' . $table . '` (' . $colList . ') VALUES (' . implode(',', $vals) . ");\n";
                 }
@@ -202,10 +244,16 @@ class BackupService
         }
     }
 
-    private function sqlValue($value, string $driver): string
+    private function sqlValue($value, string $driver, ?string $table = null, ?string $column = null): string
     {
         if ($value === null) {
             return 'NULL';
+        }
+        // Raw file bytes (stored_files.contents) must round-trip exactly:
+        // a hex literal preserves \0 and every other byte, unlike the
+        // escaped-string path below which strips NULs and corrupts blobs.
+        if ($table === 'stored_files' && $column === 'contents') {
+            return "X'" . bin2hex((string) $value) . "'";
         }
         if (is_bool($value)) {
             return $value ? '1' : '0';
@@ -326,7 +374,11 @@ class BackupService
             }
             $result['archive'] = basename($archive);
 
-            $blob = (string) file_get_contents($archive);
+            $blob = $this->readContents(basename($archive)) ?? '';
+            if ($blob === '' ) {
+                // latestEncryptedArchivePath may have returned a legacy filesystem path.
+                $blob = is_file($archive) ? (string) file_get_contents($archive) : '';
+            }
             $result['integrity']['magic'] = str_starts_with($blob, self::ARCHIVE_MAGIC);
 
             $plain = $this->decryptBlob($blob, $this->passphrase());
@@ -454,14 +506,28 @@ class BackupService
 
     public function latestEncryptedArchivePath(): ?string
     {
-        $dir = $this->directory();
         $run = BackupRun::where('encrypted', true)->orderByDesc('created_at')->orderByDesc('id')->first();
         if ($run) {
-            $candidate = $dir . DIRECTORY_SEPARATOR . basename((string) $run->filename);
+            $diskPath = $this->diskPathFor((string) $run->filename);
+            if ($this->disk()->exists($diskPath)) {
+                return $diskPath;
+            }
+            $candidate = $this->directory() . DIRECTORY_SEPARATOR . basename((string) $run->filename);
             if (is_file($candidate)) {
                 return $candidate;
             }
         }
+        // Newest DB-disk archive.
+        try {
+            $diskFiles = collect($this->disk()->files('backups'))
+                ->filter(fn ($f) => str_ends_with($f, self::ARCHIVE_EXT))
+                ->sortByDesc(fn ($f) => $this->disk()->lastModified($f) ?: 0);
+            if ($diskFiles->isNotEmpty()) {
+                return $diskFiles->first();
+            }
+        } catch (\Throwable) {
+        }
+        $dir = $this->directory();
         $files = glob($dir . DIRECTORY_SEPARATOR . 'fedex-backup-*' . self::ARCHIVE_EXT) ?: [];
         usort($files, fn ($a, $b) => (filemtime($b) ?: 0) <=> (filemtime($a) ?: 0));
 
@@ -534,7 +600,7 @@ class BackupService
                 'customers' => (int) $last->customers_count,
                 'shipments' => (int) $last->shipments_count,
                 'tables' => (int) $last->tables_count,
-                'file_exists' => is_file($this->directory() . DIRECTORY_SEPARATOR . basename((string) $last->filename)),
+                'file_exists' => $this->disk()->exists($this->diskPathFor((string) $last->filename)) || is_file($this->directory() . DIRECTORY_SEPARATOR . basename((string) $last->filename)),
             ] : null,
             'last_encrypted_backup' => $lastEncrypted ? [
                 'name' => $lastEncrypted->filename,
@@ -570,17 +636,41 @@ class BackupService
      */
     public function list(): array
     {
+        $out = [];
+        $seen = [];
+        try {
+            foreach ($this->disk()->files('backups') as $file) {
+                $name = basename($file);
+                if (! str_ends_with($name, self::LEGACY_EXT) && ! str_ends_with($name, self::ARCHIVE_EXT)) {
+                    continue;
+                }
+                $seen[$name] = true;
+                $mtime = $this->disk()->lastModified($file) ?: time();
+                $out[] = [
+                    'name' => $name,
+                    'disk_path' => $file,
+                    'size' => $this->disk()->size($file) ?: 0,
+                    'modified' => date('Y-m-d H:i:s', $mtime),
+                    'encrypted' => str_ends_with($name, self::ARCHIVE_EXT),
+                    'mtime' => $mtime,
+                ];
+            }
+        } catch (\Throwable) {
+        }
         $dir = $this->directory();
         $files = array_merge(
             glob($dir . DIRECTORY_SEPARATOR . '*' . self::LEGACY_EXT) ?: [],
             glob($dir . DIRECTORY_SEPARATOR . '*' . self::ARCHIVE_EXT) ?: []
         );
-        $out = [];
         foreach ($files as $file) {
             $name = basename($file);
+            if (isset($seen[$name])) {
+                continue;
+            }
             $mtime = filemtime($file) ?: time();
             $out[] = [
                 'name' => $name,
+                'disk_path' => null,
                 'size' => filesize($file) ?: 0,
                 'modified' => date('Y-m-d H:i:s', $mtime),
                 'encrypted' => str_ends_with($name, self::ARCHIVE_EXT),
@@ -592,13 +682,21 @@ class BackupService
         return $out;
     }
 
+    /** Disk-relative path when the archive is in the DB disk, else the legacy filesystem path, else null. */
     public function pathFor(string $name): ?string
     {
         $safe = basename($name);
         $allowed = str_ends_with($safe, self::LEGACY_EXT) || str_ends_with($safe, self::ARCHIVE_EXT);
+        if (! $allowed) {
+            return null;
+        }
+        $diskPath = $this->diskPathFor($safe);
+        if ($this->disk()->exists($diskPath)) {
+            return $diskPath;
+        }
         $path = $this->directory() . DIRECTORY_SEPARATOR . $safe;
 
-        return ($allowed && is_file($path)) ? $path : null;
+        return is_file($path) ? $path : null;
     }
 
     public function prune(int $keep): void
@@ -609,6 +707,10 @@ class BackupService
             $path = $this->directory() . DIRECTORY_SEPARATOR . $old['name'];
             if (is_file($path)) {
                 @unlink($path);
+            }
+            try {
+                $this->disk()->delete($this->diskPathFor($old['name']));
+            } catch (\Throwable) {
             }
             try {
                 BackupRun::where('filename', $old['name'])->delete();

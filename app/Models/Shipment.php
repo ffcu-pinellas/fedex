@@ -26,7 +26,7 @@ class Shipment extends Model
         'tracking_number', 'tracking_number_id', 'user_id', 'officer_id', 'service_id', 'status',
         'sender_name', 'sender_company', 'sender_address', 'sender_address2', 'sender_address3', 'sender_city', 'sender_state', 'sender_postal', 'sender_country', 'sender_phone', 'sender_phone_ext', 'sender_email', 'sender_tax_id', 'sender_residential',
         'recipient_name', 'recipient_company', 'recipient_address', 'recipient_address2', 'recipient_address3', 'recipient_city', 'recipient_state', 'recipient_postal', 'recipient_country', 'recipient_phone', 'recipient_phone_ext', 'recipient_email', 'recipient_tax_id', 'recipient_residential',
-        'weight_kg', 'length_cm', 'width_cm', 'height_cm', 'packages', 'declared_value', 'cod_amount',
+        'weight_kg', 'length_cm', 'width_cm', 'height_cm', 'packages', 'package_details', 'declared_value', 'cod_amount',
         'rate_amount', 'estimated_delivery_at', 'picked_up_at', 'delivered_at', 'notes',
         'guest_name', 'guest_email', 'guest_phone', 'pod_photo_path', 'pod_signature_path', 'pod_location', 'pod_by', 'pod_at',
         'hold_location_id', 'delivery_instructions', 'remote_sign', 'contents_type',
@@ -53,6 +53,7 @@ class Shipment extends Model
             'recipient_residential' => 'boolean',
             'insurance_amount' => 'decimal:2',
             'invalidated_at' => 'datetime',
+            'package_details' => 'array',
         ];
     }
 
@@ -104,6 +105,58 @@ class Shipment extends Model
         $from = trim("{$this->sender_city}, {$this->sender_state}");
         $to = trim("{$this->recipient_city}, {$this->recipient_state}");
         return $from . ' → ' . $to;
+    }
+
+    /** Per-piece details [{weight,length,width,height}] or [] for single-package shipments. */
+    public function pieceDetails(): array
+    {
+        $details = $this->package_details;
+        if (! is_array($details) || $details === []) {
+            return [];
+        }
+
+        return array_values(array_map(fn ($p) => is_array($p) ? [
+            'weight' => isset($p['weight']) ? (float) $p['weight'] : null,
+            'length' => isset($p['length']) ? (float) $p['length'] : null,
+            'width' => isset($p['width']) ? (float) $p['width'] : null,
+            'height' => isset($p['height']) ? (float) $p['height'] : null,
+        ] : [], $details));
+    }
+
+    /** Number of pieces: explicit details win, then the packages count, else 1. */
+    public function pieceCount(): int
+    {
+        $details = $this->pieceDetails();
+        if ($details !== []) {
+            return max(1, count($details));
+        }
+
+        return max(1, (int) ($this->packages ?: 1));
+    }
+
+    public function isMultiPiece(): bool
+    {
+        return $this->pieceCount() > 1;
+    }
+
+    /** @return array{weight:?float,length:?float,width:?float,height:?float}|null 1-based piece */
+    public function piece(int $index): ?array
+    {
+        $details = $this->pieceDetails();
+        if ($details === []) {
+            if ($index !== 1) {
+                return null;
+            }
+
+            return [
+                'weight' => $this->weight_kg !== null ? (float) $this->weight_kg : null,
+                'length' => $this->length_cm !== null ? (float) $this->length_cm : null,
+                'width' => $this->width_cm !== null ? (float) $this->width_cm : null,
+                'height' => $this->height_cm !== null ? (float) $this->height_cm : null,
+            ];
+        }
+
+        return $details[$index - 1] ?? null;
     }
 
     /** FedEx badge colour for a shipment status. */

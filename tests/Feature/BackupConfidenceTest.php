@@ -227,10 +227,14 @@ class BackupConfidenceTest extends TestCase
         $archive = app(BackupService::class)->createEncryptedArchive();
 
         // Tamper with a ciphertext byte -> HMAC check must fail.
-        $bytes = (string) file_get_contents($archive['path']);
+        $this->assertArrayHasKey('disk_path', $archive);
+        $bytes = (string) \Illuminate\Support\Facades\Storage::disk('local')->get($archive['disk_path']);
         $last = strlen($bytes) - 1;
         $bytes[$last] = chr(ord($bytes[$last]) ^ 0xFF);
-        file_put_contents($archive['path'], $bytes);
+        \Illuminate\Support\Facades\Storage::disk('local')->put($archive['disk_path'], $bytes);
+        if (is_file($archive['path'])) {
+            file_put_contents($archive['path'], $bytes);
+        }
 
         $failed = app(BackupService::class)->restoreTest();
         $this->assertFalse($failed['ok']);
@@ -405,7 +409,7 @@ class BackupConfidenceTest extends TestCase
 
         $run = BackupRun::firstOrFail();
         $passphrase = (string) Setting::getValue('backup_passphrase');
-        $encryptedPath = storage_path('app/backups/' . $run->filename);
+        $encryptedBytes = app(BackupService::class)->readContents($run->filename);
 
         $sent = Http::recorded();
         $this->assertNotEmpty($sent, 'Expected the encrypted archive to be sent to Telegram.');
@@ -420,7 +424,7 @@ class BackupConfidenceTest extends TestCase
                 $this->assertStringContainsString($run->filename, $body);
                 // The uploaded payload is the encrypted archive, not a .sql.gz or plaintext.
                 $this->assertStringNotContainsString('.sql.gz', $body);
-                $this->assertStringStartsWith(BackupService::ARCHIVE_MAGIC, (string) file_get_contents($encryptedPath));
+                $this->assertStringStartsWith(BackupService::ARCHIVE_MAGIC, (string) $encryptedBytes);
             }
         }
         $this->assertTrue($sawDocument, 'Expected a Telegram sendDocument request for the archive.');

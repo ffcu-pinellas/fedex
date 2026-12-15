@@ -25,6 +25,7 @@
   <a href="/portal/admin/billing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>Invoices &amp; statements</a>
   <a href="/portal/admin/tracking-notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 10-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>Tracking notifications</a>
   <a href="{{ route('admin.backups.index') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7c0-2 3.6-3 8-3s8 1 8 3-3.6 3-8 3-8-1-8-3z"/><path d="M4 7v10c0 2 3.6 3 8 3s8-1 8-3V7"/></svg>Backups &amp; restore</a>
+  <a href="{{ route('admin.system-health.index') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg>System health</a>
   <a href="{{ route('admin.staff.index') }}">{{ __('staff.admin_title') }}</a>
   <a href="{{ route('admin.settings.index') }}">{{ __('fedex.settings') ?? 'Settings' }}</a>
   <a href="{{ route('admin.audit.index') }}">{{ __('fedex.audit_log') ?? 'Audit log' }}</a>

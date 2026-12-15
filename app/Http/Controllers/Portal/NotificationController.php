@@ -24,16 +24,42 @@ class NotificationController extends Controller
         'ticket_reply',
     ];
 
+    /** Topic presets: quick filters over notification types. */
+    public const PRESETS = [
+        'important' => ['exception', 'delivered', 'out_for_delivery'],
+        'quiet' => ['delivered'],
+        'all' => [],
+    ];
+
     public function index(Request $request)
     {
         $user = $request->user();
+        $type = trim((string) $request->query('type', ''));
+        $preset = trim((string) $request->query('preset', ''));
+        $unreadOnly = $request->boolean('unread');
+
+        $query = $user->notifications();
+        if ($preset !== '' && isset(self::PRESETS[$preset]) && self::PRESETS[$preset] !== []) {
+            $query->whereIn('type', self::PRESETS[$preset]);
+        } elseif ($type !== '') {
+            $query->where('type', $type);
+        }
+        if ($unreadOnly) {
+            $query->whereNull('read_at');
+        }
+
         return view('user.notifications.index', [
-            'notifications' => $user->notifications()->paginate(20),
+            'notifications' => $query->paginate(20)->withQueryString(),
             'prefs' => $user->notificationPrefs(),
             'unread' => $user->notifications()->whereNull('read_at')->count(),
             'channelKeys' => self::CHANNEL_KEYS,
             'eventKeys' => self::EVENT_KEYS,
             'smsConfigured' => app(SmsService::class)->enabled(),
+            'filterType' => $type,
+            'filterPreset' => $preset,
+            'filterUnread' => $unreadOnly,
+            'types' => $user->notifications()->distinct()->orderBy('type')->pluck('type'),
+            'presets' => self::PRESETS,
         ]);
     }
 
@@ -61,10 +87,16 @@ class NotificationController extends Controller
      */
     public function prefs(Request $request)
     {
-        $request->validate(['prefs' => ['nullable', 'array']]);
+        $request->validate([
+            'prefs' => ['nullable', 'array'],
+            'email_digest_frequency' => ['nullable', 'in:immediate,daily,weekly,off'],
+        ]);
 
         $user = $request->user();
         $prefs = $user->notificationPrefs();
+
+        $freq = (string) $request->input('email_digest_frequency', $prefs['email_digest_frequency'] ?? 'immediate');
+        $prefs['email_digest_frequency'] = in_array($freq, ['immediate', 'daily', 'weekly', 'off'], true) ? $freq : 'immediate';
 
         foreach (self::EVENT_KEYS as $event) {
             $any = false;

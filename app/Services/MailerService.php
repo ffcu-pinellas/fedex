@@ -45,7 +45,7 @@ class MailerService
      * Render + send (or queue) an email from an editable template.
      * Returns the EmailLog (null if recipient empty).
      */
-    public function sendTemplate(string $code, string $recipient, array $vars = []): ?EmailLog
+    public function sendTemplate(string $code, string $recipient, array $vars = [], bool $forceQueue = false): ?EmailLog
     {
         $recipient = trim($recipient);
         if ($recipient === '') return null;
@@ -70,13 +70,13 @@ class MailerService
             return $this->deliver($log, $subject, $body);
         }
 
-        if ($this->queueEnabled()) {
+        if ($forceQueue || $this->queueEnabled()) {
             return $log;
         }
         return $this->deliver($log, $subject, $body);
     }
 
-    public function sendPlain(string $recipient, string $subject, string $bodyHtml, string $code = 'plain'): ?EmailLog
+    public function sendPlain(string $recipient, string $subject, string $bodyHtml, string $code = 'plain', bool $forceQueue = false): ?EmailLog
     {
         $recipient = trim($recipient);
         if ($recipient === '') return null;
@@ -91,7 +91,7 @@ class MailerService
         if ($this->hasColumnBody()) {
             $log->forceFill(['body_html' => $bodyHtml])->save();
         }
-        return $this->queueEnabled() && $this->hasColumnBody()
+        return ($forceQueue || $this->queueEnabled()) && $this->hasColumnBody()
             ? $log
             : $this->deliver($log, $subject, $bodyHtml);
     }
@@ -136,11 +136,51 @@ class MailerService
     public function drainQueue(int $limit = 50): int
     {
         $n = 0;
-        EmailLog::where('status', 'queued')->orderBy('id')->limit($limit)->get()->each(function ($log) use (&$n) {
+        $held = 0;
+        EmailLog::where('status', 'queued')->orderBy('id')->limit($limit * 4)->get()->each(function ($log) use (&$n, &$held, $limit) {
+            if ($this->digestHold($log)) {
+                $held++;
+                return;
+            }
+            if ($n >= $limit) {
+                return;
+            }
             $this->deliver($log);
             $n++;
         });
         return $n;
+    }
+
+    /**
+     * Per-user email digest gating: a queued (non-transactional) email is
+     * held until it is old enough for the recipient's frequency
+     * (daily >= 24h, weekly >= 7d, off = held). Security/OTP/reset mail
+     * always goes immediately. Guests (no user row) are immediate.
+     */
+    private function digestHold(EmailLog $log): bool
+    {
+        if (in_array((string) $log->template_code, ['otp', 'password_reset'], true)) {
+            return false;
+        }
+        static $cache = [];
+        $email = strtolower(trim((string) $log->recipient));
+        if (! array_key_exists($email, $cache)) {
+            $cache[$email] = \App\Models\User::whereRaw('LOWER(email) = ?', [$email])->first();
+        }
+        $user = $cache[$email];
+        if (! $user) {
+            return false;
+        }
+        $freq = (string) ($user->notificationPrefs()['email_digest_frequency'] ?? 'immediate');
+        if ($freq === 'immediate' || $freq === '') {
+            return false;
+        }
+        if ($freq === 'off') {
+            return true;
+        }
+        $ageHours = $log->created_at ? $log->created_at->diffInHours(now(), true) : 0;
+
+        return $freq === 'weekly' ? $ageHours < 24 * 7 : $ageHours < 24;
     }
 
     public function render(string $code, array $vars): array

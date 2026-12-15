@@ -94,6 +94,7 @@ class OfficerBoardController extends Controller
         ];
         if ($request->hasFile('photo')) {
             $updates['pod_photo_path'] = $data['photo']->store("pods/{$shipment->id}", 'local');
+            app(\App\Services\ImageThumbnailService::class)->makeForPath($updates['pod_photo_path']);
         }
         if (!empty($data['signature'])) {
             $b64 = preg_replace('/^data:image\/png;base64,/', '', $data['signature']);

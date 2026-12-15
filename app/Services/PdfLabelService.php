@@ -399,9 +399,29 @@ class PdfLabelService
             . strtoupper((string) ($s->billing_ref_dept ?? ''));
     }
 
-    public function labelPdf(Shipment $s): string
+    public function labelPdf(Shipment $s, ?int $pieceIndex = null, ?int $pieceCount = null, ?array $pieceDims = null): string
     {
         $s->loadMissing('service');
+        $content = $this->buildLabelContent($s, $pieceIndex, $pieceCount, $pieceDims);
+
+        return $this->buildPdf($content, $this->labelImages($s));
+    }
+
+    /** Multi-page PDF with one label page per piece (same tracking number, PKG i/N on each). */
+    public function labelPdfMulti(Shipment $s): string
+    {
+        $s->loadMissing('service');
+        $count = $s->pieceCount();
+        $pages = [];
+        for ($i = 1; $i <= $count; $i++) {
+            $pages[] = $this->buildLabelContent($s, $i, $count, $s->piece($i));
+        }
+
+        return $this->buildPdfPages($pages, $this->labelImages($s));
+    }
+
+    private function buildLabelContent(Shipment $s, ?int $pieceIndex = null, ?int $pieceCount = null, ?array $pieceDims = null): string
+    {
         $this->ops = [];
 
         // Sample page content: clip to Letter then a single CTM for the 4x6 label.
@@ -412,6 +432,9 @@ class PdfLabelService
         // Use the raw stored value: the model's decimal:2 cast would round e.g. 0.45359237
         // kg (1.00 lb) down to 0.45 before conversion.
         $weightKg = $s->getAttributes()['weight_kg'] ?? $s->weight_kg;
+        if ($pieceDims !== null && isset($pieceDims['weight']) && $pieceDims['weight'] !== null) {
+            $weightKg = $pieceDims['weight'];
+        }
         $weightLb = number_format(((float) $weightKg) * 2.20462, 2);
         $est = $s->estimated_delivery_at ?? now()->addDays((int) ($s->service->estimated_days ?? 1));
 
@@ -512,9 +535,15 @@ class PdfLabelService
         // --- handling code + bottom barcode -------------------------------------
         $this->text('F2', 34, 40.08, 416.00, $this->handlingCode($s), 75);
 
+        // --- multi-piece marker (only when this shipment has >1 piece) ----------
+        $count = $pieceCount ?? $s->pieceCount();
+        if ($count > 1 && $pieceIndex !== null) {
+            $this->text('F2', 11, 43.68, 605.00, 'PKG ' . $pieceIndex . '/' . $count . '  Piece ' . $pieceIndex . ' of ' . $count, 75);
+        }
+
         $this->ops[] = 'Q';
 
-        return $this->buildPdf(implode("\n", $this->ops), $this->labelImages($s));
+        return implode("\n", $this->ops);
     }
 
     /** x for a right-aligned Courier-Bold (Tz 100) service line. */
@@ -739,6 +768,64 @@ class PdfLabelService
         ];
 
         return $images;
+    }
+
+    /** Multi-page variant of buildPdf(): one page per content string, shared fonts/images. */
+    private function buildPdfPages(array $contentsList, array $images = []): string
+    {
+        $n = max(1, count($contentsList));
+        $objects = [];
+        $objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+        $pageIds = [];
+        for ($i = 0; $i < $n; $i++) {
+            $pageIds[] = (3 + $i) . ' 0 R';
+        }
+        $objects[2] = '<< /Type /Pages /Kids [' . implode(' ', $pageIds) . '] /Count ' . $n . ' >>';
+
+        $fontBase = 3 + $n; // F1..F4
+        $contentBase = $fontBase + 4;
+        $nextId = $contentBase + $n;
+        $xobj = '';
+        $imgIds = [];
+        foreach ($images as $name => $img) {
+            $imgIds[$name] = $nextId;
+            $xobj .= " /{$name} {$nextId} 0 R";
+            $nextId++;
+        }
+        $resources = '<< /Font << /F1 ' . $fontBase . ' 0 R /F2 ' . ($fontBase + 1) . ' 0 R /F6 ' . ($fontBase + 2) . ' 0 R /F4 ' . ($fontBase + 3) . ' 0 R >> '
+            . "/XObject <<{$xobj} >> /ProcSet [/PDF /Text /ImageC] >>";
+        for ($i = 0; $i < $n; $i++) {
+            $objects[3 + $i] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources ' . $resources . ' /Contents ' . ($contentBase + $i) . ' 0 R >>';
+        }
+        $objects[$fontBase] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /MacRomanEncoding >>';
+        $objects[$fontBase + 1] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /MacRomanEncoding >>';
+        $objects[$fontBase + 2] = '<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold /Encoding /MacRomanEncoding >>';
+        $objects[$fontBase + 3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-BoldOblique /Encoding /MacRomanEncoding >>';
+        foreach ($contentsList as $i => $content) {
+            $stream = gzcompress($content, 9);
+            $objects[$contentBase + $i] = '<< /Length ' . strlen($stream) . " /Filter /FlateDecode >>\nstream\n" . $stream . "\nendstream";
+        }
+        foreach ($images as $name => $img) {
+            $data = gzcompress($img['data'], 9);
+            $objects[$imgIds[$name]] = '<< /Type /XObject /Subtype /Image /Width ' . $img['width']
+                . ' /Height ' . $img['height'] . ' /ColorSpace /DeviceGray /BitsPerComponent 8 /Length '
+                . strlen($data) . " /Filter /FlateDecode >>\nstream\n" . $data . "\nendstream";
+        }
+        $count = $nextId;
+        $pdf = "%PDF-1.4\n";
+        $offsets = [];
+        for ($i = 1; $i < $count; $i++) {
+            $offsets[$i] = strlen($pdf);
+            $pdf .= $i . " 0 obj\n" . $objects[$i] . "\nendobj\n";
+        }
+        $xref = strlen($pdf);
+        $pdf .= "xref\n0 {$count}\n0000000000 65535 f \n";
+        for ($i = 1; $i < $count; $i++) {
+            $pdf .= sprintf("%010d 00000 n \n", $offsets[$i]);
+        }
+        $pdf .= "trailer\n<< /Size {$count} /Root 1 0 R >>\nstartxref\n{$xref}\n%%EOF";
+
+        return $pdf;
     }
 
     private function buildPdf(string $content, array $images = []): string

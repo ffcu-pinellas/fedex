@@ -33,6 +33,32 @@
   </div>
 </div>
 
+<div class="card" style="margin-bottom:16px">
+  <div class="card-pad">
+    <form method="GET" action="{{ route('portal.notifications.index') }}" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end">
+      <div>
+        <label class="f" for="notif-type">Type</label>
+        <select id="notif-type" name="type">
+          <option value="">All types</option>
+          @foreach($types ?? [] as $t)<option value="{{ $t }}" {{ ($filterType ?? '') === $t ? 'selected' : '' }}>{{ $t }}</option>@endforeach
+        </select>
+      </div>
+      <label style="display:flex;gap:6px;align-items:center;padding-bottom:8px"><input type="checkbox" name="unread" value="1" {{ ($filterUnread ?? false) ? 'checked' : '' }}> Unread only</label>
+      <button class="btn light sm" type="submit">Filter</button>
+      <a class="btn light sm" href="{{ route('portal.notifications.index') }}">Clear</a>
+    </form>
+    <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+      <span class="small" style="align-self:center">Presets:</span>
+      <a class="btn light sm {{ ($filterPreset ?? '') === 'important' ? 'orange' : '' }}" href="{{ route('portal.notifications.index', ['preset' => 'important']) }}">Only important</a>
+      <a class="btn light sm {{ ($filterPreset ?? '') === 'quiet' ? 'orange' : '' }}" href="{{ route('portal.notifications.index', ['preset' => 'quiet']) }}">Quiet (delivery only)</a>
+      <a class="btn light sm {{ ($filterPreset ?? '') === 'all' ? 'orange' : '' }}" href="{{ route('portal.notifications.index', ['preset' => 'all']) }}">Everything</a>
+      <span class="small muted" style="align-self:center">Email digest:
+        <strong>{{ ['immediate' => 'Immediate', 'daily' => 'Daily', 'weekly' => 'Weekly', 'off' => 'Off (held)'][$prefs['email_digest_frequency'] ?? 'immediate'] ?? 'Immediate' }}</strong>
+        — change it in Preferences below. Security mail always sends immediately.</span>
+    </div>
+  </div>
+</div>
+
 <div class="card flush" id="notification-activity">
   <div class="card-pad">
     <div class="card-title">
@@ -132,6 +158,18 @@
         @endforeach
         </tbody>
       </table>
+    </div>
+
+    <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin:14px 0">
+      <div>
+        <label class="f" for="email-digest-frequency">Email digest frequency</label>
+        <select id="email-digest-frequency" name="email_digest_frequency">
+          @foreach(['immediate' => 'Immediate (send as they happen)', 'daily' => 'Daily digest', 'weekly' => 'Weekly digest', 'off' => 'Off — hold email (in-app stays on)'] as $val => $label)
+            <option value="{{ $val }}" {{ ($prefs['email_digest_frequency'] ?? 'immediate') === $val ? 'selected' : '' }}>{{ $label }}</option>
+          @endforeach
+        </select>
+      </div>
+      <span class="small muted">Digest email is released by the scheduled mail drain; security and verification mail always sends immediately.</span>
     </div>
 
     <div class="pref-notes">

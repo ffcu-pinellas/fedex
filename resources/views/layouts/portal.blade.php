@@ -81,6 +81,7 @@
       <a href="{{ route('admin.email-templates.index') }}" class="{{ request()->is('portal/admin/email-templates*') ? 'active' : '' }}">{{ __('fedex.email_templates') ?? 'Email templates' }}</a>
       <a href="{{ route('admin.jobs.index') }}" class="{{ request()->is('portal/admin/scheduled-jobs*') ? 'active' : '' }}">{{ __('fedex.scheduled_jobs') ?? 'Scheduled jobs' }}</a>
       <a href="{{ route('admin.backups.index') }}" class="{{ request()->is('portal/admin/backups*') ? 'active' : '' }}">{{ __('fedex.backups') ?? 'Backups' }}</a>
+      <a href="{{ route('admin.system-health.index') }}" class="{{ request()->is('portal/admin/system-health*') ? 'active' : '' }}">System health</a>
       <a href="{{ route('admin.deleted-accounts.index') }}" class="{{ request()->is('portal/admin/deleted-accounts*') ? 'active' : '' }}">{{ __('fedex.deleted_accounts') ?? 'Deleted accounts' }}</a>
       @if($user->isSuperAdmin())
       <a href="{{ route('admin.permissions.index') }}" class="{{ request()->is('portal/admin/permissions*') ? 'active' : '' }}">{{ __('fedex.permissions') ?? 'Permissions' }}</a>

@@ -13,6 +13,7 @@ use App\Http\Controllers\Backend\PermissionController;
 use App\Http\Controllers\Backend\ScheduledJobController;
 use App\Http\Controllers\Backend\ServiceController;
 use App\Http\Controllers\Backend\SettingController;
+use App\Http\Controllers\Backend\SystemHealthController;
 use App\Http\Controllers\Backend\ShipmentController;
 use App\Http\Controllers\Backend\ShipmentDocumentController;
 use App\Http\Controllers\Backend\TicketController;
@@ -314,6 +315,13 @@ Route::prefix('portal')->group(function () {
         Route::get('/backups', [BackupController::class, 'index'])->middleware('perm:backup.manage')->name('admin.backups.index');
         Route::post('/backups', [BackupController::class, 'trigger'])->middleware('perm:backup.manage')->name('admin.backups.trigger');
         Route::get('/backups/{name}/download', [BackupController::class, 'download'])->middleware('perm:backup.manage')->name('admin.backups.download');
+
+        Route::get('/system-health', [SystemHealthController::class, 'index'])->name('admin.system-health.index');
+        Route::post('/system-health/mail-test', [SystemHealthController::class, 'mailTest'])->name('admin.system-health.mail-test');
+        Route::post('/system-health/telegram-ping', [SystemHealthController::class, 'telegramPing'])->name('admin.system-health.telegram-ping');
+        Route::post('/system-health/smoke/mark', [SystemHealthController::class, 'smokeMark'])->name('admin.system-health.smoke-mark');
+        Route::post('/system-health/storage/thumbnails', [SystemHealthController::class, 'thumbnails'])->name('admin.storage.thumbnails');
+        Route::post('/system-health/storage/purge-orphans', [SystemHealthController::class, 'purgeOrphans'])->name('admin.storage.purge-orphans');
 
         Route::get('/deleted-accounts', [DeletedAccountController::class, 'index'])->name('admin.deleted-accounts.index');
         Route::post('/deleted-accounts/{deletedAccount}/restore', [DeletedAccountController::class, 'restore'])->middleware('perm:users.delete')->name('admin.deleted-accounts.restore');

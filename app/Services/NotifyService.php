@@ -59,10 +59,14 @@ class NotifyService
 
         if ($user->email && $emailVars && $this->allows($prefs, $prefKey, 'email')) {
             try {
+                // Digest frequencies hold non-transactional email in the queue
+                // until cron's mail_drain releases it (see MailerService::drainQueue).
+                $freq = (string) ($prefs['email_digest_frequency'] ?? 'immediate');
+                $bypass = in_array($type, ['otp', 'password_reset', 'security'], true);
                 $this->mailer->sendTemplate($type === 'status_changed' ? 'status_changed' : $type, $user->email, $emailVars + [
                     'name' => $user->name,
                     'tracking_number' => $trackingNumber ?? $emailVars['tracking_number'] ?? '',
-                ]);
+                ], $freq !== 'immediate' && $freq !== '' && ! $bypass);
             } catch (\Throwable $e) {
                 Log::warning('notify email failed', ['error' => $e->getMessage()]);
             }

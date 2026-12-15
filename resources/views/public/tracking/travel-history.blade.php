@@ -78,7 +78,7 @@
                                         @endif
                                         @if(! empty($event->photo_path))
                                             <a href="{{ route('portal.track.eventPhoto', $event) }}" target="_blank" rel="noopener" class="trk-event-photo-link">
-                                                <img src="{{ route('portal.track.eventPhoto', $event) }}" alt="{{ __('ui.public.tracking.shipment_photo') }}" loading="lazy" class="trk-event-photo">
+                                                <img src="{{ route('portal.track.eventPhoto', $event) }}?thumb=1" alt="{{ __('ui.public.tracking.shipment_photo') }}" loading="lazy" class="trk-event-photo">
                                             </a>
                                         @endif
                                     </div>

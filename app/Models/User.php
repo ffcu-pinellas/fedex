@@ -78,6 +78,7 @@ class User extends Authenticatable implements WebAuthnAuthenticatable
             'in_app' => true, 'email' => true, 'telegram' => false, 'sms' => false,
             'shipment_created' => true, 'status_change' => true, 'out_for_delivery' => true,
             'delivered' => true, 'exception' => true, 'ticket_reply' => true, 'pod_uploaded' => true,
+            'email_digest_frequency' => 'immediate',
         ];
         return array_merge($defaults, is_array($this->notification_prefs) ? $this->notification_prefs : []);
     }
