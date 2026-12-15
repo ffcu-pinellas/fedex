@@ -41,11 +41,17 @@ class SecurityController extends Controller
         $user = $request->user();
         $key = 'otp-send:' . $user->id;
         if (RateLimiter::tooManyAttempts($key, 3)) {
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['status' => 'error', 'message' => __('flash.otp_wait')], 429);
+            }
             return back()->withErrors(['otp' => __('flash.otp_wait')]);
         }
         RateLimiter::hit($key, 60);
         $this->mfa->sendEmailOtp($user);
         AuditLog::record('mfa_otp_sent', $user);
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json(['status' => 'success', 'message' => __('flash.otp_sent')]);
+        }
         return back()->with('success', __('flash.otp_sent'));
     }
 

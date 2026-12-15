@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Backend;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Setting;
+use App\Services\MfaService;
 use App\Services\TelegramService;
 use Illuminate\Http\Request;
 
@@ -14,6 +15,8 @@ class SettingController extends Controller
     {
         return view('admin.settings.index', [
             'settings' => Setting::orderBy('section')->orderBy('key')->get()->groupBy('section'),
+            'mfaSuspendedUntil' => app(MfaService::class)->globalSuspensionUntil(),
+            'mfaMode' => app(MfaService::class)->mode(),
         ]);
     }
 
@@ -87,5 +90,22 @@ class SettingController extends Controller
     {
         $ok = $telegram->deleteWebhook();
         return back()->with($ok ? 'success' : 'error', $ok ? 'Webhook deleted.' : 'Could not delete webhook (token missing?).');
+    }
+
+    /** Temporarily turn two-step verification off for everyone (auto-resumes). */
+    public function mfaGlobalSuspend(Request $request, MfaService $mfa)
+    {
+        $data = $request->validate(['hours' => ['required', 'integer', 'min:1', 'max:8760']]);
+        $until = $mfa->suspendGlobally((int) $data['hours']);
+        AuditLog::record('mfa.globally_suspended', null, ['hours' => (int) $data['hours'], 'until' => $until->toDateTimeString()], $request->user());
+        return back()->with('success', 'Two-step verification is temporarily OFF for everyone until ' . $until->format('Y-m-d H:i') . '. It resumes automatically.');
+    }
+
+    /** End a global MFA suspension immediately. */
+    public function mfaGlobalResume(Request $request, MfaService $mfa)
+    {
+        $mfa->resumeGlobally();
+        AuditLog::record('mfa.globally_resumed', null, [], $request->user());
+        return back()->with('success', 'Two-step verification is back ON for everyone.');
     }
 }

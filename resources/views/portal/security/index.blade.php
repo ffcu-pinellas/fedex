@@ -27,6 +27,15 @@
       @forelse($methods as $m)<span class="badge green">{{ $m }}</span> @empty<span class="badge grey">{{ __('fedex.none') }}</span>@endforelse
     </span>
   </div>
+  @if(app(\App\Services\MfaService::class)->globallySuspended())
+    <p class="small" style="margin-top:0;color:#b9002b;font-weight:600">Two-step verification is temporarily suspended for all accounts by an administrator. It will switch back on automatically.</p>
+  @elseif($user->isMfaSuspended())
+    <p class="small" style="margin-top:0;color:#b9002b;font-weight:600">Two-step verification is temporarily suspended for your account until {{ $user->mfa_suspended_until->format('Y-m-d H:i') }}.</p>
+  @elseif($user->mfaEnforcementOverride() === 'exempt')
+    <p class="small" style="margin-top:0;font-weight:600">Two-step verification is exempted for your account by an administrator (you will not be challenged at sign-in).</p>
+  @elseif($user->mfaEnforcementOverride() === 'required')
+    <p class="small" style="margin-top:0;font-weight:600">Two-step verification is always required for your account.</p>
+  @endif
 
   <div class="method-row">
     <div>

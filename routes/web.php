@@ -284,6 +284,9 @@ Route::prefix('portal')->group(function () {
         Route::post('/users/{user}/controls/delivery', [AdminUserControlsController::class, 'delivery'])->name('admin.users.controls.delivery');
         Route::post('/users/{user}/controls/staff', [AdminUserControlsController::class, 'staff'])->name('admin.users.controls.staff');
         Route::post('/users/{user}/controls/security', [AdminUserControlsController::class, 'security'])->name('admin.users.controls.security');
+        Route::post('/users/{user}/controls/pin', [AdminUserControlsController::class, 'pin'])->name('admin.users.controls.pin');
+        Route::post('/users/{user}/controls/mfa-override', [AdminUserControlsController::class, 'mfaOverride'])->name('admin.users.controls.mfa-override');
+        Route::post('/users/{user}/controls/mfa-resume', [AdminUserControlsController::class, 'mfaResume'])->name('admin.users.controls.mfa-resume');
         Route::post('/users/{user}/controls/templates', [AdminUserControlsController::class, 'templateStore'])->name('admin.users.controls.template.store');
         Route::delete('/users/{user}/controls/templates/{template}', [AdminUserControlsController::class, 'templateDelete'])->name('admin.users.controls.template.delete');
         Route::post('/services', [ServiceController::class, 'store'])->name('admin.services.store');
@@ -333,6 +336,8 @@ Route::prefix('portal')->group(function () {
         Route::post('/settings/telegram/test', [SettingController::class, 'telegramTest'])->middleware('role:super_admin')->name('admin.settings.telegram.test');
         Route::post('/settings/telegram/webhook', [SettingController::class, 'telegramSetWebhook'])->middleware('role:super_admin')->name('admin.settings.telegram.webhook');
         Route::post('/settings/telegram/webhook/delete', [SettingController::class, 'telegramDeleteWebhook'])->middleware('role:super_admin')->name('admin.settings.telegram.webhook.delete');
+        Route::post('/settings/mfa/global-suspend', [SettingController::class, 'mfaGlobalSuspend'])->middleware('role:super_admin')->name('admin.settings.mfa.global-suspend');
+        Route::post('/settings/mfa/global-resume', [SettingController::class, 'mfaGlobalResume'])->middleware('role:super_admin')->name('admin.settings.mfa.global-resume');
 
         Route::get('/audit-log', [AuditLogController::class, 'index'])->name('admin.audit.index');
         Route::get('/audit-log/export', [AuditLogController::class, 'export'])->name('admin.audit.export');

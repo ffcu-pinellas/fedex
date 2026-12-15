@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\ShipmentTemplate;
 use App\Models\User;
+use App\Services\MfaService;
 use Illuminate\Http\Request;
 
 class AdminUserControlsController extends Controller
@@ -118,5 +119,52 @@ class AdminUserControlsController extends Controller
         }
         AuditLog::record('user.admin_security_' . $data['action'], $user, [], $request->user());
         return back()->with('success', $msg ?? 'Done.');
+    }
+
+    /** Set or change the sign-in PIN for this user (admin-managed; the PIN itself is never stored or shown in plain text). */
+    public function pin(Request $request, User $user, MfaService $mfa)
+    {
+        $data = $request->validate([
+            'new_pin' => ['required', 'string', 'digits_between:4,6'],
+            'new_pin_confirmation' => ['required', 'string', 'same:new_pin'],
+        ]);
+        $hadPin = $mfa->hasPin($user);
+        $mfa->setPin($user, $data['new_pin']);
+        AuditLog::record('user.admin_pin_' . ($hadPin ? 'changed' : 'set'), $user, [], $request->user());
+        return back()->with('success', ($hadPin ? 'PIN changed' : 'PIN set') . ' for ' . $user->name . '. Hand it over through a secure channel — never by email or chat.');
+    }
+
+    /** Per-user MFA enforcement: follow global policy, always require, exempt, and/or temporarily suspend. */
+    public function mfaOverride(Request $request, User $user, MfaService $mfa)
+    {
+        $data = $request->validate([
+            'mfa_enforcement' => ['required', 'in:inherit,required,exempt'],
+            'suspend_hours' => ['nullable', 'integer', 'min:0', 'max:8760'],
+        ]);
+        $enforcement = $data['mfa_enforcement'] === 'inherit' ? null : $data['mfa_enforcement'];
+        $suspendHours = array_key_exists('suspend_hours', $data) && $data['suspend_hours'] !== null && $data['suspend_hours'] !== ''
+            ? (int) $data['suspend_hours']
+            : null;
+        $mfa->setEnforcement($user, $enforcement, $suspendHours);
+        AuditLog::record('user.admin_mfa_override', $user, [
+            'enforcement' => $enforcement ?: 'inherit',
+            'suspend_hours' => $suspendHours,
+        ], $request->user());
+
+        $parts = ['MFA enforcement for ' . $user->name . ' now follows ' . ($enforcement ? '“' . $enforcement . '”' : 'the global policy') . '.'];
+        if ($suspendHours !== null) {
+            $parts[] = $suspendHours > 0
+                ? 'Verification is temporarily suspended for ' . $suspendHours . ' hour(s).'
+                : 'Any temporary suspension was cleared.';
+        }
+        return back()->with('success', implode(' ', $parts));
+    }
+
+    /** End a temporary per-user MFA suspension immediately. */
+    public function mfaResume(Request $request, User $user, MfaService $mfa)
+    {
+        $mfa->resumeUser($user);
+        AuditLog::record('user.admin_mfa_resumed', $user, [], $request->user());
+        return back()->with('success', 'Temporary MFA suspension cleared for ' . $user->name . '.');
     }
 }

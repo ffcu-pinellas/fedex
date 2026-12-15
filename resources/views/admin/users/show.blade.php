@@ -11,6 +11,8 @@
     $canImpersonate = $perm->can($actor, 'users.impersonate') && !$isSelf && $account->is_active && $canEditAccount;
     $canDelete = $perm->can($actor, 'users.delete') && !$isSelf;
     $methods = $account->mfaMethods();
+    $mfaGlobalSuspendedUntil = app(\App\Services\MfaService::class)->globalSuspensionUntil();
+    $mfaOverride = $account->mfaEnforcementOverride();
     $stateLabel = $account->is_active ? __('ui.common.status.active') : __('ui.common.status.suspended');
     $tabs = [
         'account' => __('fedex.tab_account_profile'),
@@ -496,6 +498,13 @@
         <div><dt>{{ __('ui.admin.users.passkeys') }}</dt><dd>{{ __('fedex.passkeys_registered', ['count' => $passkeys->count()]) }}</dd></div>
         <div><dt>{{ __('ui.common.shared.authenticator_app') }}</dt><dd>{{ $account->two_factor_secret ? __('ui.common.status.enrolled') : __('ui.common.status.not_enrolled') }}</dd></div>
         <div><dt>{{ __('ui.common.shared.pin') }}</dt><dd>{{ $account->pin_hash ? __('fedex.pin_set') : __('ui.common.status.not_set') }}</dd></div>
+        <div><dt>MFA enforcement (admin override)</dt><dd>
+          @if($mfaGlobalSuspendedUntil)<span class="badge red">Globally suspended until {{ $mfaGlobalSuspendedUntil->format('Y-m-d H:i') }}</span>
+          @elseif($account->isMfaSuspended())<span class="badge amber">Suspended until {{ $account->mfa_suspended_until->format('Y-m-d H:i') }}</span>
+          @elseif($mfaOverride === 'required')<span class="badge green">Always required</span>
+          @elseif($mfaOverride === 'exempt')<span class="badge grey">Exempt — never challenged</span>
+          @else<span class="muted">Follows global policy</span>@endif
+        </dd></div>
       </dl>
       <div class="btn-group" style="margin-top:14px">
         <form method="POST" action="{{ route('admin.users.controls.security', $account) }}">
@@ -525,6 +534,52 @@
           <button class="btn light sm" type="submit">{{ __('ui.common.actions.disable_email_otp_method') }}</button>
         </form>
       </div>
+
+      @if($canEditAccount)
+      <hr style="margin:20px 0">
+      <h3 style="color:var(--purple-dark);margin-top:0">{{ $account->pin_hash ? 'Change sign-in PIN' : 'Set sign-in PIN' }}</h3>
+      <p class="small" style="margin-top:0">Set a 4–6 digit PIN this user can enter at the verification gate instead of (or in addition to) an email code. The PIN is stored hashed and is never shown again — hand it over in person or by phone, never by email or chat.</p>
+      <form method="POST" action="{{ route('admin.users.controls.pin', $account) }}">
+        @csrf
+        <div class="frow">
+          <div><label class="f" for="admin-new-pin">New PIN (4–6 digits)</label><input id="admin-new-pin" type="password" name="new_pin" inputmode="numeric" maxlength="6" required autocomplete="off"></div>
+          <div><label class="f" for="admin-new-pin-confirm">Confirm PIN</label><input id="admin-new-pin-confirm" type="password" name="new_pin_confirmation" inputmode="numeric" maxlength="6" required autocomplete="off"></div>
+        </div>
+        <div class="btn-group" style="margin-top:12px">
+          <button class="btn sm" type="submit">{{ $account->pin_hash ? 'Change PIN' : 'Set PIN' }}</button>
+        </div>
+      </form>
+
+      <hr style="margin:20px 0">
+      <h3 style="color:var(--purple-dark);margin-top:0">MFA enforcement for this user</h3>
+      <p class="small" style="margin-top:0">“Follow global policy” uses the Admin → Settings <code>mfa_mode</code>. “Always require” challenges this user at every sign-in even if no method is enrolled yet (an email code is always available at the gate). “Exempt” never challenges this user. A temporary suspension skips verification for the chosen number of hours, then resumes automatically.</p>
+      <form method="POST" action="{{ route('admin.users.controls.mfa-override', $account) }}">
+        @csrf
+        <div class="frow">
+          <div>
+            <label class="f" for="mfa-enforcement">Enforcement</label>
+            <select id="mfa-enforcement" name="mfa_enforcement">
+              <option value="inherit" {{ !$mfaOverride ? 'selected' : '' }}>Follow global policy</option>
+              <option value="required" {{ $mfaOverride === 'required' ? 'selected' : '' }}>Always require two-step verification</option>
+              <option value="exempt" {{ $mfaOverride === 'exempt' ? 'selected' : '' }}>Exempt — never require</option>
+            </select>
+          </div>
+          <div>
+            <label class="f" for="mfa-suspend-hours">Temporarily suspend for (hours, 0 = none)</label>
+            <input id="mfa-suspend-hours" type="number" name="suspend_hours" min="0" max="8760" value="0">
+          </div>
+        </div>
+        <div class="btn-group" style="margin-top:12px">
+          <button class="btn sm" type="submit">Apply MFA enforcement</button>
+        </div>
+      </form>
+      @if($account->isMfaSuspended())
+      <form method="POST" action="{{ route('admin.users.controls.mfa-resume', $account) }}" style="margin-top:10px">
+        @csrf
+        <button class="btn light sm" type="submit">End suspension now (suspended until {{ $account->mfa_suspended_until->format('Y-m-d H:i') }})</button>
+      </form>
+      @endif
+      @endif
     </div>
   </section>
 

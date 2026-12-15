@@ -107,6 +107,8 @@ class TelegramWebhookController extends Controller
         '/users' => 'cmdUsers',
         '/suspend' => 'cmdSuspend',
         '/activate' => 'cmdActivate',
+        '/mfa' => 'cmdMfa',
+        '/setpin' => 'cmdMfaSetPin',
         '/deleteuser' => 'cmdDeleteUser',
         '/toggle' => 'cmdToggle',
         '/setup' => 'cmdSetup',
@@ -147,6 +149,7 @@ class TelegramWebhookController extends Controller
         'ops' => 'cbOps',                   // ops:<status|health|stats|backup|setup|delivery|menu>
         'run' => 'cbRun',                   // run:<command>       next-step refresh buttons
         'userview' => 'cbUserView',         // userview:<id>       user card
+        'mfa' => 'cbMfa',                   // mfa:<action>[:<user_id>]  sign-in security (PIN / require / exempt / suspend)
         'locview' => 'cbLocView',           // locview:<id>        location card
         'chatview' => 'cbChatView',         // chatview:<id> / chatview:reply:<id>  support chat thread
     ];
@@ -408,6 +411,13 @@ class TelegramWebhookController extends Controller
         }
 
         $actor = $this->actorName($message['from'] ?? []);
+
+        // An active "set PIN" prompt owns the next message. Intercept BEFORE
+        // the audit record below so the PIN itself is never written to logs.
+        if ($this->handleMfaPinPromptText($message, $chatId, $actor, $text)) {
+            return 'message:mfa_pin_prompt';
+        }
+
         AuditLog::record('telegram_command', null, [
             'chat_id' => $chatId,
             'from' => $actor,
@@ -2556,6 +2566,346 @@ class TelegramWebhookController extends Controller
         return ($active ? 'Activated ' : 'Suspended ') . $user->email . '.';
     }
 
+    // ------------------------------------------------------------------
+    // Sign-in security (MFA): /mfa, /setpin, mfa:* callbacks + PIN reply prompt
+    // PINs are only ever received here (typed by an authorized admin) and are
+    // stored hashed; they are never echoed back, logged, or included in cards.
+    // ------------------------------------------------------------------
+
+    private function mfaPinPromptKey(string $chatId, string $actor): string
+    {
+        return 'telegram_mfa_pin_prompt:' . $chatId . ':' . md5($actor);
+    }
+
+    private function mfaPinPromptState(string $chatId, string $actor): ?array
+    {
+        try {
+            $state = Cache::get($this->mfaPinPromptKey($chatId, $actor));
+        } catch (Throwable) {
+            return null;
+        }
+
+        return is_array($state) && isset($state['user_id']) ? $state : null;
+    }
+
+    private function forgetMfaPinPrompt(string $chatId, string $actor): void
+    {
+        try {
+            Cache::forget($this->mfaPinPromptKey($chatId, $actor));
+        } catch (Throwable) {
+            // cache failures must never break the webhook.
+        }
+    }
+
+    private function mfaUserByEmail(string $email): ?User
+    {
+        $email = mb_strtolower(trim($email));
+
+        return $email === '' ? null : User::where('email', $email)->first();
+    }
+
+    private function mfaSummary(User $user): string
+    {
+        $mfa = app(\App\Services\MfaService::class);
+        $override = $user->mfaEnforcementOverride();
+        $lines = [
+            "🔐 <b>Sign-in security (MFA)</b>",
+            "{$user->email}",
+            "Name: {$user->name} · Role: {$user->role} · Active: " . ($user->is_active ? 'yes' : 'no'),
+            'Methods: ' . (implode(', ', $user->mfaMethods()) ?: 'none'),
+            'PIN: ' . ($user->pin_hash ? 'set' : 'not set'),
+            'Passkeys: ' . $user->webAuthnCredentials()->count(),
+            'Global policy: ' . $mfa->mode(),
+            'This user: ' . ($override === 'required' ? 'always require verification'
+                : ($override === 'exempt' ? 'EXEMPT — never challenged' : 'follows global policy')),
+        ];
+        if ($user->isMfaSuspended()) {
+            $lines[] = '⏸ Temporarily suspended until ' . $user->mfa_suspended_until->format('Y-m-d H:i') . '.';
+        }
+        if ($user->isMfaLocked()) {
+            $lines[] = '🔒 Locked out until ' . $user->mfa_locked_until->format('Y-m-d H:i') . ' (failed attempts are cleared by setting a new PIN).';
+        }
+        $globalUntil = $mfa->globalSuspensionUntil();
+        if ($globalUntil) {
+            $lines[] = '🌍 Globally suspended until ' . $globalUntil->format('Y-m-d H:i') . ' — nobody is challenged right now.';
+        }
+
+        return implode("\n", $lines);
+    }
+
+    /** @return array<int,array<int,array{text:string,callback_data:string}>> */
+    private function mfaUserButtons(User $user): array
+    {
+        $id = (int) $user->id;
+        $rows = [
+            [
+                ['text' => $user->pin_hash ? '🔐 Change PIN' : '🔐 Set PIN', 'callback_data' => 'mfa:pin:' . $id],
+                ['text' => '✅ Always require', 'callback_data' => 'mfa:req:' . $id],
+            ],
+            [
+                ['text' => '⏭ Follow global policy', 'callback_data' => 'mfa:inherit:' . $id],
+                ['text' => '🚫 Exempt user', 'callback_data' => 'mfa:exempt:' . $id],
+            ],
+            [
+                ['text' => '⏸ Suspend MFA 24h', 'callback_data' => 'mfa:susp:' . $id],
+                ['text' => '▶ Resume MFA', 'callback_data' => 'mfa:resume:' . $id],
+            ],
+        ];
+        if ($user->pin_hash) {
+            $rows[] = [['text' => '🗑 Remove PIN', 'callback_data' => 'mfa:pinrm:' . $id]];
+        }
+        $rows[] = [
+            ['text' => '🔄 Refresh', 'callback_data' => 'mfa:view:' . $id],
+            ['text' => '🛠 Ops', 'callback_data' => 'run:ops'],
+        ];
+
+        return $rows;
+    }
+
+    private function mfaGlobalSummary(): string
+    {
+        $mfa = app(\App\Services\MfaService::class);
+        $lines = [
+            '🌍 <b>Two-step verification — global</b>',
+            'Global policy (mfa_mode): ' . $mfa->mode(),
+        ];
+        $until = $mfa->globalSuspensionUntil();
+        $lines[] = $until
+            ? '⏸ Temporarily OFF for everyone until ' . $until->format('Y-m-d H:i') . ' (resumes automatically).'
+            : '✅ On — per-user overrides still apply (Admin → Users → Security tab).';
+
+        return implode("\n", $lines);
+    }
+
+    /** @return array<int,array<int,array{text:string,callback_data:string}>> */
+    private function mfaGlobalButtons(): array
+    {
+        $mfa = app(\App\Services\MfaService::class);
+
+        return $mfa->globallySuspended()
+            ? [[['text' => '▶ Re-enable MFA for everyone', 'callback_data' => 'mfa:gresume']]]
+            : [[['text' => '⏸ Suspend MFA for everyone (24h)', 'callback_data' => 'mfa:gsusp']]];
+    }
+
+    /** /mfa [email] · /mfa pin|require|exempt|inherit|on|off <email> [hours] · /mfa global off [hours]|on */
+    private function cmdMfa(string $args, string $chatId, string $actor, string $text): ?string
+    {
+        $args = trim($args);
+        $mfa = app(\App\Services\MfaService::class);
+
+        if ($args === '') {
+            $this->telegram->sendWithButtons($this->mfaGlobalSummary(), $this->mfaGlobalButtons(), $chatId);
+
+            return null;
+        }
+
+        $parts = preg_split('/\s+/', $args) ?: [];
+        $verb = mb_strtolower((string) ($parts[0] ?? ''));
+
+        if ($verb === 'global') {
+            $sub = mb_strtolower((string) ($parts[1] ?? ''));
+            if ($sub === 'off') {
+                $hours = max(1, min(8760, (int) ($parts[2] ?? 24) ?: 24));
+                $until = $mfa->suspendGlobally($hours);
+                AuditLog::record('telegram_mfa_global_suspended', null, ['hours' => $hours, 'by' => $actor]);
+                $this->telegram->sendWithButtons($this->mfaGlobalSummary(), $this->mfaGlobalButtons(), $chatId);
+
+                return '⏸ Two-step verification is OFF for everyone until ' . $until->format('Y-m-d H:i') . '.';
+            }
+            if ($sub === 'on') {
+                $mfa->resumeGlobally();
+                AuditLog::record('telegram_mfa_global_resumed', null, ['by' => $actor]);
+                $this->telegram->sendWithButtons($this->mfaGlobalSummary(), $this->mfaGlobalButtons(), $chatId);
+
+                return '✅ Two-step verification is back ON for everyone.';
+            }
+
+            return 'Usage: /mfa global off [hours] · /mfa global on';
+        }
+
+        $userVerbs = ['pin' => 'pin', 'require' => 'req', 'exempt' => 'exempt', 'inherit' => 'inherit', 'on' => 'resume', 'off' => 'susp'];
+        if (isset($userVerbs[$verb])) {
+            $email = (string) ($parts[1] ?? '');
+            $user = $this->mfaUserByEmail($email);
+            if (!$user) {
+                return "No user with email {$email}. Usage: /mfa {$verb} name@example.com";
+            }
+            if ($verb === 'pin') {
+                $this->promptMfaPin($user, $chatId, $actor);
+
+                return null;
+            }
+            $hours = max(1, min(8760, (int) ($parts[2] ?? 24) ?: 24));
+            $confirm = $this->applyMfaAction($user, $userVerbs[$verb], $hours, $actor);
+            $this->telegram->sendWithButtons($this->mfaSummary($user->refresh()), $this->mfaUserButtons($user->refresh()), $chatId);
+
+            return $confirm;
+        }
+
+        $user = $this->mfaUserByEmail($args);
+        if (!$user) {
+            return "No user with email {$args}.\nUsage: /mfa name@example.com · /mfa pin name@example.com · /mfa off name@example.com [hours] · /mfa global off/on";
+        }
+        $this->telegram->sendWithButtons($this->mfaSummary($user), $this->mfaUserButtons($user), $chatId);
+
+        return null;
+    }
+
+    /** /setpin <email> — reply-prompt shortcut. */
+    private function cmdMfaSetPin(string $args, string $chatId, string $actor, string $text): ?string
+    {
+        [$email] = $this->splitArgs($args);
+        $user = $this->mfaUserByEmail($email);
+        if (!$user) {
+            return "No user with email {$email}. Usage: /setpin name@example.com";
+        }
+        $this->promptMfaPin($user, $chatId, $actor);
+
+        return null;
+    }
+
+    /** Apply a per-user MFA action and audit it. Returns a short confirmation (never any secret). */
+    private function applyMfaAction(User $user, string $action, int $hours, string $actor): string
+    {
+        $mfa = app(\App\Services\MfaService::class);
+        switch ($action) {
+            case 'req':
+                $mfa->setEnforcement($user, 'required');
+                AuditLog::record('telegram_mfa_required', $user, ['by' => $actor]);
+
+                return "✅ {$user->email} must now always pass two-step verification.";
+            case 'exempt':
+                $mfa->setEnforcement($user, 'exempt');
+                AuditLog::record('telegram_mfa_exempted', $user, ['by' => $actor]);
+
+                return "⏭ {$user->email} is exempt — they will not be challenged at sign-in.";
+            case 'inherit':
+                $mfa->setEnforcement($user, null);
+                AuditLog::record('telegram_mfa_inherit', $user, ['by' => $actor]);
+
+                return "⏭ {$user->email} now follows the global MFA policy.";
+            case 'susp':
+                $mfa->suspendUser($user, $hours);
+                AuditLog::record('telegram_mfa_suspended', $user, ['hours' => $hours, 'by' => $actor]);
+
+                return "⏸ MFA suspended for {$user->email} for {$hours} hour(s).";
+            case 'resume':
+                $mfa->resumeUser($user);
+                AuditLog::record('telegram_mfa_resumed', $user, ['by' => $actor]);
+
+                return "▶ MFA resumed for {$user->email}.";
+            case 'pinrm':
+                $mfa->removeMethod($user, 'pin');
+                $user->forceFill(['pin_hash' => null])->save();
+                AuditLog::record('telegram_mfa_pin_removed', $user, ['by' => $actor]);
+
+                return "🗑 PIN removed for {$user->email}.";
+            default:
+                return 'Done.';
+        }
+    }
+
+    /** Ask for the PIN as a reply (prompt state lives 5 minutes). */
+    private function promptMfaPin(User $user, string $chatId, string $actor): void
+    {
+        $verb = $user->pin_hash ? 'change' : 'set';
+        $messageId = $this->telegram->send(
+            "🔐 <b>{$verb} PIN for {$user->email}</b>\nReply to this message with the new PIN (4–6 digits only) within 5 minutes.\nThe PIN is stored hashed, never shown back, and this prompt message is not logged. Send /cancel to stop.\n<b>Tell the user the PIN in person or by phone — never in this chat.</b>",
+            $chatId
+        );
+        try {
+            Cache::put($this->mfaPinPromptKey($chatId, $actor), [
+                'user_id' => (int) $user->id,
+                'prompt_message_id' => $messageId ? (int) $messageId : 0,
+            ], now()->addMinutes(5));
+        } catch (Throwable) {
+            // cache failures must never break the webhook.
+        }
+    }
+
+    /** Capture the PIN reply: set it hashed, try to delete the typed message, never log/echo it. */
+    private function handleMfaPinPromptText(array $message, string $chatId, string $actor, string $text): bool
+    {
+        $state = $this->mfaPinPromptState($chatId, $actor);
+        if ($state === null || str_starts_with(trim($text), '/')) {
+            return false;
+        }
+        if (!$this->isPromptReply($message, $state)) {
+            return false;
+        }
+
+        $user = User::find((int) $state['user_id']);
+        if (!$user) {
+            $this->forgetMfaPinPrompt($chatId, $actor);
+            $this->telegram->send('That user is no longer available, so I dropped the PIN prompt.', $chatId);
+
+            return true;
+        }
+
+        $pin = trim($text);
+        // Best-effort cleanup of the typed PIN message (bots often lack permission).
+        $this->telegram->deleteMessage($chatId, (int) ($message['message_id'] ?? 0));
+
+        if (!preg_match('/^\d{4,6}$/', $pin)) {
+            $this->telegram->send('That PIN must be 4–6 digits. Reply again with digits only, or send /cancel to stop.', $chatId);
+
+            return true;
+        }
+
+        app(\App\Services\MfaService::class)->setPin($user, $pin);
+        $this->forgetMfaPinPrompt($chatId, $actor);
+        AuditLog::record('telegram_mfa_pin_set', $user, ['by' => $actor]);
+        $this->telegram->sendWithButtons(
+            "✅ PIN set for {$user->email} (stored hashed). They can use it at the sign-in verification screen.\nHand the PIN over in person or by phone — do not paste it here again.",
+            $this->mfaUserButtons($user->refresh()),
+            $chatId
+        );
+
+        return true;
+    }
+
+    /** mfa:view|pin|pinrm|req|inherit|exempt|susp|resume:<user_id> · mfa:gsusp|gresume */
+    private function cbMfa(array $parts, string $chatId, int $messageId, string $callbackId, string $actor): void
+    {
+        $action = mb_strtolower((string) ($parts[1] ?? 'view'));
+        $mfa = app(\App\Services\MfaService::class);
+
+        if ($action === 'gsusp' || $action === 'gresume') {
+            if ($action === 'gsusp') {
+                $until = $mfa->suspendGlobally(24);
+                AuditLog::record('telegram_mfa_global_suspended', null, ['hours' => 24, 'by' => $actor]);
+                $this->telegram->answerCallback($callbackId, 'MFA suspended for everyone (24h).');
+            } else {
+                $mfa->resumeGlobally();
+                AuditLog::record('telegram_mfa_global_resumed', null, ['by' => $actor]);
+                $this->telegram->answerCallback($callbackId, 'MFA re-enabled for everyone.');
+            }
+            $this->telegram->sendWithButtons($this->mfaGlobalSummary(), $this->mfaGlobalButtons(), $chatId);
+
+            return;
+        }
+
+        $user = User::find((int) ($parts[2] ?? 0));
+        if (!$user) {
+            $this->telegram->answerCallback($callbackId, 'That user no longer exists.', true);
+
+            return;
+        }
+
+        if ($action === 'view') {
+            $this->telegram->answerCallback($callbackId, $user->email);
+        } elseif ($action === 'pin') {
+            $this->telegram->answerCallback($callbackId, 'Reply with the new PIN.');
+            $this->promptMfaPin($user, $chatId, $actor);
+
+            return;
+        } else {
+            $confirm = $this->applyMfaAction($user, $action, 24, $actor);
+            $this->telegram->answerCallback($callbackId, Str::limit($confirm, 190));
+        }
+        $this->telegram->sendWithButtons($this->mfaSummary($user->refresh()), $this->mfaUserButtons($user->refresh()), $chatId);
+    }
+
     private function cmdDeleteUser(string $args, string $chatId, string $actor, string $text): string
     {
         [$email] = $this->splitArgs($args);
@@ -3039,8 +3389,12 @@ class TelegramWebhookController extends Controller
         if ($cancelledPrompt) {
             $this->forgetShipmentPrompt($chatId, $actor);
         }
+        $cancelledPin = $this->mfaPinPromptState($chatId, $actor) !== null;
+        if ($cancelledPin) {
+            $this->forgetMfaPinPrompt($chatId, $actor);
+        }
         if ($this->wizardStateFor($chatId, $actor) === null) {
-            return $cancelledPrompt ? '❌ Cancelled — nothing was posted.' : 'Nothing to cancel.';
+            return ($cancelledPrompt || $cancelledPin) ? '❌ Cancelled — nothing was posted.' : 'Nothing to cancel.';
         }
         $this->forgetWizardState($chatId, $actor);
 
@@ -4100,7 +4454,7 @@ class TelegramWebhookController extends Controller
     private function helpText(): string
     {
         return implode("\n", [
-            "🤖 FedEx ops bot — here's everything I can do.",
+            "🤖 FedEx ops bot — commands:",
             'Tap a menu button or send a command; ids come from alerts or /pending.',
             '',
             'Menu',
@@ -4128,9 +4482,9 @@ class TelegramWebhookController extends Controller
             'Example: /claims',
             '',
             'Shipments',
-            '• /newshipment — create step by step: e-mail → service → sender → recipient → package → value → confirm',
+            '• /newshipment — step-by-step creation wizard',
             '  Tip: send /cancel at any time to stop; nothing is created.',
-            '• /shipments — the 10 newest shipments with open / Change status buttons',
+            '• /shipments — 10 newest, with status buttons',
             '• /shipment <tracking> — full details + status buttons, e.g. /shipment 281397569145',
             '• /track <tracking> — latest events; a bare number works too',
             '• /search <text> — find shipments by tracking, sender or recipient name',
@@ -4161,6 +4515,10 @@ class TelegramWebhookController extends Controller
             '• /deleteuser <email> — permanent deletion (needs approval)',
             'Example: /users name@example.com',
             '',
+            'Sign-in security (MFA)',
+            '• /mfa [email] — MFA status/buttons · /setpin <email> — reply PIN (hashed)',
+            '• /mfa off <email> [hours] · /mfa global off [hours]|on — suspensions',
+            '',
             'Payments & staff',
             '• /payments — card payments waiting for a manual charge',
             '• /staff — who is clocked in, plus pending staff payouts',
@@ -4176,17 +4534,17 @@ class TelegramWebhookController extends Controller
             'Ops',
             '• /ops — buttons: status, health, stats, backup, setup, delivery',
             '• /backup — encrypted backup only; the password stays on Admin → Backups',
-            '• /broadcast <text> — message every ops chat, e.g. /broadcast Office closes at 5pm today.',
+            '• /broadcast <text> — message every ops chat.',
             '• /reply <ticket_id> <text> — answer a support ticket, e.g. /reply 42 We are on it.',
-            '• /toggle <feature> [on|off] — turn a feature on/off (needs approval); /toggle alone lists features',
+            '• /toggle <feature> [on|off] — feature switch (needs approval)',
             '• /setup — step-by-step bot setup',
             '• /test — send a test alert to this chat',
             'Example: /setup',
             '',
             'Tips',
-            '• Tap approval-card buttons; reply "approve" or "reject", or send "approve 12".',
-            '• /cancel stops the wizard; /help works anytime.',
-            '• Secrets (passwords, PINs, card numbers) are never sent here.',
+            '• Approval cards take buttons or replies.',
+            '• /cancel stops wizard/prompts.',
+            '• Secrets are never sent here.',
         ]);
     }
 

@@ -464,6 +464,22 @@ class TelegramService
         ]);
     }
 
+    /** Best-effort delete (bots often cannot delete user messages; failures are ignored). */
+    public function deleteMessage(string $chatId, int $messageId): void
+    {
+        if ($this->token() === '' || $chatId === '' || $messageId <= 0) {
+            return;
+        }
+        try {
+            $this->request('deleteMessage', [
+                'chat_id' => $this->normalizeChatId($chatId),
+                'message_id' => $messageId,
+            ]);
+        } catch (\Throwable) {
+            // Deletion is best-effort only.
+        }
+    }
+
     public function editMessage(string $chatId, int $messageId, string $text, ?array $replyMarkup = null): void
     {
         if (!$this->enabled() || $chatId === '' || $messageId <= 0) {

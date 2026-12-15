@@ -20,11 +20,27 @@
         @include('public.guest-shipping.field', ['name' => 'height_cm', 'type' => 'number', 'label' => __('ui.common.shared.height_cm'), 'value' => $v('height_cm'), 'attrs' => ['step' => '0.01', 'min' => '0', 'inputmode' => 'decimal']])
       </div>
 
-      <div id="guest-package-details-wrap" style="display:none;margin-top:12px">
-        <p class="guest-hint">Box-by-box details (up to 10 boxes) — totals and per-box labels use these rows.</p>
+      <div id="guest-package-details-wrap" class="guest-piece-wrap" style="display:none">
+        <p class="guest-piece-wrap__title">Box-by-box details</p>
+        <p class="guest-hint guest-piece-wrap__hint">Enter each box separately (up to 10 boxes) — totals and per-box labels use these rows; the fields above describe box 1.</p>
         <div id="guest-package-details-rows"></div>
-        <p class="guest-hint" id="guest-package-details-total"></p>
+        <p class="guest-hint guest-piece-total" id="guest-package-details-total"></p>
       </div>
+      <style>
+      .guest-piece-wrap{margin-top:1rem;background:#faf7fd;border:1px solid #dfe0e8;border-left:4px solid #4d148c;border-radius:4px;padding:1rem 1rem 1.125rem}
+      .guest-piece-wrap__title{margin:0;font-size:1rem;font-weight:700;color:#2b0b59}
+      .guest-piece-wrap__hint{margin:0.25rem 0 0.875rem}
+      .guest-piece-row{background:#fff;border:1px solid #dfe0e8;border-radius:4px;padding:0.875rem 1rem 1rem;margin-bottom:0.75rem}
+      .guest-piece-row:last-child{margin-bottom:0}
+      .guest-piece-row__head{display:flex;align-items:center;justify-content:space-between;gap:0.625rem;flex-wrap:wrap;margin-bottom:0.625rem}
+      .guest-piece-badge{background:#4d148c;color:#fff;font-weight:700;font-size:0.8125rem;line-height:1;border-radius:999px;padding:0.375rem 0.75rem}
+      .guest-piece-req{font-size:0.8125rem;font-weight:600;color:#b9002b}
+      .guest-piece-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0.875rem 1rem}
+      .guest-piece-grid .guest-field{min-width:0}
+      .guest-piece-total{margin-top:0.625rem;font-weight:700;color:#2b0b59}
+      @media (max-width:700px){.guest-piece-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+      @media (max-width:600px){.guest-piece-grid{grid-template-columns:minmax(0,1fr)}.guest-piece-wrap{padding:0.875rem}}
+      </style>
       <script>
       (function () {
         function sync() {
@@ -37,23 +53,38 @@
           if (!(n > 1)) { wrap.style.display = 'none'; rows.innerHTML = ''; if (total) total.textContent = ''; return; }
           wrap.style.display = 'block';
           n = Math.min(n, 10);
+          /* Preserve values already typed when the box count changes. */
+          var oldVals = {};
+          rows.querySelectorAll('input').forEach(function (inp) { if (inp.name) { oldVals[inp.name] = inp.value; } });
+          function esc(v) { return String(v || '').replace(/"/g, '&quot;'); }
+          function pieceField(i, key, label, required) {
+            var name = 'package_details[' + i + '][' + key + ']';
+            var id = 'guest-piece-' + i + '-' + key;
+            return '<div class="fdx-c-form-group fdx-c-form-group--condensed guest-field guest-field--static">'
+              + '<label class="guest-static-label" for="' + id + '">' + label + (required ? ' *' : '') + '</label>'
+              + '<div class="fdx-c-form-group__item fdx-u-width--100">'
+              + '<input class="fdx-c-form-group__input" id="' + id + '" type="number" step="0.01" min="' + (key === 'weight' ? '0.01' : '0') + '" inputmode="decimal" name="' + name + '" value="' + esc(oldVals[name]) + '"' + (required ? ' required aria-required="true"' : '') + '>'
+              + '</div></div>';
+          }
           var html = '';
           for (var i = 0; i < n; i++) {
-            html += '<div style="display:grid;grid-template-columns:70px repeat(4,1fr);gap:8px;align-items:end;margin-bottom:6px">'
-              + '<span>Box ' + (i + 1) + '</span>'
-              + '<label>Weight (kg)<input type="number" step="0.01" min="0.01" name="package_details[' + i + '][weight]" required></label>'
-              + '<label>Length (cm)<input type="number" step="0.01" min="0" name="package_details[' + i + '][length]"></label>'
-              + '<label>Width (cm)<input type="number" step="0.01" min="0" name="package_details[' + i + '][width]"></label>'
-              + '<label>Height (cm)<input type="number" step="0.01" min="0" name="package_details[' + i + '][height]"></label></div>';
+            html += '<div class="guest-piece-row">'
+              + '<div class="guest-piece-row__head"><span class="guest-piece-badge">Box ' + (i + 1) + '</span><span class="guest-piece-req">Weight required</span></div>'
+              + '<div class="guest-piece-grid">'
+              + pieceField(i, 'weight', 'Weight (kg)', true)
+              + pieceField(i, 'length', 'Length (cm)', false)
+              + pieceField(i, 'width', 'Width (cm)', false)
+              + pieceField(i, 'height', 'Height (cm)', false)
+              + '</div></div>';
           }
           rows.innerHTML = html;
-          rows.querySelectorAll('input').forEach(function (inp) {
-            inp.addEventListener('input', function () {
-              var sum = 0;
-              rows.querySelectorAll('[name$="[weight]"]').forEach(function (w) { var v = parseFloat(w.value); if (!isNaN(v)) sum += v; });
-              if (total) total.textContent = sum > 0 ? ('Total weight from boxes: ' + sum.toFixed(2) + ' kg') : '';
-            });
-          });
+          function updateTotal() {
+            var sum = 0;
+            rows.querySelectorAll('[name$="[weight]"]').forEach(function (w) { var v = parseFloat(w.value); if (!isNaN(v)) sum += v; });
+            if (total) total.textContent = sum > 0 ? ('Total weight from boxes: ' + sum.toFixed(2) + ' kg') : '';
+          }
+          rows.querySelectorAll('input').forEach(function (inp) { inp.addEventListener('input', updateTotal); });
+          updateTotal();
         }
         var pkg = document.querySelector('[name="packages"]');
         if (pkg) { pkg.addEventListener('input', sync); pkg.addEventListener('change', sync); sync(); }

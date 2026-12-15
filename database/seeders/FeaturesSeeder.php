@@ -22,7 +22,7 @@ class FeaturesSeeder extends Seeder
         'maintenance_mode' => ['0', 'bool', 'features'],
         'tracking_subscriptions_enabled' => ['1', 'bool', 'features'],
         // security
-        'mfa_mode' => ['staff', 'string', 'security'],
+        'mfa_mode' => ['required_all', 'string', 'security'],
         'mfa_lock_minutes' => ['15', 'number', 'security'],
         'password_min_length' => ['12', 'number', 'security'],
         'password_require_symbols' => ['0', 'bool', 'security'],

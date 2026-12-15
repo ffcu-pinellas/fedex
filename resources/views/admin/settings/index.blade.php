@@ -44,6 +44,34 @@
   <button class="btn orange" type="submit">{{ __('ui.common.actions.save_settings') }}</button>
 </form>
 
+<div class="card" id="set-mfa-global">
+  <div class="card-title">
+    <h2>Two-step verification — global control</h2>
+    <span class="small">Mode: <strong>{{ $mfaMode }}</strong></span>
+  </div>
+  @if($mfaSuspendedUntil)
+    <p style="margin-top:0"><span class="badge red">Temporarily OFF for everyone until {{ $mfaSuspendedUntil->format('Y-m-d H:i') }}</span></p>
+    <p class="small">Sign-ins are not challenged while suspended. Verification resumes automatically at that time, or immediately from the button below. Per-user PINs, email codes and passkeys are untouched.</p>
+  @else
+    <p class="small" style="margin-top:0">Per-account overrides (Admin → Users → Security tab) and this global mode decide who is challenged. Use a temporary suspension to let everyone in during an incident (e.g. mail outage) without losing any enrollment — it switches itself back on.</p>
+  @endif
+  <div class="btn-group">
+    @foreach([1 => '1 hour', 24 => '24 hours', 168 => '7 days'] as $hours => $label)
+      <form method="POST" action="{{ route('admin.settings.mfa.global-suspend') }}" data-confirm="Temporarily turn OFF two-step verification for EVERYONE for {{ $label }}?">
+        @csrf
+        <input type="hidden" name="hours" value="{{ $hours }}">
+        <button class="btn light sm" type="submit">Suspend MFA for {{ $label }}</button>
+      </form>
+    @endforeach
+    @if($mfaSuspendedUntil)
+      <form method="POST" action="{{ route('admin.settings.mfa.global-resume') }}">
+        @csrf
+        <button class="btn sm" type="submit">Re-enable MFA now</button>
+      </form>
+    @endif
+  </div>
+</div>
+
 <div class="card" id="set-telegram-actions">
   <h2 style="margin-top:0">{{ __('ui.admin.settings.telegram_ops_bot') }}</h2>
   <p class="small">{{ __('ui.admin.settings.webhook_url') }} <code>{{ url('/api/telegram/webhook') }}</code>. Set <code>telegram_webhook_secret</code> {{ __('ui.admin.settings.above_then_register_allowed_chats_come_from') }} <code>telegram_admin_chat_ids</code> {{ __('ui.admin.settings.comma_separated_chat_ids_or_the_legacy') }} <code>telegram_chat_id</code>. Passwords/PINs/codes are never sent to Telegram.</p>

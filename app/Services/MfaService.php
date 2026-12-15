@@ -14,8 +14,11 @@ class MfaService
 
     public function mode(): string
     {
-        $mode = (string) Setting::getValue('mfa_mode', 'staff');
-        return in_array($mode, self::MODES, true) ? $mode : 'staff';
+        // Default: two-step verification for everyone (admins, staff and customers).
+        // Enforcement still only applies when the user has an enrolled method
+        // (see challengeEnforced), and admins can change this in Settings.
+        $mode = (string) Setting::getValue('mfa_mode', 'required_all');
+        return in_array($mode, self::MODES, true) ? $mode : 'required_all';
     }
 
     public function lockMinutes(): int
@@ -28,9 +31,50 @@ class MfaService
         return 5;
     }
 
+    /** @return \DateTimeInterface|null When global MFA suspension ends (setting mfa_suspended_until). */
+    public function globalSuspensionUntil(): ?\DateTimeInterface
+    {
+        $until = trim((string) Setting::getValue('mfa_suspended_until', ''));
+        if ($until === '') return null;
+        try {
+            $when = \Illuminate\Support\Carbon::parse($until);
+        } catch (\Throwable) {
+            return null;
+        }
+        return $when->isFuture() ? $when : null;
+    }
+
+    public function globallySuspended(): bool
+    {
+        return $this->globalSuspensionUntil() !== null;
+    }
+
+    /** Temporarily turn MFA off for everyone (admins, staff and customers). */
+    public function suspendGlobally(int $hours): \DateTimeInterface
+    {
+        $until = now()->addHours(max(1, $hours));
+        Setting::setValue('mfa_suspended_until', $until->toDateTimeString(), 'string', 'security');
+        Setting::flushCache();
+        return $until;
+    }
+
+    public function resumeGlobally(): void
+    {
+        Setting::setValue('mfa_suspended_until', '', 'string', 'security');
+        Setting::flushCache();
+    }
+
     /** Whether this user must pass a challenge after password login. */
     public function challengeRequired(User $user): bool
     {
+        // Temporary suspensions win over every policy (global first, then per-user).
+        if ($this->globallySuspended() || $user->isMfaSuspended()) return false;
+
+        // Explicit per-user admin override wins over the global mode.
+        $override = $user->mfaEnforcementOverride();
+        if ($override === 'exempt') return false;
+        if ($override === 'required') return true;
+
         return match ($this->mode()) {
             'off' => false,
             'required_all', 'strict' => true,
@@ -40,11 +84,13 @@ class MfaService
         };
     }
 
-    /** Challenge is enforced only when the user has at least one enrolled method (or strict mode). */
+    /** Challenge is enforced only when the user has at least one enrolled method (or strict/forced mode). */
     public function challengeEnforced(User $user): bool
     {
         if (!$this->challengeRequired($user)) return false;
-        return $user->mfaEnrolled() || $this->mode() === 'strict';
+        return $user->mfaEnrolled()
+            || $this->mode() === 'strict'
+            || $user->mfaEnforcementOverride() === 'required';
     }
 
     public function isLocked(User $user): bool
@@ -236,6 +282,29 @@ class MfaService
     public function markPasskeyEnrolled(User $user): void
     {
         $this->addMethod($user, 'passkey');
+    }
+
+    // ---------- Admin-managed per-user overrides ----------
+    /** @param string|null $enforcement 'required'|'exempt'|null (null = follow global policy) */
+    public function setEnforcement(User $user, ?string $enforcement, ?int $suspendHours = null): void
+    {
+        $user->mfa_enforcement = in_array($enforcement, ['required', 'exempt'], true) ? $enforcement : null;
+        if ($suspendHours !== null) {
+            $user->mfa_suspended_until = $suspendHours > 0 ? now()->addHours($suspendHours) : null;
+        }
+        $user->save();
+    }
+
+    public function suspendUser(User $user, int $hours): void
+    {
+        $user->mfa_suspended_until = now()->addHours(max(1, $hours));
+        $user->save();
+    }
+
+    public function resumeUser(User $user): void
+    {
+        $user->mfa_suspended_until = null;
+        $user->save();
     }
 
     // ---------- Step-up (sensitive actions) ----------

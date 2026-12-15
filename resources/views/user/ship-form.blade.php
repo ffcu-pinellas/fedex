@@ -244,10 +244,11 @@
       <div><label class="f">{{ __('ui.common.shared.width_cm') }}</label><input type="number" step="0.01" name="width_cm" value="{{ $v('width_cm') }}"></div>
       <div><label class="f">{{ __('ui.common.shared.height_cm') }}</label><input type="number" step="0.01" name="height_cm" value="{{ $v('height_cm') }}"></div>
     </div>
-    <div id="package-details-wrap" style="display:none;margin-top:12px">
-      <p class="small" style="margin:0 0 8px"><strong>Box-by-box details</strong> — enter each box separately (up to 10). Totals and per-box labels are calculated from these rows; the fields above describe box 1.</p>
+    <div id="package-details-wrap" class="piece-wrap" style="display:none">
+      <p class="piece-wrap__title"><strong>Box-by-box details</strong></p>
+      <p class="small piece-wrap__hint">Enter each box separately (up to 10). Totals and per-box labels are calculated from these rows; the fields above describe box 1.</p>
       <div id="package-details-rows"></div>
-      <p class="small" id="package-details-total" style="margin:6px 0 0"></p>
+      <p class="small piece-total" id="package-details-total"></p>
     </div>
     <div class="frow">
       <div>
@@ -414,6 +415,21 @@
 .ship-step.active .ship-dot{background:var(--purple);color:#fff}
 .ship-step.done .ship-dot{background:var(--orange);color:#fff}
 .service-card.sel{border-color:var(--purple);box-shadow:0 0 0 1px var(--purple)}
+/* Multi-piece box-by-box rows (shown when packages > 1) */
+.piece-wrap{margin-top:16px;background:#faf7fd;border:1px solid #dfe0e8;border-left:4px solid var(--purple);border-radius:4px;padding:14px 16px 16px}
+.piece-wrap__title{margin:0;color:var(--purple-dark);font-size:15px}
+.piece-wrap__hint{margin:4px 0 12px;color:#58595b}
+.piece-row{background:#fff;border:1px solid #dfe0e8;border-radius:4px;padding:12px 14px 14px;margin-bottom:10px}
+.piece-row:last-child{margin-bottom:0}
+.piece-row__head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.piece-badge{background:var(--purple);color:#fff;font-weight:700;font-size:13px;line-height:1;border-radius:999px;padding:6px 12px}
+.piece-row__req{color:#b9002b;font-weight:600}
+.piece-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 14px}
+.piece-grid>div{min-width:0}
+.piece-grid label.f{margin-top:10px}
+.piece-total{margin:10px 0 0;font-weight:700;color:var(--purple-dark)}
+@media (max-width:720px){.piece-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:480px){.piece-grid{grid-template-columns:1fr}.piece-wrap{padding:12px}}
 </style>
 
 @if($addresses->isNotEmpty())
@@ -756,24 +772,35 @@
     if (!(n > 1)) { wrap.style.display = 'none'; rows.innerHTML = ''; if (total) total.textContent = ''; return; }
     wrap.style.display = 'block';
     n = Math.min(n, 10);
+    /* Preserve values already typed when the box count changes. */
+    var oldVals = {};
+    rows.querySelectorAll('input').forEach(function (inp) { if (inp.name) { oldVals[inp.name] = inp.value; } });
+    function esc(v) { return String(v || '').replace(/"/g, '&quot;'); }
+    function pieceField(i, key, label, required) {
+      var name = 'package_details[' + i + '][' + key + ']';
+      var id = 'piece-' + i + '-' + key;
+      return '<div><label class="f" for="' + id + '">' + label + (required ? ' *' : '') + '</label>'
+        + '<input id="' + id + '" type="number" step="0.01" min="' + (key === 'weight' ? '0.01' : '0') + '" inputmode="decimal" name="' + name + '" value="' + esc(oldVals[name]) + '"' + (required ? ' required' : '') + '></div>';
+    }
     var html = '';
     for (var i = 0; i < n; i++) {
-      html += '<div style="display:grid;grid-template-columns:80px repeat(4,1fr);gap:8px;align-items:end;margin-bottom:6px">'
-        + '<span class="small"><strong>Box ' + (i + 1) + '</strong></span>'
-        + '<label class="f">Weight (kg)<input type="number" step="0.01" min="0.01" name="package_details[' + i + '][weight]" required></label>'
-        + '<label class="f">Length (cm)<input type="number" step="0.01" min="0" name="package_details[' + i + '][length]"></label>'
-        + '<label class="f">Width (cm)<input type="number" step="0.01" min="0" name="package_details[' + i + '][width]"></label>'
-        + '<label class="f">Height (cm)<input type="number" step="0.01" min="0" name="package_details[' + i + '][height]"></label>'
-        + '</div>';
+      html += '<div class="piece-row">'
+        + '<div class="piece-row__head"><span class="piece-badge">Box ' + (i + 1) + '</span><span class="small piece-row__req">Weight required</span></div>'
+        + '<div class="piece-grid">'
+        + pieceField(i, 'weight', 'Weight (kg)', true)
+        + pieceField(i, 'length', 'Length (cm)', false)
+        + pieceField(i, 'width', 'Width (cm)', false)
+        + pieceField(i, 'height', 'Height (cm)', false)
+        + '</div></div>';
     }
     rows.innerHTML = html;
-    rows.querySelectorAll('input').forEach(function (inp) {
-      inp.addEventListener('input', function () {
-        var sum = 0;
-        rows.querySelectorAll('[name$="[weight]"]').forEach(function (w) { var v = parseFloat(w.value); if (!isNaN(v)) sum += v; });
-        if (total) total.textContent = sum > 0 ? ('Total weight from boxes: ' + sum.toFixed(2) + ' kg') : '';
-      });
-    });
+    function updateTotal() {
+      var sum = 0;
+      rows.querySelectorAll('[name$="[weight]"]').forEach(function (w) { var v = parseFloat(w.value); if (!isNaN(v)) sum += v; });
+      if (total) { total.textContent = sum > 0 ? ('Total weight from boxes: ' + sum.toFixed(2) + ' kg') : ''; }
+    }
+    rows.querySelectorAll('input').forEach(function (inp) { inp.addEventListener('input', updateTotal); });
+    updateTotal();
   }
   var pkgInput = document.getElementById('packages');
   if (pkgInput) { pkgInput.addEventListener('input', syncPackageRows); pkgInput.addEventListener('change', syncPackageRows); syncPackageRows(); }

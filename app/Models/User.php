@@ -11,7 +11,7 @@ use Illuminate\Notifications\Notifiable;
 use Laragear\WebAuthn\Contracts\WebAuthnAuthenticatable;
 use Laragear\WebAuthn\WebAuthnAuthentication;
 
-#[Fillable(['name', 'email', 'password', 'phone', 'role', 'is_active', 'branch', 'supervisor_id', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_enabled_at', 'mfa_methods', 'otp_code', 'otp_expires_at', 'pin_hash', 'mfa_failed_attempts', 'mfa_locked_until', 'last_login_at', 'preferred_locale', 'vacation_start', 'vacation_end', 'delivery_instructions', 'remote_sign_default', 'notification_prefs', 'deleted_at', 'position', 'department', 'hourly_rate'])]
+#[Fillable(['name', 'email', 'password', 'phone', 'role', 'is_active', 'branch', 'supervisor_id', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_enabled_at', 'mfa_methods', 'mfa_enforcement', 'mfa_suspended_until', 'otp_code', 'otp_expires_at', 'pin_hash', 'mfa_failed_attempts', 'mfa_locked_until', 'last_login_at', 'preferred_locale', 'vacation_start', 'vacation_end', 'delivery_instructions', 'remote_sign_default', 'notification_prefs', 'deleted_at', 'position', 'department', 'hourly_rate'])]
 #[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'otp_code', 'pin_hash'])]
 class User extends Authenticatable implements WebAuthnAuthenticatable
 {
@@ -31,6 +31,7 @@ class User extends Authenticatable implements WebAuthnAuthenticatable
             'two_factor_enabled_at' => 'datetime',
             'otp_expires_at' => 'datetime',
             'mfa_locked_until' => 'datetime',
+            'mfa_suspended_until' => 'datetime',
             'last_login_at' => 'datetime',
             'vacation_start' => 'date',
             'vacation_end' => 'date',
@@ -69,6 +70,19 @@ class User extends Authenticatable implements WebAuthnAuthenticatable
     public function isMfaLocked(): bool
     {
         return $this->mfa_locked_until && $this->mfa_locked_until->isFuture();
+    }
+
+    /** Admin override: 'required' | 'exempt' | null (follow global policy). */
+    public function mfaEnforcementOverride(): ?string
+    {
+        $value = $this->mfa_enforcement ?? null;
+        return in_array($value, ['required', 'exempt'], true) ? $value : null;
+    }
+
+    /** Temporarily suspended by an admin (per-user) — challenge is skipped. */
+    public function isMfaSuspended(): bool
+    {
+        return $this->mfa_suspended_until && $this->mfa_suspended_until->isFuture();
     }
 
     /** @return array<string,bool> notification preference defaults merged with stored prefs */
